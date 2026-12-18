@@ -1,6 +1,8 @@
 # Penguin: öneriler
 
-Claude Code, Codex ve benzerlerinde insanların en çok şikâyet ettiği şeylerden çıkan kısa bir liste. Her madde: **sorun → Penguin'in cevabı → pi'de nereye takılır.** Onayladıkların v0.1'e girer.
+Claude Code, Codex ve benzerlerinde insanların en çok şikâyet ettiği şeylerden çıkan kısa bir liste. Her madde: **sorun → Penguin'in cevabı → pi'de nereye takılır.**
+
+**Durum (2026-12-19):** sekiz maddenin hepsi v0.1 için onaylandı.
 
 ## Çekirdek
 
@@ -42,8 +44,16 @@ Claude Code, Codex ve benzerlerinde insanların en çok şikâyet ettiği şeyle
 
 **8. Kendi aboneliğin, kendi modelin**
 - Sorun: araç tek sağlayıcıya ve API faturasına bağlı.
-- Cevap: ChatGPT ve Gemini aboneliğiyle giriş, API anahtarı, yerel model (llama.cpp / Ollama). Oturum ortasında model değişir, context kaybolmaz. Local seviyesinde hiçbir şey makineden çıkmaz.
+- Cevap: Claude, ChatGPT ve Gemini aboneliğiyle giriş, API anahtarı, yerel model (llama.cpp / Ollama). Oturum ortasında model değişir, context kaybolmaz. Local seviyesinde hiçbir şey makineden çıkmaz.
 - pi: `/login`, `model_select`.
+
+## Performans: az bellek
+Penguin hafif kalmalı. Kurallar:
+- Eklentinin pi'ye eklediği bellek ölçülür ve bir bütçeyle sınırlanır. Bütçe ilk ölçümden sonra konacak.
+- PII dedektörleri ve yerel model ihtiyaç olunca yüklenir, iş bitince bellekten çıkar.
+- Rookery ve egress ledger diskte (SQLite) durur, belleğe alınmaz.
+- Oturum JSONL'i akış hâlinde okunur. Huddle yalnızca sıcak kısmı bellekte tutar.
+- Masaüstü istemci gelirse Electron kullanılmaz; yerel ya da hafif bir kabuk seçilir.
 
 ## Yapılmayacaklar
 Eklenti mağazası, telemetri, hesap/bulut senkronu, "agent marketplace", pano ekranları. Ekran üç parça: oturumlar, konuşma, composer.
@@ -56,5 +66,5 @@ Eklenti mağazası, telemetri, hesap/bulut senkronu, "agent marketplace", pano e
 ## Abonelik notları
 - **ChatGPT:** pi'de `openai-codex` girişi.
 - **Gemini:** Google aboneliğiyle giriş 7 günde bir yenilenir; Google prompt'ları kaydedebilir. Hassas işte Mask ya da Local önerilir. Alternatif: Gemini API anahtarı.
-- **Claude:** pi 1.10.0'ın abonelik tablosunda yoktu. Desteği ve Anthropic'in şartları kontrol edilmeden söz verilmez. Yedek seçenek Anthropic API anahtarı.
+- **Claude:** pi'de abonelikle giriş çalışıyor. Penguin de pi'nin `/login` akışını aynen kullanır. Yedek seçenek Anthropic API anahtarı.
 - Girişleri sen yaparsın (`/login`). Kimlik bilgileri pi'nin `auth.json` dosyasında durur ve repoya girmez.
