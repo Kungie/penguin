@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penguin · Rookery</title>
+<link rel="stylesheet" href="../../design/tokens.css">
+<link rel="stylesheet" href="../../design/client.css">
+<style>
+  .side .search { margin-top: 2px; }
+  .item.hide { display: none; }
+  .item mark { background: none; color: var(--human); }
+  .empty { padding: 8px 10px; color: var(--ink-3); display: none; }
+
+  .stage { container-type: inline-size; }
+  .note { position: absolute; z-index: 2; left: 64px; top: 64px; bottom: 40px; width: min(560px, calc(100% - 470px)); overflow: auto; scrollbar-width: none; }
+  .note h1 { margin: 0; font: italic 400 46px/1 var(--f-voice); letter-spacing: -.025em; color: var(--snow); outline: none; }
+  .note .meta { margin: 14px 0 30px; font-size: 12px; color: var(--ink-3); }
+  .note .meta svg.i { width: 12px; height: 12px; vertical-align: -2px; margin-right: 4px; }
+  .text { outline: none; caret-color: var(--human); }
+  .text p { margin: 0 0 16px; font-size: 15px; line-height: 1.75; color: var(--ink-1); }
+  .wl { color: #a9d3f5; cursor: pointer; border-radius: 3px; }
+  .wl:hover { background: rgba(141, 189, 232, .12); }
+  .wl.ghost { color: var(--ink-2); border-bottom: 1px dashed var(--ink-3); }
+  .back { margin-top: 34px; font-size: 12px; color: var(--ink-3); }
+  .back .wl { margin-left: 8px; }
+  .note.swap { animation: swap .5s var(--ease-glacial) both; }
+  @keyframes swap { from { opacity: 0; transform: translateY(6px); } }
+
+  canvas.core { position: absolute; z-index: 1; right: 28px; top: 20px; width: 320px; height: calc(100% - 200px); }
+  .dock { width: 272px; }
+  @container (max-width: 860px) {
+    .note { left: 40px; top: 44px; width: calc(100% - 340px); }
+    .note h1 { font-size: 38px; }
+    canvas.core { width: 240px; }
+    .dock { width: 240px; }
+  }
+</style>
+</head>
+<body class="client">
+<div class="window">
+  <header class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="pill"><button data-i="sidebar" aria-label="Sidebar"></button><button data-i="chev-down" aria-label="Menu"></button></div>
+    <div class="pill"><button data-i="chev-left" aria-label="Back" id="backBtn"></button><span class="sep"></span><button data-i="chev-right" aria-label="Forward" disabled></button></div>
+    <div class="title" id="path">rookery/iade-akisi.md</div>
+    <div class="pill find" data-i="search">Search<kbd>⌘K</kbd></div>
+  </header>
+
+  <aside class="side">
+    <div class="side-head"><h2>Rookery</h2>
+      <div class="icons"><button class="icon" data-i="more" aria-label="More"></button>
+        <button class="icon" data-i="lock" data-tip="Stored on this Mac<small>plain markdown + SQLite · open it in Obsidian</small>" aria-label="Local"></button>
+        <button class="icon" data-i="sidebar" aria-label="Hide sidebar"></button></div></div>
+    <label class="search" data-i="search"><input id="q" placeholder="Search the rookery" aria-label="Search the rookery" autocomplete="off"></label>
+    <div class="group" data-i="layers">Ice core</div>
+    <div id="chapters"></div>
+    <div class="group" data-i="note">Notes</div>
+    <div id="notes"></div>
+    <div class="empty" id="empty">Nothing on the ice.</div>
+  </aside>
+
+  <main class="stage" id="stage">
+    <div class="ground" data-tex="dither" data-grad="#5d6b7a,#c9d6e3,#f6f9fc,#8dbde8,#1d4f8f" data-band=".09" data-offset=".07" data-angle="8" data-cell="4" data-gap=".32" data-gamma="1.45" data-warp=".06" data-floor=".22" data-floor-ink="#2b2c30" data-chroma=".16" data-bg="#070708"></div>
+
+    <article class="note" id="note">
+      <h1 contenteditable="true" spellcheck="false" id="nt"></h1>
+      <div class="meta" id="nm"></div>
+      <div class="text" contenteditable="true" spellcheck="false" id="nb"></div>
+      <div class="back" id="nk"></div>
+    </article>
+
+    <canvas class="core" id="core" aria-label="Ice core: one layer per chapter, oldest at the bottom"></canvas>
+
+    <div class="dock">
+      <section class="card">
+        <h3 data-i="search">Recall</h3>
+        <div class="big" id="ms">3 ms</div>
+        <div class="sub" id="rs">1,284 notes · on this Mac</div>
+      </section>
+    </div>
+  </main>
+</div>
+<a class="proto-nav" href="../../index.html">← prototypes</a>
+
+<script src="../../design/texture.js"></script>
+<script src="../../design/client.js"></script>
+<script>
+(() => {
+  const U = Penguin.ui, $ = (id) => document.getElementById(id);
+
+  // buz karotu: her bölüm kapanınca özeti buraya iner (1 = en eski, en altta)
+  const CH = [
+    { n: 1, t: 'pi extension iskeleti', when: '12 days ago', msgs: 214, tok: '0.8k', b: ['Penguin bir fork değil, bir [[pi]] paketi. Abonelik girişleri pi’nin kendi akışından geçiyor.', 'İlk kanca: before_provider_request. Kişisel veri buradan dışarı çıkamaz. [[membrane]]'] },
+    { n: 2, t: 'sandbox profili', when: '10 days ago', msgs: 188, tok: '0.7k', b: ['macOS sandbox profili yazıldı: ağ kapalı, sadece proje klasörü yazılabilir.', 'Yerel modelle tam çevrimdışı tur geçti. [[sandbox]]'] },
+    { n: 3, t: 'membrane taslağı', when: '8 days ago', msgs: 302, tok: '1.1k', b: ['Takma değerler geri çevrilebilir: ⟦EMAIL·a7⟧ dışarı gider, gerçeği bu Mac’teki kasada kalır.', 'Model komut yazınca değer burada açılıyor, çıktı dönerken yeniden maskeleniyor. [[membrane]]'] },
+    { n: 4, t: 'TCKN dedektörü', when: '6 days ago', msgs: 251, tok: '0.9k', b: ['On bir hane, son hane sağlama. Telefonla karışmasın diye önce algoritma, sonra bağlam.', 'Yanlış pozitif oranı %0,4’e indi. [[tckn]]'] },
+    { n: 5, t: 'rookery indeksi', when: '4 days ago', msgs: 176, tok: '0.6k', b: ['Notlar düz markdown, arama SQLite FTS5. Obsidian ile açılabiliyor.', 'Bölüm özetleri kendiliğinden buraya iniyor; asıl mesajlar silinmiyor, sadece uzağa gidiyor.'] },
+    { n: 6, t: 'Stripe istemcisi', when: '2 days ago', msgs: 233, tok: '0.9k', b: ['Test anahtarı sadece sandbox içinde açılıyor. İade uç noktası idempotent.', 'Hata kodları tek yerde. [[stripe]]'] },
+    { n: 7, t: 'iade akışı · ilk test', when: '3 hours ago', msgs: 341, tok: '1.2k', b: ['İlk iade test modunda geçti; [[refunds.log]]’a satır düştü.', 'Kısmi iadede webhook iki kez gelince çift kayıt oldu. Karar: ikincisi yok sayılır. [[kararlar]]'] },
+  ];
+  const NOTES = {
+    'iade akışı': { f: 'iade-akisi.md', when: '2 min ago', b: ['Stripe iadesi test modunda çalışıyor. Her iade [[refunds.log]]’a bir satır yazıyor: tutar, zaman ve [[pebble]] imzası.', 'Müşteri bilgisi asla düz metin gitmiyor. TCKN ve IBAN [[membrane]] üzerinden takma değere dönüyor; kurallar [[tckn]] ve [[iban]] notlarında.', 'Açık soru: iade yarıda kalırsa geri alma nasıl kaydedilecek? [[kararlar]]’a bak.'], back: ['bölüm 7', 'kararlar', 'stripe'] },
+    'kararlar': { f: 'kararlar.md', when: '3 hours ago', b: ['Tek oturum, ama hafıza burada. Her bölüm kapanınca özeti buza iner.', 'Kısmi iade: webhook iki kez gelirse ikincisi yok sayılır. ([[bölüm 7]])', 'Şüphede yerel model. Kişisel veri buluta çıkmaz. [[membrane]]'], back: ['iade akışı', 'bölüm 7'] },
+    'membrane': { f: 'membrane.md', when: 'yesterday', b: ['Kişisel veri buzda kalır. Dışarı sadece takma değerler gider.', 'Dört seviye: Cloud, Mask, Distill, Local. Varsayılan Mask.'], back: ['bölüm 3', 'tckn', 'iban'] },
+    'tckn': { t: 'TCKN', f: 'tckn.md', when: '4 days ago', b: ['Bulunan her değer ⟦TCKN·n⟧ olur. Gerçeği sadece bu Mac’teki kasada.', 'Test değeri: 10000000146. Gerçek numara buraya yazılmaz.'], back: ['bölüm 4', 'iade akışı'] },
+    'iban': { t: 'IBAN', f: 'iban.md', when: '4 days ago', b: ['TR ile başlar, 26 karakter, mod-97 sağlaması. Boşluklu da boşluksuz da yakalanır.', 'Dışarı ⟦IBAN·n⟧ olarak gider. [[membrane]]'], back: ['iade akışı'] },
+    'stripe': { f: 'stripe.md', when: '2 days ago', b: ['Anahtar ortam değişkeninde değil, kasada. Sandbox içinde açılır, modele hiç görünmez.', 'İade akışı: [[iade akışı]].'], back: ['bölüm 6', 'iade akışı'] },
+    'sandbox': { f: 'sandbox.md', when: 'last week', b: ['Ağ kapalı, proje klasörü dışına yazma yok. Testleri silmeye kalkan komut alarm verir.'], back: ['bölüm 2'] },
+  };
+  const ORDER = ['iade akışı', 'kararlar', 'membrane', 'tckn', 'iban', 'stripe', 'sandbox'];
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const exists = (to) => NOTES[to] || /^bölüm \d$/.test(to);
+  const links = (s) => esc(s).replace(/\[\[([^\]]+)\]\]/g, (_, to) => `<span class="wl${exists(to) ? '' : ' ghost'}" contenteditable="false" data-to="${to}"${exists(to) ? '' : ` data-tip="${to}<small>no note yet · click to start one</small>"`}>${to}</span>`);
+  const tr = (s) => s.toLocaleLowerCase('tr');
+
+  // ── yan menü ──
+  $('chapters').innerHTML = [...CH].reverse().map((c) => `<button class="item" data-ch="${c.n}"><b>${c.n} · ${esc(c.t)}</b><small>${c.when}</small></button>`).join('');
+  $('notes').innerHTML = ORDER.map((k) => `<button class="item" data-note="${k}"><b>${NOTES[k].f}</b><small>${NOTES[k].when}</small></button>`).join('');
+  U.icons(document.querySelector('.side'));
+
+  // ── not ──
+  const note = $('note');
+  let cur = null, hist = [];
+  function show(to, push = true) {
+    const m = /^bölüm (\d)$/.exec(to), c = m && CH[+m[1] - 1], n = NOTES[to];
+    if (!c && !n) { open({ k: to, t: to, meta: 'new note · not saved yet', b: [''], back: cur ? [cur] : [] }, push); return; }
+    if (c) open({ k: to, t: `Bölüm ${c.n} · ${c.t}`, meta: `<span data-i="layers"></span>ice core · ${c.msgs} messages became ${c.tok} tokens · ${c.when}`, b: c.b, back: ['kararlar'], ch: c.n }, push);
+    else open({ k: to, t: n.t || to[0].toLocaleUpperCase('tr') + to.slice(1), meta: `<span data-i="note"></span>rookery/${n.f} · edited ${n.when}`, b: n.b, back: n.back }, push);
+  }
+  function open(d, push) {
+    if (push && cur) hist.push(cur);
+    cur = d.k; active = d.ch || 0;
+    $('nt').textContent = d.t; $('nm').innerHTML = d.meta; U.icons($('nm'));
+    $('nb').innerHTML = d.b.map((p) => `<p>${links(p)}</p>`).join('');
+    $('nk').innerHTML = d.back.length ? 'Linked from' + d.back.map((b) => links(`[[${b}]]`)).join('') : '';
+    $('path').textContent = d.ch ? `ice core / bölüm ${d.ch}` : `rookery/${NOTES[d.k] ? NOTES[d.k].f : d.k.replace(/\s+/g, '-') + '.md'}`;
+    document.querySelectorAll('.side .item').forEach((i) => i.toggleAttribute('aria-current', i.dataset.note === d.k || +i.dataset.ch === d.ch));
+    note.classList.remove('swap'); void note.offsetWidth; note.classList.add('swap');
+    $('backBtn').disabled = !hist.length;
+    draw();
+  }
+  note.addEventListener('click', (e) => { const w = e.target.closest('.wl'); if (w) show(w.dataset.to); });
+  document.querySelector('.side').addEventListener('click', (e) => { const i = e.target.closest('.item'); if (i) show(i.dataset.note || `bölüm ${i.dataset.ch}`); });
+  $('backBtn').addEventListener('click', () => { const k = hist.pop(); if (k) show(k, false); });
+
+  // ── arama: yan menüyü süzer, karotta eşleşen katmanları aydınlatır ──
+  let hits = null;
+  $('q').addEventListener('input', (e) => {
+    const q = tr(e.target.value.trim());
+    if (!q) { hits = null; document.querySelectorAll('.side .item').forEach((i) => { i.classList.remove('hide'); i.querySelector('b').innerHTML = esc(i.querySelector('b').textContent); }); $('empty').style.display = 'none'; $('ms').textContent = '3 ms'; $('rs').textContent = '1,284 notes · on this Mac'; draw(); return; }
+    hits = new Set(); let n = 0;
+    document.querySelectorAll('.side .item').forEach((i) => {
+      const c = i.dataset.ch && CH[+i.dataset.ch - 1], k = i.dataset.note;
+      const hay = tr(c ? c.t + ' ' + c.b.join(' ') : k + ' ' + NOTES[k].b.join(' ')), ok = hay.includes(q);
+      i.classList.toggle('hide', !ok); if (ok) { n++; if (c) hits.add(c.n); }
+      const b = i.querySelector('b'), txt = b.textContent, at = tr(txt).indexOf(q);
+      b.innerHTML = at < 0 ? esc(txt) : esc(txt.slice(0, at)) + '<mark>' + esc(txt.slice(at, at + q.length)) + '</mark>' + esc(txt.slice(at + q.length));
+    });
+    $('empty').style.display = n ? 'none' : 'block';
+    $('ms').textContent = (1 + (q.length % 3)) + ' ms'; $('rs').textContent = `${n} ${n === 1 ? 'match' : 'matches'} · on this Mac`;
+    draw();
+  });
+
+  // ── buz karotu ──
+  const cv = $('core'), ctx = cv.getContext('2d');
+  const TH = [.1, .11, .13, .13, .14, .17, .22];           // eski katmanlar sıkışır
+  let W, H, cx, rx, ry, top, bot, bounds = [], egg, active = 0, hover = 0;
+  const hash = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
+  function layout() {
+    const dpr = Math.min(2, devicePixelRatio || 1), r = cv.getBoundingClientRect();
+    W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    rx = Math.min(W * .3, 88); ry = rx * .3; cx = W * .56; top = ry + 84; bot = H - ry - 12;
+    bounds = [bot]; let y = bot; const L = bot - top;
+    TH.forEach((t) => { y -= L * t / TH.reduce((a, b) => a + b); bounds.push(y); });   // bounds[k] = alt, bounds[k+1] = üst (k: 0 = bölüm 1)
+    egg = U.makeEgg(cx, top - ry - 34, 29, 3);
+  }
+  const curve = (x) => ry * Math.sqrt(Math.max(0, 1 - ((x - cx) / rx) ** 2));
+  function layerAt(x, y) {
+    if (Math.abs(x - cx) > rx) return 0;
+    const yy = y - curve(x);
+    for (let k = 0; k < 7; k++) if (yy <= bounds[k] && yy > bounds[k + 1]) return k + 1;
+    return 0;
+  }
+  const ICE_NEW = [228, 240, 250], ICE_OLD = [112, 128, 146];
+  function draw() {
+    if (!W) return;
+    ctx.clearRect(0, 0, W, H);
+    const c = 4, r = c * .42;
+    for (let gy = Math.floor((top - ry) / c) * c; gy <= bot + ry; gy += c) {
+      for (let gx = Math.floor((cx - rx) / c) * c; gx <= cx + rx; gx += c) {
+        const nx = (gx - cx) / rx; if (Math.abs(nx) > 1) continue;
+        const cu = curve(gx), thr = (U.B8[((gy / c) & 7) * 8 + ((gx / c) & 7)] + .5) / 64;
+        const nz = Math.sqrt(1 - nx * nx), shade = Math.max(0, Math.min(1, .18 + .72 * nz - .26 * nx));
+        let cov, k, a = 1;
+        if (gy < top + cu && gy >= top - cu) {                         // üst kapak
+          cov = .5 + .3 * (1 - Math.abs(gy - top) / (cu || 1)); k = [238, 245, 252];
+        } else {
+          const L = layerAt(gx, gy); if (!L) continue;
+          const yy = gy - cu, lo = bounds[L - 1], hi = bounds[L];
+          if (yy - hi < c || lo - yy < .6) continue;                    // katmanlar arası koyu yarık
+          const age = (L - 1) / 6, base = .26 + .5 * age;              // yeni = parlak
+          k = [0, 1, 2].map((j) => ICE_OLD[j] + (ICE_NEW[j] - ICE_OLD[j]) * age);
+          if (L % 2) k = [k[0] * .9, k[1] * .96, k[2]];                 // tek katmanlar biraz daha mavi
+          cov = base * shade;
+          if (yy - hi < c * 2) cov = Math.min(1, cov + .3);             // her katmanın üstünde taze kar çizgisi
+          if (hits) cov *= hits.has(L) ? 1.2 : .55;
+          if (L === hover) cov = Math.min(1, cov * 1.45 + .08);
+          if (L === active) { k = k.map((v, j) => v + ([255, 231, 170][j] - v) * .25); cov = Math.min(1, cov * 1.25); }
+          if (hash(gx, gy) > .985) { cov = 1; k = [250, 252, 255]; }  // hava kabarcığı
+        }
+        if (cov <= thr) continue;
+        ctx.fillStyle = `rgba(${k[0] | 0},${k[1] | 0},${k[2] | 0},${a})`;
+        ctx.beginPath(); ctx.arc(gx, gy, r, 0, 6.2832); ctx.fill();
+      }
+    }
+    // bölüm numaraları
+    ctx.font = '11px ' + getComputedStyle(document.body).getPropertyValue('--f-ui'); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let k = 0; k < 7; k++) {
+      const y = (bounds[k] + bounds[k + 1]) / 2 + ry * .15, on = k + 1 === active, hv = k + 1 === hover;
+      ctx.fillStyle = on ? '#e8b62b' : hv ? '#ececee' : (hits && !hits.has(k + 1)) ? '#46464b' : '#6a6a70';
+      ctx.fillText(String(k + 1), cx - rx - 16, y);
+      if (on) { ctx.fillRect(cx - rx - 10, y - .5, 6, 1); }
+    }
+    U.drawEgg(ctx, egg, { prog: .6, t: 0, dot: .42 });
+  }
+  cv.addEventListener('mousemove', (e) => {
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, L = layerAt(x, y);
+    if (L !== hover) { hover = L; draw(); }
+    cv.style.cursor = L ? 'pointer' : 'default';
+    if (L) { const c = CH[L - 1]; U.tip.show(`Bölüm ${c.n} · ${esc(c.t)}<small>${c.msgs} messages → ${c.tok} tokens · ${c.when}</small>`, e.clientX, e.clientY); }
+    else if (U.inEgg(egg, x, y)) U.tip.show('Egg · pinned on top<small>never compacted, never buried</small>', e.clientX, e.clientY);
+    else U.tip.hide('manual');
+  });
+  cv.addEventListener('mouseleave', () => { hover = 0; draw(); U.tip.hide('manual'); });
+  cv.addEventListener('click', (e) => { const r = cv.getBoundingClientRect(), L = layerAt(e.clientX - r.left, e.clientY - r.top); if (L) show(`bölüm ${L}`); });
+
+  layout(); show('iade akışı', false);
+  addEventListener('resize', () => { layout(); draw(); });
+})();
+</script>
+</body>
+</html>

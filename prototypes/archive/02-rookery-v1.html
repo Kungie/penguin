@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Penguin · 02 · Rookery</title>
+<link rel="stylesheet" href="../../design/tokens.css">
+<style>
+  html, body { height: 100%; }
+  body { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); font-size: 11.5px; color: var(--text-faint); }
+  .bar a { color: inherit; text-decoration: none; }
+  .bar .mark { font: 900 italic 14px var(--f-loud); font-stretch: 125%; color: var(--text); }
+  .bar .sp { margin-left: auto; display: flex; gap: 8px; }
+  main { display: grid; grid-template-columns: 300px 1fr 380px; min-height: 0; }
+  aside, article { min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--night-4) transparent; }
+  h2 { font: 600 10px var(--f-mono); letter-spacing: .28em; text-transform: uppercase; color: var(--text-faint); margin: 0 0 12px; display: flex; justify-content: space-between; }
+  h2 span { letter-spacing: 0; text-transform: none; font-weight: 500; color: var(--text-dim); }
+
+  /* Ice core */
+  .core { border-right: 1px solid var(--line); padding: 18px 16px; position: relative; }
+  .strata { display: flex; flex-direction: column; gap: 6px; }
+  .stratum { border-radius: 8px; padding: 10px 12px; font-size: 11.5px; line-height: 1.55; color: var(--text-dim); border: 1px solid var(--line); cursor: pointer; position: relative; overflow: hidden; transition: border-color .3s; }
+  .stratum:hover, .stratum.sel { border-color: var(--line-strong); }
+  .stratum b { display: flex; justify-content: space-between; color: var(--text); font-weight: 600; font-size: 11px; letter-spacing: .04em; margin-bottom: 3px; }
+  .stratum b span { color: var(--text-faint); font-weight: 400; }
+  .stratum .depth { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+  .stratum.live { border-color: color-mix(in srgb, var(--heat) 50%, transparent); }
+  .stratum .edit { margin-top: 6px; font-size: 10.5px; color: var(--human); }
+  .egg { margin-bottom: 14px; border: 1px solid color-mix(in srgb, var(--human) 40%, transparent); border-radius: 10px; padding: 12px; font-size: 11.5px; line-height: 1.6; color: var(--text-dim); }
+  .egg b { color: var(--human); font-weight: 600; letter-spacing: .14em; font-size: 10px; display: block; margin-bottom: 4px; }
+  .egg ul { margin: 6px 0 0; padding: 0; list-style: none; }
+  .egg li::before { content: '○ '; color: var(--text-faint); }
+  .egg li.ok::before { content: '● '; color: var(--phosphor); }
+
+  /* Huddle */
+  .center { position: relative; display: grid; grid-template-rows: 1fr auto; min-height: 0; }
+  .viz { position: relative; min-height: 0; }
+  .viz svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .viz .lbl { font: 10px var(--f-mono); fill: var(--text-faint); letter-spacing: .2em; }
+  .node { cursor: pointer; transition: opacity .3s; }
+  .node:hover ellipse { stroke: var(--snow); stroke-width: 1.4; }
+  .tip { position: absolute; pointer-events: none; background: var(--night-1); border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; font-size: 11px; color: var(--text); opacity: 0; transition: opacity .2s; max-width: 240px; z-index: 3; }
+  .tip small { display: block; color: var(--text-faint); margin-top: 2px; }
+  .budget { padding: 14px 22px 18px; border-top: 1px solid var(--line); background: rgba(6,7,8,.7); backdrop-filter: blur(8px); }
+  .bars { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--night-3); }
+  .bars i { display: block; height: 100%; transition: width .8s var(--ease-glacial); }
+  .bl { display: flex; gap: 18px; margin-top: 10px; font-size: 11px; color: var(--text-dim); flex-wrap: wrap; }
+  .bl i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .bl b { color: var(--text); }
+  .ctl { display: flex; gap: 8px; margin-left: auto; }
+  .ctl button { all: unset; cursor: pointer; font-size: 11px; padding: 5px 10px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--text-dim); }
+  .ctl button:hover { color: var(--text); border-color: var(--fog); }
+
+  /* Note */
+  .note { border-left: 1px solid var(--line); padding: 18px 20px; }
+  .path { font-size: 11px; color: var(--text-faint); margin-bottom: 12px; }
+  .fm { font-size: 11.5px; line-height: 1.7; color: var(--text-dim); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--night-1); }
+  .fm .k { color: var(--text-faint); } .fm .v { color: var(--text); } .fm .tag { color: var(--sky); }
+  .md { font-size: 12.5px; line-height: 1.75; color: var(--text-dim); }
+  .md h1 { font: 800 30px/1 var(--f-title); color: var(--text); letter-spacing: -.03em; margin: 18px 0 10px; }
+  .md h4 { color: var(--text); font: 600 11px var(--f-mono); letter-spacing: .16em; text-transform: uppercase; margin: 18px 0 6px; }
+  .wl { color: var(--snow); text-decoration: underline; text-decoration-color: var(--slate); text-underline-offset: 3px; cursor: pointer; }
+  .wl:hover { text-decoration-color: var(--snow); }
+  .back { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 11px; color: var(--text-faint); }
+  .back div { padding: 4px 0; color: var(--text-dim); }
+  .search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; margin-bottom: 14px; font-size: 12px; color: var(--text-dim); }
+  .search .hit { margin-left: auto; font-size: 10.5px; color: var(--text-faint); }
+  .foot { border-top: 1px solid var(--line); padding: 8px 20px; display: flex; gap: 18px; font: 500 12.5px var(--f-loud); font-stretch: 62%; letter-spacing: .08em; text-transform: uppercase; color: var(--text-faint); }
+  .foot b { color: var(--text-dim); }
+</style>
+</head>
+<body class="night">
+<div class="bar">
+  <a href="../../index.html">←</a><span class="mark">PENGUIN</span><span>rookery · ~/code/ledger-api/.penguin/rookery</span>
+  <span class="sp"><span class="chip">◐ L1 MASK</span><span class="chip">112 not · 3 yeni</span><span class="chip">obsidian ile aç ↗</span></span>
+</div>
+
+<main>
+  <aside class="core" data-tex="ascii" data-grad="#060708,#0c0d0f,#15171a,#22252a" data-angle="180" data-cell="10">
+    <div class="egg">
+      <b>EGG · ASLA SIKIŞTIRILMAZ</b>
+      Stripe webhook'ları idempotent, tekrar denemeye dayanıklı.
+      <ul><li class="ok">event.id ile kilit</li><li class="ok">migration + geri alma</li><li class="ok">mevcut testler yeşil</li><li>replay testi</li><li>eşzamanlı istek testi</li></ul>
+    </div>
+    <h2>Ice core <span>7 katman</span></h2>
+    <div class="strata" id="strata"></div>
+  </aside>
+
+  <section class="center">
+    <div class="viz" id="viz" data-tex="dither" data-grad="night" data-radial data-center=".5,.5" data-radius=".7" data-invert data-cell="4" data-warp=".25" data-drift>
+      <svg id="svg"></svg>
+      <div class="tip" id="tip"></div>
+    </div>
+    <div class="budget">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+        <h2 style="margin:0">Huddle <span id="sum">48.2k / 200k token</span></h2>
+        <div class="ctl"><button id="rot">↻ döndür</button><button id="cmp">❄ bölüm 7'yi dondur</button></div>
+      </div>
+      <div class="bars"><i id="b1" style="background:var(--snow)"></i><i id="b2" style="background:var(--fog)"></i><i id="b3" style="background:var(--slate)"></i></div>
+      <div class="bl"><span><i style="background:var(--snow)"></i>merkez · birebir <b id="l1"></b></span><span><i style="background:var(--fog)"></i>halka · özet <b id="l2"></b></span><span><i style="background:var(--slate)"></i>kenar · işaretçi <b id="l3"></b></span><span><i style="background:transparent;border:1px solid var(--human)"></i>egg · sabit</span></div>
+    </div>
+  </section>
+
+  <article class="note">
+    <div class="search">⌕ <span>idempotency</span><span class="hit">FTS5 · 6 not · yerel embed</span></div>
+    <div class="path">rookery/kararlar/2026-12-18-stripe-idempotency.md</div>
+    <div class="fm">
+      <div><span class="k">---</span></div>
+      <div><span class="k">type:</span> <span class="v">karar</span></div>
+      <div><span class="k">night:</span> <span class="v">3</span> · <span class="k">chapter:</span> <span class="v">7</span></div>
+      <div><span class="k">heat:</span> <span class="v">0.82</span> · <span class="k">ring:</span> <span class="v">center</span></div>
+      <div><span class="k">tags:</span> <span class="tag">#stripe #webhook #db</span></div>
+      <div><span class="k">sources:</span> <span class="v">src/webhooks/stripe.ts, çakıl#41</span></div>
+      <div><span class="k">---</span></div>
+    </div>
+    <div class="md">
+      <h1>Idempotency anahtarı: event.id</h1>
+      Stripe aynı olayı en az bir kez gönderir. Kilit için <span class="wl">[[processed-events-tablosu]]</span> kullanılıyor; Redis denendi ve bırakıldı, bkz. <span class="wl">[[redis-denemesi]]</span>.
+      <h4>Neden</h4>
+      Tek Postgres işlemi içinde hem olayı kaydetmek hem iş mantığını çalıştırmak, ikinci teslimatı <code>ON CONFLICT DO NOTHING</code> ile güvenle düşürüyor.
+      <h4>Kabul</h4>
+      Egg kriterleri 1–3 bu kararla kapandı. Replay testi <span class="wl">[[tamper-gece-3]]</span> nedeniyle bekliyor.
+      <div class="back">
+        GERİ BAĞLANTILAR · 4
+        <div>← [[bölüm-7-özeti]]</div><div>← [[ci-tartışması]]</div><div>← [[gece-3-poster]]</div><div>← [[db-şeması]]</div>
+      </div>
+    </div>
+  </article>
+</main>
+
+<div class="foot"><span>RECALL <b>6 HIT</b></span><span>COMPACTION <b>0 KAYIP</b></span><span>LAST FREEZE <b>BÖLÜM 6 · 02:40</b></span><span style="margin-left:auto">ALL NOTES <b>PLAIN MARKDOWN</b> · <b>YOURS</b></span></div>
+
+<script src="../../design/texture.js"></script>
+<script>
+  const S = [
+    ['Bölüm 7 · şimdi', 'canlı', 'Webhook idempotency. stripe.ts, migration 0042. Replay testi senin kararını bekliyor.', 'var(--heat)', true],
+    ['Bölüm 6', '02:40', 'Stripe imza doğrulaması. Saat kayması toleransı 300 sn. 2 karar, 1 çakıl.', 'var(--snow)'],
+    ['Bölüm 5', '01:55', 'DB şeması: payments, refunds. Para birimi integer kuruş.', 'var(--fog)'],
+    ['Bölüm 4', '01:10', 'CI tartışması. GitHub Actions yerine yerel act. Ertelendi.', 'var(--fog)'],
+    ['Bölüm 3', 'gece 2', 'Redis kilidi denendi, bırakıldı (çift yazma riski).', 'var(--slate)'],
+    ['Bölüm 2', 'gece 2', 'Proje iskeleti, pnpm, vitest.', 'var(--slate)'],
+    ['Bölüm 1', 'gece 1', 'Egg yazıldı. 5 kabul kriteri.', 'var(--night-5)'],
+  ];
+  document.getElementById('strata').innerHTML = S.map(([t, w, d, c, live], i) => `
+    <div class="stratum ${live ? 'live' : ''} ${i === 0 ? 'sel' : ''}"><span class="depth" style="background:${c}"></span><b>${t}<span>${w}</span></b>${d}${i === 1 ? '<div class="edit">✎ özeti düzenle · uygulanmadan önce senin</div>' : ''}</div>`).join('');
+
+  // huddle nodes
+  const N = [
+    ['stripe.ts', 'merkez', 6.1, 'kaynak dosya · birebir'], ['migration 0042', 'merkez', .8, 'birebir'], ['son test çıktısı', 'merkez', 1.2, 'birebir'], ['kararlar/idempotency', 'merkez', .9, 'not · birebir'], ['tamper uyarısı', 'merkez', .4, 'senin kararın'], ['handler testleri', 'merkez', 3.6, 'birebir'],
+    ['bölüm 6 özeti', 'halka', .9, 'özet · 14k → 0.9k'], ['db şeması', 'halka', 1.4, 'özet'], ['stripe docs alıntısı', 'halka', 2.2, 'özet'], ['package.json', 'halka', .3, 'özet'], ['hata ayıklama günlüğü', 'halka', 1.1, 'özet · 22k → 1.1k'], ['bölüm 5 özeti', 'halka', .7, 'özet'], ['env şablonu', 'halka', .2, 'özet (maskeli)'], ['api sözleşmesi', 'halka', 1.8, 'özet'],
+    ['ci-tartışması', 'kenar', .05, 'işaretçi → rookery'], ['redis-denemesi', 'kenar', .05, 'işaretçi'], ['gece-2-poster', 'kenar', .05, 'işaretçi'], ['eski stack trace', 'kenar', .05, 'işaretçi'], ['vitest config', 'kenar', .05, 'işaretçi'], ['README taslağı', 'kenar', .05, 'işaretçi'], ['lint çıktısı', 'kenar', .05, 'işaretçi'], ['bölüm 1–4', 'kenar', .05, 'işaretçi'], ['act denemesi', 'kenar', .05, 'işaretçi'], ['bağımlılık ağacı', 'kenar', .05, 'işaretçi'],
+  ];
+  const svg = document.getElementById('svg'), viz = document.getElementById('viz'), tip = document.getElementById('tip');
+  let rot = 0;
+  function draw() {
+    const W = viz.clientWidth, H = viz.clientHeight, cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 30;
+    const ringR = { merkez: R * .3, halka: R * .62, kenar: R * .92 };
+    const col = { merkez: 'var(--snow)', halka: 'var(--fog)', kenar: 'var(--slate)' };
+    let out = ['merkez', 'halka', 'kenar'].map((k) => `<circle cx="${cx}" cy="${cy}" r="${ringR[k]}" fill="none" stroke="rgba(230,233,237,.07)" stroke-dasharray="2 5"/><text class="lbl" x="${cx + ringR[k] + 6}" y="${cy - 4}">${k.toUpperCase()}</text>`).join('');
+    ['merkez', 'halka', 'kenar'].forEach((k, ri) => {
+      const g = N.filter((n) => n[1] === k);
+      g.forEach((n, i) => {
+        const a = rot * (ri % 2 ? -1 : 1) * (1 - ri * .25) + i / g.length * Math.PI * 2 + ri;
+        const x = cx + Math.cos(a) * ringR[k], y = cy + Math.sin(a) * ringR[k];
+        const s = k === 'kenar' ? 5 : 7 + Math.sqrt(n[2]) * 5;
+        const tilt = (a * 180 / Math.PI + 90).toFixed(1);
+        out += `<g class="node" data-n="${N.indexOf(n)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt})"><ellipse rx="${(s * .78).toFixed(1)}" ry="${s.toFixed(1)}" fill="${col[k]}" stroke="#060708" stroke-width="1"/></g>`;
+      });
+    });
+    out += `<path transform="translate(${cx} ${cy})" d="M0 -22c-10 0-17 15-17 25 0 10 7.5 17 17 17s17-7 17-17c0-10-7-25-17-25z" fill="#060708" stroke="var(--human)" stroke-width="2"/>`;
+    svg.innerHTML = out;
+  }
+  draw(); addEventListener('resize', draw);
+  svg.addEventListener('mousemove', (e) => {
+    const g = e.target.closest('.node'); if (!g) { tip.style.opacity = 0; return; }
+    const n = N[g.dataset.n], r = viz.getBoundingClientRect();
+    tip.innerHTML = `${n[0]}<small>${n[1]} · ${n[3]} · ${n[1] === 'kenar' ? '≈20 tok' : n[2] + 'k tok'}</small>`;
+    tip.style.left = (e.clientX - r.left + 14) + 'px'; tip.style.top = (e.clientY - r.top + 10) + 'px'; tip.style.opacity = 1;
+  });
+  svg.addEventListener('mouseleave', () => tip.style.opacity = 0);
+
+  function budget() {
+    const sum = (k) => N.filter((n) => n[1] === k).reduce((a, n) => a + n[2], 0);
+    const m = sum('merkez') + 14, h = sum('halka') + 6.4, k = 3;
+    [['b1', 'l1', m], ['b2', 'l2', h], ['b3', 'l3', k]].forEach(([b, l, v]) => { document.getElementById(b).style.width = (v / 200 * 100) + '%'; document.getElementById(l).textContent = v.toFixed(1) + 'k'; });
+    document.getElementById('sum').textContent = (m + h + k).toFixed(1) + 'k / 200k token';
+  }
+  budget();
+
+  let anim = null;
+  document.getElementById('rot').onclick = () => {
+    const start = rot, t0 = performance.now(); cancelAnimationFrame(anim);
+    (function step(now) { const p = Math.min(1, (now - t0) / 1600), e = 1 - Math.pow(1 - p, 3); rot = start + e * .9; draw(); if (p < 1) anim = requestAnimationFrame(step); })(t0);
+  };
+  document.getElementById('cmp').onclick = (e) => {
+    N.forEach((n) => { if (n[1] === 'merkez' && !['stripe.ts', 'tamper uyarısı'].includes(n[0])) { n[1] = 'halka'; n[2] = +(n[2] * .25).toFixed(2); n[3] = 'özet · bölüm 7 donduruldu'; } });
+    e.target.textContent = '✓ donduruldu · 0 kayıp'; draw(); budget();
+    const s = document.querySelector('.stratum.live'); s.querySelector('b span').textContent = 'donduruldu'; s.classList.remove('live');
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Penguin · 06 · Dokular</title>
+<link rel="stylesheet" href="../../design/tokens.css">
+<style>
+  body { padding: 48px 40px 80px; }
+  header { display: flex; justify-content: space-between; align-items: end; margin-bottom: 36px; gap: 24px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: clamp(40px, 6vw, 84px); }
+  .sub { color: var(--text-dim); font: 12px/1.6 var(--f-mono); max-width: 46ch; }
+  h2 { font: 500 11px var(--f-mono); letter-spacing: .3em; text-transform: uppercase; color: var(--text-faint); margin: 56px 0 16px; }
+  .swatches { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+  .sw { height: 560px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); display: grid; grid-template-columns: 74px 1fr; }
+  .stops { display: grid; grid-template-rows: repeat(4, 1fr); }
+  .stops div { padding: 8px; font: 9px/1.4 var(--f-mono); color: rgba(255,255,255,.75); mix-blend-mode: normal; }
+  .stops div.l { color: rgba(0,0,0,.65); }
+  .tex { position: relative; }
+  .tex .meta { position: absolute; inset: 10px 10px auto auto; z-index: 1; }
+  .tex .name { position: absolute; left: 14px; bottom: 16px; z-index: 1; font: italic 400 34px/0.9 var(--f-voice); letter-spacing: -0.03em; writing-mode: vertical-rl; transform: rotate(180deg); text-shadow: 0 0 22px rgba(0,0,0,.55); }
+  .matrix { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+  .cell { height: 200px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); display: flex; align-items: end; padding: 10px; }
+  .cell span { position: relative; z-index: 1; }
+  .meaning { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-top: 8px; font: 11px/1.5 var(--f-mono); color: var(--text-dim); }
+  .meaning b { color: var(--text); font-weight: 600; display: block; }
+  a.back { color: var(--text-faint); font: 11px var(--f-mono); text-decoration: none; }
+  @media (max-width: 1100px) { .swatches, .matrix, .meaning { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body class="night grain">
+<a class="back" href="../../index.html">← prototipler</a>
+<header>
+  <h1 class="t-title">Polar Night<br><span style="color:var(--text-faint)">dokular</span></h1>
+  <p class="sub">Yedi gradient, yedi doku. Doku dekor değil sinyal: bir yüzeyin ne olduğunu dokusundan tanırsın. Braille = maskelenmiş, ascii = hafıza, dither = buz.</p>
+</header>
+
+<h2>01 · Adlandırılmış gradientler, atanmış dokularıyla</h2>
+<div class="swatches" id="sw"></div>
+
+<h2>02 · Bir gradient, yedi doku: night</h2>
+<div class="matrix" id="mx"></div>
+<div class="meaning" id="mn"></div>
+
+<h2>03 · Bir doku, yedi gradient: dither</h2>
+<div class="matrix" id="mx2"></div>
+
+<script src="../../design/texture.js"></script>
+<script>
+  const G = Penguin.tex.GRADS;
+  const SW = [
+    ['night', 'dither', 'Polar night', 'zemin'],
+    ['mono', 'halftone', 'Mono', 'marka'],
+    ['aurora', 'braille', 'Aurora', 'maskeli'],
+    ['shelf', 'ascii', 'Ice shelf', 'hafıza', true],
+    ['krill', 'scan', 'Krill', 'maliyet'],
+    ['smoke', 'flow', 'Smoke', 'akış'],
+    ['shaft', 'grain', 'Shaft', 'odak'],
+  ];
+  const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) / 255; };
+  document.getElementById('sw').innerHTML = SW.map(([g, t, name, role, light]) => `
+    <div class="sw">
+      <div class="stops">${G[g].map((c, i) => `<div style="background:${c}" class="${lum(c) > .55 ? 'l' : ''}">${i * 33 === 99 ? 100 : i * 33}%<br>${c.toUpperCase()}</div>`).join('')}</div>
+      <div class="tex" data-tex="${t}" data-grad="${g}" data-angle="180" ${t === 'dither' ? 'data-drift' : ''} ${light ? 'data-invert' : ''}>
+        <span class="chip meta" style="background:rgba(0,0,0,.35)">${t}</span>
+        <span class="name" style="color:${light ? 'var(--night-2)' : 'var(--snow)'}">${name}</span>
+      </div>
+    </div>`).join('');
+
+  const TEX = [['dither', 'Buz', 'uygulama zemini'], ['braille', 'Maskeli', 'sadece buzda okunur'], ['ascii', 'Hafıza', 'rookery, ice core'], ['scan', 'Canlı', 'çalışan makine'], ['flow', 'Akış', 'huddle dönüşü'], ['halftone', 'Poster', 'marka, maliyet'], ['grain', 'Sinema', 'her şeyin üstünde']];
+  document.getElementById('mx').innerHTML = TEX.map(([t]) => `<div class="cell" data-tex="${t}" data-grad="night" data-angle="200"><span class="chip" style="background:rgba(0,0,0,.4)">${t}</span></div>`).join('');
+  document.getElementById('mn').innerHTML = TEX.map(([, a, b]) => `<div><b>${a}</b>${b}</div>`).join('');
+  document.getElementById('mx2').innerHTML = Object.keys(G).map((g) => `<div class="cell" data-tex="dither" data-grad="${g}" data-angle="150" data-cell="4"><span class="chip" style="background:rgba(0,0,0,.4)">${g}</span></div>`).join('');
+  Penguin.tex.auto();
+</script>
+</body>
+</html>

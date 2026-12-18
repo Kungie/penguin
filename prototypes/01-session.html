@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penguin</title>
+<link rel="stylesheet" href="../design/tokens.css">
+<link rel="stylesheet" href="../design/client.css">
+<style>
+  .stage > .ground { transition: opacity .6s var(--ease-glacial); }
+  .scroll { position: absolute; inset: 0; overflow: auto; scrollbar-width: none; padding: 0 32px 150px;
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 130px), transparent calc(100% - 40px)); mask-image: linear-gradient(#000 calc(100% - 130px), transparent calc(100% - 40px)); }
+  .col { max-width: 700px; margin: 0 auto; }
+
+  /* hedef: yumurta + tek cümle */
+  .goal { all: unset; position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 12px; width: 100%; padding: 22px 0 18px; cursor: pointer;
+    background: linear-gradient(#070708 70%, rgba(7, 7, 8, 0)); }
+  .goal canvas { width: 22px; height: 28px; flex: none; }
+  .goal .g { font: italic 400 18px/1.3 var(--f-voice); color: var(--snow); }
+  .goal .n { margin-left: auto; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .crit { list-style: none; margin: -4px 0 18px 34px; padding: 0; display: grid; gap: 7px; font-size: 13px; color: var(--ink-2); }
+  .crit li { display: flex; align-items: center; gap: 10px; }
+  .crit[hidden] { display: none; }
+  .crit li { cursor: pointer; }
+  .crit li::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #3a3a3e; }
+  .crit li.on { color: var(--ink-1); }
+  .crit li.on::before { background: var(--human); }
+
+  .msg { margin: 26px 0; font-size: 14.5px; line-height: 1.65; color: var(--ink-1); }
+  .msg p { margin: 0 0 10px; }
+  .msg.you { position: relative; padding-left: 18px; color: var(--snow); }
+  .msg.you::before { content: ""; position: absolute; left: 0; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--human); box-shadow: 0 0 8px var(--human); }
+  .msg code { font: 13px var(--f-mono); color: var(--ink-1); background: rgba(255, 255, 255, .06); padding: 1px 5px; border-radius: 5px; }
+
+  .pii { border-bottom: 1px dotted var(--masked); cursor: default; }
+  .lvl-0 .pii { border-bottom-color: var(--cost); }
+  .lvl-2 .pii { border-bottom-color: var(--ink-3); }
+
+  .tool { display: flex; align-items: baseline; gap: 14px; margin: 3px 0; font: 12.5px/1.9 var(--f-mono); color: var(--ink-2); }
+  details.tool { display: block; }
+  details.tool summary { display: flex; align-items: baseline; gap: 14px; list-style: none; cursor: pointer; }
+  details.tool summary::-webkit-details-marker { display: none; }
+  .tool .v { width: 34px; color: var(--ink-3); }
+  .tool .ok { color: #9fcf7a; }
+  .tool .t, .tool .d { margin-left: auto; color: var(--ink-3); }
+  .tool ins { text-decoration: none; color: #9fcf7a; }
+  .tool del { text-decoration: none; color: #e8836f; }
+  .diff { margin: 6px 0 12px 48px; padding: 10px 0; border-radius: 10px; background: rgba(255, 255, 255, .03); box-shadow: inset 0 0 0 1px var(--hair); font: 12px/1.75 var(--f-mono); color: var(--ink-2); overflow-x: auto; }
+  .diff div { padding: 0 14px; white-space: pre; }
+  .diff .a { color: #cfe8bd; background: rgba(159, 207, 122, .07); }
+  .diff .r { color: #f0b3a6; background: rgba(232, 131, 111, .07); }
+
+  /* composer */
+  .composer { left: 50%; transform: translateX(-50%); width: min(700px, calc(100% - 64px)); transition: width .6s var(--ease-glacial), bottom .6s var(--ease-glacial); }
+  .lv { all: unset; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 8px; border-radius: 9px; color: var(--ink-2); cursor: pointer; }
+  .lv:hover { background: var(--raise); color: var(--ink-1); }
+  .lv svg.i { color: var(--masked); }
+  .lvl-0 .lv svg.i { color: var(--cost); }
+  .lvl-2 .lv svg.i { color: var(--ink-1); }
+  .model { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+  .ctx { width: 16px; height: 16px; flex: none; }
+
+  /* boş oturum */
+  .blank { position: absolute; inset: 0; display: none; place-items: center; }
+  .blank canvas { width: 54px; height: 70px; margin-top: -120px; }
+  .is-blank .scroll { display: none; }
+  .is-blank .blank { display: grid; }
+  .is-blank .composer { bottom: calc(50% - 60px); width: min(560px, calc(100% - 64px)); }
+  
+</style>
+</head>
+<body class="client">
+<div class="window">
+  <header class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="pill"><button data-i="sidebar" aria-label="Sidebar"></button></div>
+    <div class="title" id="title">iade akışı · stripe</div>
+  </header>
+
+  <aside class="side" id="side"></aside>
+
+  <main class="stage lvl-1" id="stage">
+    <div class="ground" data-tex="dither" data-grad="#e23b1f,#f29a3a,#ffe9c7,#8dbde8,#1d4f8f" data-band=".11" data-offset=".06" data-angle="8" data-cell="4" data-gap=".32" data-gamma="1.45" data-warp=".05" data-floor=".14" data-floor-alpha=".5" data-floor-ink="#2b2c30" data-chroma=".2" data-bg="#070708"></div>
+
+    <div class="scroll" id="scroll"><div class="col">
+      <button class="goal" id="goal" aria-expanded="false"><canvas id="egg"></canvas><span class="g">İadeler çalışsın, kişisel veri buzdan çıkmasın.</span><span class="n" id="gn">3/5</span></button>
+      <ol class="crit" id="crit" hidden>
+        <li class="on">Tam iade çalışıyor</li>
+        <li class="on">Kısmi iade çalışıyor</li>
+        <li>Webhook iki kez gelirse tek kayıt</li>
+        <li class="on">Kişisel veri modele düz gitmiyor</li>
+        <li>Canlı anahtar sandbox dışında açılmıyor</li>
+      </ol>
+
+      <div class="msg you"><p>Kısmi iade ekle. Test müşterisi: IBAN <span class="pii" data-s="⟦IBAN·1⟧">TR33 0006 1005 1978 6457 8413 26</span>, e-posta <span class="pii" data-s="⟦EMAIL·1⟧">alice.kaya@example.com</span>.</p></div>
+
+      <div class="msg"><p><code>refund()</code> fonksiyonuna isteğe bağlı tutar ekliyorum, iki kez gelen istek için idempotency anahtarı da koyuyorum.</p></div>
+
+      <div class="tool"><span class="v">read</span><span>src/refunds.ts</span></div>
+      <details class="tool" open><summary><span class="v">edit</span><span>src/refunds.ts</span><span class="d"><ins>+4</ins> <del>−1</del></span></summary>
+        <div class="diff"><div>  export async function refund(id: string, amount?: number) {</div><div class="r">-   return stripe.refunds.create({ payment_intent: id });</div><div class="a">+   const p = { payment_intent: id, ...(amount &amp;&amp; { amount }) };</div><div class="a">+   const r = await stripe.refunds.create(p, { idempotencyKey: key(id, amount) });</div><div class="a">+   await log(r);</div><div class="a">+   return r;</div><div>  }</div></div></details>
+      <div class="tool"><span class="v">bash</span><span>pnpm test refunds</span><span class="ok">12 passed</span><span class="t">1.8s</span></div>
+
+      <div class="msg"><p>Testler geçti. <span class="pii" data-s="⟦IBAN·1⟧">TR33 0006 1005 1978 6457 8413 26</span> için 250 TL kısmi iade test modunda oluştu.</p></div>
+    </div></div>
+
+    <div class="blank" id="blank"><canvas id="egg2"></canvas></div>
+
+    <div class="composer" id="composer">
+      <button class="lv" id="lv" data-i="shield"><span id="lvName">Mask</span></button>
+      <input id="input" placeholder="Message Penguin" aria-label="Message">
+      <svg class="ctx" viewBox="0 0 16 16" data-tip="38% of context"><circle cx="8" cy="8" r="6" fill="none" stroke="#2a2a2d" stroke-width="2"/><circle cx="8" cy="8" r="6" fill="none" stroke="#a1a1a6" stroke-width="2" stroke-dasharray="14.3 37.7" transform="rotate(-90 8 8)"/></svg>
+      <span class="model" id="model">opus-5-5</span>
+      <button class="send" data-i="up" aria-label="Send"></button>
+    </div>
+  </main>
+</div>
+<a class="proto-nav" href="../index.html">← prototypes</a>
+
+<script src="../design/texture.js"></script>
+<script src="../design/client.js"></script>
+<script>
+(() => {
+  const U = Penguin.ui, $ = (id) => document.getElementById(id), stage = $('stage');
+  U.sessions($('side'), 0); U.icons(document.body);
+
+  // küçük nokta-matris yumurta: doluluk = geçen kriter
+  function egg(cv, hh, cell, prog) {
+    const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d');
+    cv.width = r.width * dpr; cv.height = r.height * dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const e = U.makeEgg(r.width / 2, r.height / 2, hh, cell), lvl = e.cy + e.hh - 2 * e.hh * prog;
+    // küçük boyda dither gürültü olur: her hücre bir nokta, ışık = nokta çapı
+    for (const p of e.cells) {
+      const on = p.y > lvl, cov = on ? .35 + .65 * p.l : .25 + .3 * p.l;
+      c.fillStyle = on ? (p.l > .55 ? '#ffe9b0' : p.l > .25 ? '#e8b62b' : '#9a6a12') : 'rgba(150,156,166,.55)';
+      c.beginPath(); c.arc(p.x, p.y, cell * .5 * Math.sqrt(cov), 0, 6.2832); c.fill();
+    }
+  }
+  const crit = [...document.querySelectorAll('#crit li')];
+  const done = () => crit.filter((l) => l.classList.contains('on')).length;
+  const paintGoal = () => { $('gn').textContent = `${done()}/5`; egg($('egg'), 13, 2, done() / 5); };
+  $('goal').addEventListener('click', () => { const o = $('crit').hidden; $('crit').hidden = !o; $('goal').setAttribute('aria-expanded', o); });
+  crit.forEach((l) => l.addEventListener('click', () => { l.classList.toggle('on'); paintGoal(); }));
+
+  // gizlilik: Mask → Local → Cloud. Altı çizili değerler bu Mac'te; üzerine gelince modelin ne gördüğü.
+  const LV = [{ n: 'Cloud', m: 'opus-5-5' }, { n: 'Mask', m: 'opus-5-5' }, { n: 'Local', m: 'qwen3-coder' }];
+  let lv = 1;
+  $('lv').addEventListener('click', () => { lv = (lv + 1) % 3; stage.className = stage.className.replace(/lvl-\d/, 'lvl-' + lv); $('lvName').textContent = LV[lv].n; $('model').textContent = LV[lv].m; });
+  document.addEventListener('mouseover', (e) => {
+    const p = e.target.closest('.pii'); if (!p) return;
+    const t = lv === 0 ? 'Sent as is' : lv === 2 ? 'Not sent' : `Sent as ${p.dataset.s}`;
+    p.addEventListener('mousemove', (m) => U.tip.show(t, m.clientX, m.clientY, 'pii'));
+    p.addEventListener('mouseleave', () => U.tip.hide('pii'), { once: true });
+  });
+
+  // yeni oturum: boş sahne, ortada yumurta ve tek alan
+  $('side').addEventListener('click', (e) => {
+    const n = e.target.closest('.new'), it = e.target.closest('.item');
+    if (!n && !it) return;
+    document.querySelectorAll('#side .item').forEach((i) => i.toggleAttribute('aria-current', i === it));
+    stage.classList.toggle('is-blank', !!n);
+    $('title').textContent = n ? 'New session' : it.querySelector('b').textContent;
+    $('input').placeholder = n ? 'What are we building?' : 'Message Penguin';
+    if (n) { egg($('egg2'), 33, 3, 0); $('input').focus(); }
+  });
+
+  paintGoal();
+  addEventListener('resize', () => { paintGoal(); if (stage.classList.contains('is-blank')) egg($('egg2'), 33, 3, 0); });
+})();
+</script>
+</body>
+</html>

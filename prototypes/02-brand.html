@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penguin · Brand</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@1,125,900&display=swap">
+<link rel="stylesheet" href="../design/tokens.css">
+<link rel="stylesheet" href="../design/client.css">
+<style>
+  .stage { container-type: size; }
+  canvas.mark { position: absolute; z-index: 1; left: 5cqw; top: 50%; width: min(50cqw, 74cqh); aspect-ratio: 1; transform: translateY(-52%); cursor: default; }
+  .name { position: absolute; z-index: 2; top: 15cqh; left: calc(10cqw + min(50cqw, 74cqh)); right: 28px; }
+  .wm { display: inline-block; color: var(--snow); white-space: nowrap; line-height: 1; }
+  .wm.voice { font: italic 400 clamp(46px, 7.4cqw, 104px)/1 var(--f-voice); letter-spacing: -.03em; }
+  .wm .dl { position: relative; }
+  .wm .dl i { position: absolute; left: 54%; top: .05em; width: .17em; height: .22em; transform: translateX(-50%) rotate(12deg); border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%; background: var(--human); box-shadow: 0 0 .3em rgba(232, 182, 43, .45); }
+  .wm.loud { font: italic 900 clamp(34px, 5.4cqw, 76px)/.9 var(--f-loud); font-stretch: 125%; letter-spacing: -.01em; }
+  .wm.loud em { font-style: inherit; color: var(--human); }
+  .wm.term { font: 400 clamp(32px, 4.6cqw, 62px)/1 var(--f-mono); letter-spacing: -.04em; color: var(--ink-1); }
+  .wm.term .p { color: var(--ink-3); margin-right: .45em; }
+  .wm.term b { display: inline-block; width: .55em; height: .95em; margin-left: .08em; vertical-align: -.12em; background: var(--human); animation: blink 1.1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .name.swap .wm { animation: swap .6s var(--ease-glacial) both; }
+  @keyframes swap { from { opacity: 0; transform: translateY(5px); } }
+
+  .icons-row { display: flex; align-items: flex-end; gap: 16px; }
+  .app { position: relative; display: grid; place-items: center; border-radius: 23%; background: radial-gradient(120% 90% at 30% 15%, #1d1e21, #050506 70%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09), 0 10px 24px -10px #000; }
+  .app svg { width: 70%; height: 70%; }
+  .app.s64 { width: 64px; height: 64px; }
+  .app.s36 { width: 36px; height: 36px; }
+  .app.s20 { width: 20px; height: 20px; border-radius: 5px; }
+  .app.s20 svg { width: 82%; height: 82%; }
+  .sw { display: flex; gap: 10px; }
+  .sw i { width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
+  .dock { width: 272px; }
+  @container (max-height: 640px) { .dock { flex-direction: row; width: auto; } .dock .card { width: 232px; } }
+</style>
+</head>
+<body class="client">
+<div class="window">
+  <header class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="pill"><button data-i="sidebar" aria-label="Sidebar"></button></div>
+    <div class="title">Brand</div>
+  </header>
+
+  <aside class="side">
+    <div class="side-head"><h2>Brand</h2>
+      <div class="icons"><button class="icon" data-i="sidebar" aria-label="Hide sidebar"></button></div></div>
+    <div class="group" data-i="egg">Marks</div>
+    <div id="marks"></div>
+    <div class="group" data-i="type">Wordmark</div>
+    <div id="words"></div>
+  </aside>
+
+  <main class="stage" id="stage">
+    <div class="ground" data-tex="dither" data-grad="mono" data-band=".14" data-offset=".84" data-angle="135" data-cell="4" data-gap=".3" data-gamma="1.5" data-warp=".05" data-floor=".2" data-floor-ink="#2a2a2e" data-chroma=".08" data-bg="#070708"></div>
+    <canvas class="mark" id="mark" aria-label="Penguin mark"></canvas>
+    <div class="name" id="name"><div id="wm"></div></div>
+    <div class="dock">
+      <section class="card"><h3 data-i="image">Icon</h3><div class="icons-row" id="apps"></div></section>
+    </div>
+  </main>
+</div>
+<a class="proto-nav" href="../index.html">← prototypes</a>
+
+<script src="../design/texture.js"></script>
+<script src="../design/client.js"></script>
+<script>
+(() => {
+  const U = Penguin.ui, $ = (id) => document.getElementById(id);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ── işaretler: 100×100 vektör. Beyaz = yapı, altın = insanın (yumurta). Sahnede nokta-matrise çevrilir. ──
+  const defs = (u) => `<defs>
+    <radialGradient id="w${u}" cx=".34" cy=".26" r=".9"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#cfd4da"/><stop offset="1" stop-color="#555b63"/></radialGradient>
+    <linearGradient id="l${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#6b717a"/></linearGradient>
+    <linearGradient id="m${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b4bac2"/><stop offset="1" stop-color="#454a52"/></linearGradient>
+    <radialGradient id="g${u}" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fff0c4"/><stop offset=".5" stop-color="#e8b62b"/><stop offset="1" stop-color="#8a5a08"/></radialGradient></defs>`;
+  const egg = (cx, cy, h, f) => { const w = h * .78, t = cy - h, b = cy + h * .95; return `<path fill="${f}" d="M${cx} ${t}C${cx + w * .66} ${t} ${cx + w} ${cy - h * .3} ${cx + w} ${cy + h * .2}C${cx + w} ${cy + h * .66} ${cx + w * .55} ${b} ${cx} ${b}C${cx - w * .55} ${b} ${cx - w} ${cy + h * .66} ${cx - w} ${cy + h * .2}C${cx - w} ${cy - h * .3} ${cx - w * .66} ${t} ${cx} ${t}Z"/>`; };
+  const ring = (n, r, rx, ry, f, off, tilt) => { let s = ''; for (let i = 0; i < n; i++) { const a = i / n * 360 + off, q = a * Math.PI / 180, x = (50 + r * Math.cos(q)).toFixed(2), y = (50 + r * Math.sin(q)).toFixed(2); s += `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" transform="rotate(${(a + 90 + tilt).toFixed(1)} ${x} ${y})"/>`; } return s; };
+
+  const MARKS = [
+    { k: 'Huddle',
+      body: (u, small) => (small ? '' : ring(18, 45.5, 1.5, 1.5, '#7b818a', 5, 0)) + (small ? '' : ring(12, 35, 6.4, 4.5, `url(#m${u})`, 15, 16)) + ring(7, 20.5, 7.2, 5.1, `url(#l${u})`, 0, 16) + egg(50, 49, 9.5, `url(#g${u})`), },
+    { k: 'Keyhole',
+      body: (u) => egg(50, 50, 41, `url(#w${u})`) + `<path fill="url(#g${u})" d="M50 41a8.5 8.5 0 0 1 4.6 15.6L58 77H42l3.4-20.4A8.5 8.5 0 0 1 50 41Z"/>`, },
+    { k: 'π-guin',
+      body: (u) => `<circle cx="50" cy="19" r="9.5" fill="url(#w${u})"/><path fill="url(#g${u})" d="M58.5 16.5 68 20l-9.5 3.5Z"/>
+        <path fill="url(#l${u})" d="M11 57C11 41 16 31 27 31h46c11 0 16 10 16 26-3-10-8-16-17-16H28c-9 0-14 6-17 16Z"/>
+        <path fill="url(#l${u})" d="M33 40h8.5c-1 18-3 32-7 46H26c4-14 6.5-28 7-46Z"/><path fill="url(#l${u})" d="M58.5 40H67c.5 18 3 32 7 46h-8.5c-4-14-6-28-7-46Z"/>
+        <ellipse cx="29.5" cy="89.5" rx="7.5" ry="2.6" fill="url(#g${u})"/><ellipse cx="70.5" cy="89.5" rx="7.5" ry="2.6" fill="url(#g${u})"/>`, },
+    { k: 'Nest',
+      body: (u) => `<g transform="translate(0 -3)">${egg(50, 40, 21, `url(#g${u})`)}
+        <path fill="url(#l${u})" d="M17 59Q50 67 83 59v8Q50 75 17 67Z"/>
+        <path fill="url(#l${u})" d="M18 67.3 34 70.6 25 91Z"/><path fill="url(#l${u})" d="M39.5 71.8h21L50 95Z"/><path fill="url(#l${u})" d="M66 70.6 82 67.3 75 91Z"/>
+        <circle cx="25" cy="93.5" r="2.7" fill="url(#m${u})"/><circle cx="50" cy="97.5" r="2.7" fill="url(#m${u})"/><circle cx="75" cy="93.5" r="2.7" fill="url(#m${u})"/></g>`, },
+  ];
+  let uid = 0;
+  const svg = (m, small) => { const u = 'm' + (uid++); return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${defs(u)}${m.body(u, small)}</svg>`; };
+
+  const WORDS = [
+    { k: 'Voice', sub: 'Xanh Mono italic', html: '<span class="wm voice">pengu<span class="dl">ı<i></i></span>n</span>' },
+    { k: 'Loud', sub: 'Archivo', html: '<span class="wm loud">PENGUIN<em>.</em></span>' },
+    { k: 'Terminal', sub: 'monospace', html: '<span class="wm term"><span class="p">~</span>penguin<b></b></span>' },
+  ];
+
+  // ── yan menü ──
+  $('marks').innerHTML = MARKS.map((m, i) => `<button class="item" data-m="${i}"><b>${m.k}</b></button>`).join('');
+  $('words').innerHTML = WORDS.map((w, i) => `<button class="item" data-w="${i}"><b>${w.k}</b><small>${w.sub}</small></button>`).join('');
+  U.icons(document.querySelector('.side')); U.icons(document.querySelector('.dock'));
+  let cur = 0, word = 0;
+  document.querySelector('.side').addEventListener('click', (e) => { const i = e.target.closest('.item'); if (!i) return; if (i.dataset.m) setMark(+i.dataset.m); else setWord(+i.dataset.w); });
+  addEventListener('keydown', (e) => { if (e.target.isContentEditable || e.target.tagName === 'INPUT') return; const n = +e.key; if (n >= 1 && n <= 4) setMark(n - 1); });
+
+  function current() { document.querySelectorAll('.side .item').forEach((i) => i.toggleAttribute('aria-current', i.dataset.m == cur || i.dataset.w == word)); }
+  function swapName() { const n = $('name'); n.classList.remove('swap'); void n.offsetWidth; n.classList.add('swap'); }
+  function setWord(i) { word = i; $('wm').innerHTML = WORDS[i].html; current(); swapName(); }
+  function setMark(i) {
+    cur = i; const m = MARKS[i];
+    current(); swapName();
+    $('apps').innerHTML = ['s64', 's36', 's20'].map((s) => `<div class="app ${s}">${svg(m, s === 's20')}</div>`).join('');
+    sample().then(start);
+  }
+
+  // ── nokta-matris dönüştürücü ──
+  const cv = $('mark'), ctx = cv.getContext('2d');
+  let S = 0, cell = 5, cells = [], t0 = 0, raf = 0;
+  const hash = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
+  function size() { const dpr = Math.min(2, devicePixelRatio || 1); S = cv.getBoundingClientRect().width; cv.width = cv.height = Math.round(S * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); cell = Math.max(4, Math.round(S / 88)); }
+  function sample() {
+    return new Promise((res) => {
+      const img = new Image();
+      img.onload = () => {
+        const n = Math.floor(S / cell), k = 4, N = n * k, oc = document.createElement('canvas'); oc.width = oc.height = N;
+        const o = oc.getContext('2d'); o.drawImage(img, 0, 0, N, N); const d = o.getImageData(0, 0, N, N).data, out = [], off = (S - n * cell) / 2;
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+          let r = 0, g = 0, b = 0, a = 0;
+          for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k; dx++) { const q = ((j * k + dy) * N + i * k + dx) * 4, al = d[q + 3] / 255; r += d[q] * al; g += d[q + 1] * al; b += d[q + 2] * al; a += al; }
+          if (a < k * k * .3) continue;
+          r /= a; g /= a; b /= a; a /= k * k;
+          const gold = (Math.max(r, g, b) - Math.min(r, g, b)) / 255 > .22, l = (.3 * r + .59 * g + .11 * b) / 255;
+          out.push({ x: off + (i + .5) * cell, y: off + (j + .5) * cell, l, a, gold, thr: (U.B8[(j & 7) * 8 + (i & 7)] + .5) / 64, h: hash(i, j), dc: Math.hypot(i / n - .5, j / n - .5) });
+        }
+        res(out);
+      };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg(MARKS[cur]));
+    });
+  }
+  const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  const DEEP = [118, 72, 12], GOLD = [232, 182, 43], CREAM = [255, 241, 205], LO = [64, 70, 78], HI = [246, 248, 250];
+  function start(c) { cells = c; t0 = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); }
+  function frame(now) {
+    const p = reduce ? 9 : (now - t0) / 900;
+    ctx.clearRect(0, 0, S, S);
+    for (const c of cells) {
+      const ap = Math.max(0, Math.min(1, (p - c.dc * .9 - c.h * .35) * 3));   // ortadan dışa, buz kristali gibi toplanır
+      if (!ap) continue;
+      const cov = c.gold ? (.28 + .72 * c.l) * c.a : Math.pow(c.l, 1.15) * c.a;
+      if (cov <= c.thr) continue;
+      const k = c.gold ? (c.l < .55 ? mix(DEEP, GOLD, c.l / .55) : mix(GOLD, CREAM, (c.l - .55) / .45)) : mix(LO, HI, c.l);
+      ctx.fillStyle = `rgb(${k[0] | 0},${k[1] | 0},${k[2] | 0})`;
+      ctx.beginPath(); ctx.arc(c.x, c.y, cell * .43 * (.4 + .6 * ap), 0, 6.2832); ctx.fill();
+    }
+    if (p < 2.2) raf = requestAnimationFrame(frame);
+  }
+
+  size(); setWord(0); setMark(0);
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { size(); sample().then((c) => { cells = c; t0 = -1e9; frame(performance.now()); }); }, 120); });
+})();
+</script>
+</body>
+</html>

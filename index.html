@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penguin · prototypes</title>
+<link rel="stylesheet" href="design/tokens.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #070708; color: var(--snow); font: 14px/1.5 var(--f-ui); }
+  .ground { position: fixed; inset: 0; }
+  main { position: relative; max-width: 520px; margin: 0 auto; padding: 18vh 32px 64px; }
+  h1 { margin: 0 0 48px; font: italic 400 44px/1 var(--f-voice); letter-spacing: -.01em; }
+  a { display: flex; justify-content: space-between; padding: 14px 0; border-top: 1px solid rgba(255, 255, 255, .08); color: var(--snow); text-decoration: none; }
+  a:hover { color: #fff; }
+  a span { color: #6e6e73; }
+  .old { margin-top: 56px; }
+  .old a { padding: 9px 0; font-size: 13px; color: #8e8e93; }
+</style>
+</head>
+<body>
+<div class="ground" data-tex="dither" data-grad="#e23b1f,#f29a3a,#ffe9c7,#8dbde8,#1d4f8f" data-band=".1" data-offset=".06" data-angle="8" data-cell="4" data-gap=".32" data-gamma="1.45" data-warp=".05" data-floor=".12" data-floor-alpha=".5" data-floor-ink="#2b2c30" data-chroma=".2" data-bg="#070708"></div>
+<main>
+  <h1>penguin</h1>
+  <a href="prototypes/01-session.html">Session <span>01</span></a>
+  <a href="prototypes/02-brand.html">Brand <span>02</span></a>
+  <div class="old">
+    <a href="prototypes/archive/01-egg-v2.html">egg v2 <span>archive</span></a>
+    <a href="prototypes/archive/02-rookery-v2.html">rookery v2 <span>archive</span></a>
+    <a href="prototypes/archive/03-membrane-v2.html">membrane v2 <span>archive</span></a>
+    <a href="prototypes/archive/textures.html">textures <span>archive</span></a>
+    <a href="prototypes/archive/01-huddle-tui-v1.html">huddle tui v1 <span>archive</span></a>
+  </div>
+</main>
+<script src="design/texture.js"></script>
+</body>
+</html>

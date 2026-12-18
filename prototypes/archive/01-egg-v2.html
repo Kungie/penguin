@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penguin · Egg</title>
+<link rel="stylesheet" href="../../design/tokens.css">
+<link rel="stylesheet" href="../../design/client.css">
+<style>
+  .goal { position: absolute; z-index: 2; transform: translateX(-50%); text-align: center; }
+  .goal p { margin: 0; font-style: italic; font-size: 26px; line-height: 1.22; letter-spacing: -.01em; color: var(--snow); white-space: nowrap; }
+  .marks { display: flex; justify-content: center; align-items: center; gap: 11px; height: 16px; margin-top: 18px; }
+  .marks .m svg { display: block; width: 11px; height: 14px; fill: none; stroke: var(--ink-3); stroke-width: 1.6; transition: fill .4s, stroke .4s; }
+  .marks .m.on svg { fill: var(--human); stroke: var(--human); filter: drop-shadow(0 0 6px rgba(232, 182, 43, .55)); }
+  .marks .hatched { margin-left: 4px; font: italic 15px var(--f-voice); color: var(--human); }
+  .egg-hit { all: unset; position: absolute; z-index: 2; border-radius: 50% 50% 46% 46% / 58% 58% 42% 42%; cursor: pointer; }
+  .egg-hit:focus-visible { outline: 1px dashed var(--human); outline-offset: 10px; }
+  .composer { width: min(560px, calc(100% - 400px)); transform: translateX(-50%); }
+  .pebbles { display: grid; grid-template-columns: repeat(7, 28px); grid-template-rows: repeat(6, 28px); grid-auto-flow: column; gap: 5px; }
+  .pebbles i { border-radius: 5px; background: rgba(255, 255, 255, .045); }
+  .pebbles i.on { background: rgba(236, 236, 238, var(--a)); }
+  .pebbles i.new { animation: peb 2.6s var(--ease-glacial) both; }
+  @keyframes peb { 0%, 30% { background: var(--human); box-shadow: 0 0 16px var(--human); } }
+</style>
+</head>
+<body class="client">
+<div class="window">
+  <header class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="pill"><button data-i="sidebar" aria-label="Sidebar"></button><button data-i="chev-down" aria-label="Menu"></button></div>
+    <div class="pill"><button data-i="chev-left" aria-label="Back"></button><span class="sep"></span><button data-i="chev-right" aria-label="Forward" disabled></button></div>
+    <div class="title">iade akışı · stripe</div>
+    <div class="pill find" data-i="search">Search<kbd>⌘K</kbd></div>
+  </header>
+
+  <aside class="side" id="side"></aside>
+
+  <main class="stage" id="stage">
+    <div class="ground" data-tex="dither" data-grad="#e23b1f,#f29a3a,#ffe9c7,#8dbde8,#1d4f8f" data-band=".13" data-offset=".77" data-angle="36" data-cell="4" data-gap=".32" data-gamma="1.45" data-warp=".05" data-floor=".22" data-floor-ink="#2b2c30" data-chroma=".2" data-bg="#070708"></div>
+    <canvas class="scene" id="scene" aria-label="Egg in the middle of the huddle"></canvas>
+    <button class="egg-hit" id="eggHit" aria-label="Egg: pass the next criterion (demo)"></button>
+
+    <div class="goal" id="goal">
+      <p class="voice">İadeler çalışsın,<br>kişisel veri buzdan çıkmasın.</p>
+      <div class="marks" id="marks"></div>
+    </div>
+
+    <div class="composer" id="composer">
+      <span class="ward" data-tip="Membrane on<small>stand-ins go out, real values stay here</small>"></span>
+      <input placeholder="Message Penguin" aria-label="Message">
+      <button class="send" data-i="up" aria-label="Send"></button>
+    </div>
+
+    <div class="dock">
+      <section class="card">
+        <h3 data-i="grid">Pebbles</h3>
+        <div class="pebbles" id="pebbles"></div>
+        <div class="sub"><span id="pc">40</span> checkpoints</div>
+      </section>
+      <section class="card">
+        <h3 data-i="shield">Egress</h3>
+        <div class="big">0 B</div>
+        <div class="sub">personal data left this Mac</div>
+      </section>
+    </div>
+  </main>
+</div>
+<a class="proto-nav" href="../../index.html">← prototypes</a>
+
+<script src="../../design/texture.js"></script>
+<script src="../../design/client.js"></script>
+<script>
+(() => {
+  const U = Penguin.ui;
+  U.sessions(document.getElementById('side'), 0);
+
+  const stage = document.getElementById('stage'), cv = document.getElementById('scene'), ctx = cv.getContext('2d');
+  const goal = document.getElementById('goal'), composer = document.getElementById('composer'), hit = document.getElementById('eggHit');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ── yumurta: kabul kriterleri (kullanıcının kendi hedefi) ──
+  const CRIT = [
+    ['Stripe iadesi test modunda geçiyor', true],
+    ['Her iade refunds.log’a yazılıyor', true],
+    ['TCKN ve IBAN buluta gitmiyor', false],
+    ['Hata olursa iade geri alınıyor', false],
+    ['Testler silinmeden yeşil', false],
+  ];
+  let done = 2, prog = .4, target = .4, hatch = 0, hatchTo = 0;
+  const eggSvg = '<svg viewBox="0 0 14 18"><path d="M7 1C3.6 1 1 6.2 1 10.6 1 14.4 3.7 17 7 17s6-2.6 6-6.4C13 6.2 10.4 1 7 1Z"/></svg>';
+  const marks = document.getElementById('marks');
+  function renderMarks() {
+    marks.innerHTML = CRIT.map(([t, ok]) => `<span class="m${ok ? ' on' : ''}" data-tip="${t}<small>${ok ? 'passed' : 'open'}</small>">${eggSvg}</span>`).join('')
+      + (done === 5 ? '<span class="hatched">hatched</span>' : '');
+  }
+
+  // ── pebbles: imzalı checkpoint'ler ──
+  const peb = document.getElementById('pebbles'), pc = document.getElementById('pc');
+  let pebbles = 40;
+  const rnd = (i) => { const x = Math.sin(i * 91.7) * 43758.5; return x - Math.floor(x); };
+  function renderPebbles(fresh) {
+    peb.innerHTML = Array.from({ length: 42 }, (_, i) => {   // grid-auto-flow: column → sütun sütun dolar
+      const on = i < pebbles, a = (.12 + rnd(i) * .5).toFixed(2);
+      return `<i class="${on ? 'on' : ''}${fresh && i === pebbles - 1 ? ' new' : ''}" style="--a:${a}"${on ? ` data-tip="pebble ${i + 1}<small>${i === pebbles - 1 ? 'tests green · just now' : 'signed · ' + (1 + Math.floor(rnd(i + 3) * 9)) + 'h ago'}</small>"` : ''}></i>`;
+    }).join('');
+    pc.textContent = pebbles;
+  }
+
+  function advance() {
+    if (done >= 5) { done = 2; CRIT.forEach((c, i) => (c[1] = i < 2)); target = .4; hatchTo = 0; pebbles = 40; renderMarks(); renderPebbles(); return; }
+    CRIT[done][1] = true; done++; target = done / 5; pebbles++;
+    renderMarks(); renderPebbles(true);
+    if (done === 5) setTimeout(() => { hatchTo = 1; }, 900);
+  }
+  hit.addEventListener('click', advance);
+
+  // ── huddle: yumurtanın etrafında context ──
+  // merkez = verbatim, halka = özet, kenar = işaretçi (rookery). Huddle döner: sıcak içeri, soğuk dışarı.
+  const KINDS = [
+    { name: 'verbatim', size: 4.3, col: [236, 236, 238], speed: .07 },
+    { name: 'summary', size: 3, col: [150, 150, 156], speed: .045 },
+    { name: 'pointer', size: 1.9, col: [100, 100, 106], speed: .028 },
+  ];
+  const LABELS = [
+    ['refunds.ts', 'refunds.test.ts', 'stripe/client.ts', 'son 12 mesaj', 'hata: 402 card_declined', 'refunds.log', 'sandbox.json', 'plan.md'],
+    ['bölüm 6 · özet', 'bölüm 5 · özet', 'bölüm 4 · özet', 'test çıktısı · özet', 'stripe docs · özet', 'git log · özet', 'membrane raporu · özet', 'tckn.ts · özet', 'webhook.ts · özet', 'package.json · özet', 'ci.yml · özet', 'README · özet', 'sandbox log · özet', 'pi docs · özet'],
+    ['rookery/stripe.md', 'rookery/tckn.md', 'rookery/iban.md', 'rookery/kararlar.md', 'bölüm 1', 'bölüm 2', 'bölüm 3', 'git a41c2e', 'git 9f03b1', 'pebble 12', 'pebble 19', 'rookery/sandbox.md', 'rookery/pi.md', 'issue #14', 'issue #21', 'docs/egg.md', 'rookery/membrane.md', 'bench.txt', 'rookery/webhook.md', 'git 77cd0a', 'pebble 31', 'rookery/ci.md'],
+  ];
+  const tok = (k) => k === 0 ? (1 + Math.random() * 3).toFixed(1) + 'k tok' : k === 1 ? (.2 + Math.random() * .5).toFixed(1) + 'k tok' : (8 + Math.floor(Math.random() * 10)) + ' tok';
+  const dots = [];
+  LABELS.forEach((arr, k) => arr.forEach((label, i) => dots.push({ ring: k, rr: k, a: (i / arr.length) * Math.PI * 2 + k * .7, label, tok: tok(k), alpha: 1 })));
+
+  let newCount = 0;
+  function rotateHuddle() {
+    const pick = (k) => { const c = dots.filter((d) => d.ring === k && Math.abs(d.rr - k) < .05); return c[Math.floor(Math.random() * c.length)]; };
+    const out = pick(2), mid = pick(1), inn = pick(0);
+    if (!out || !mid || !inn) return;
+    out.ring = 3;                                   // kenardan rookery'ye düşer
+    mid.ring = 2; mid.label = 'rookery/' + mid.label.replace(' · özet', '').replace(/\s+/g, '-') + '.md'; mid.tok = tok(2);
+    inn.ring = 1; inn.label = inn.label + ' · özet'; inn.tok = tok(1);
+    setTimeout(() => { Object.assign(out, { ring: 0, rr: -.35, alpha: 1, label: ++newCount % 2 ? 'yeni mesaj' : 'araç çıktısı', tok: tok(0) }); }, 2600);
+  }
+
+  // ── layout ──
+  let W, H, egg, ex, ey, hh, rc, RX = [], poolCells = [];
+  function layout() {
+    const dpr = Math.min(2, devicePixelRatio || 1), r = stage.getBoundingClientRect();
+    W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    hh = Math.max(76, Math.min(122, H * .135)); ex = Math.round(Math.min(W * .4, W - 340 - hh * 2.8)); ey = Math.round(H * .38);
+    egg = U.makeEgg(ex, ey, hh, 4); rc = ey + hh * .92; RX = [hh * 1.5, hh * 2.1, hh * 2.75, hh * 3.3];
+    Object.assign(hit.style, { left: ex - hh * .8 + 'px', top: ey - hh + 'px', width: hh * 1.6 + 'px', height: hh * 2 + 'px' });
+    goal.style.left = ex + 'px'; goal.style.top = rc + RX[2] * .27 + 34 + 'px'; composer.style.left = ex + 'px';
+    // yumurtanın altındaki ılık ışık havuzu (noktalı)
+    poolCells = []; const prx = hh * 1.3, pry = hh * .28, pcy = ey + hh * .96, c = 4;
+    for (let y = pcy - pry; y <= pcy + pry; y += c) for (let x = ex - prx; x <= ex + prx; x += c) {
+      const d = Math.hypot((x - ex) / prx, (y - pcy) / pry); if (d > 1 || U.inEgg(egg, x, y)) continue;
+      const gi = Math.round(x / c), gj = Math.round(y / c); poolCells.push({ x, y, f: (1 - d) * (1 - d), thr: (U.B8[(gj & 7) * 8 + (gi & 7)] + .5) / 64 });
+    }
+  }
+
+  const lerp = (a, b, f) => a + (b - a) * f;
+  const ringR = (rr) => rr <= 0 ? lerp(hh * .5, RX[0], rr + 1) : rr >= 3 ? RX[3] : lerp(RX[Math.floor(rr)], RX[Math.floor(rr) + 1] ?? RX[3], rr % 1);
+  const kindAt = (rr) => { const k = Math.max(0, Math.min(2, rr)), i = Math.min(1, Math.floor(k)), f = k - i, A = KINDS[i], B = KINDS[i + 1];
+    return { size: lerp(A.size, B.size, f), col: A.col.map((v, j) => lerp(v, B.col[j], f)), speed: lerp(A.speed, B.speed, f) }; };
+
+  let pos = [], last = performance.now(), t = 0;
+  function orbit(k, front) {
+    const rx = RX[k], ry = rx * .27, n = Math.round((Math.PI * (rx + ry)) / 7);
+    ctx.fillStyle = `rgba(255,255,255,${front ? .13 : .07})`;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, s = Math.sin(a); if (front !== s > 0) continue;
+      const x = ex + rx * Math.cos(a), y = rc + ry * s; if (!front && U.inEgg(egg, x, y)) continue;
+      ctx.fillRect(x - .5, y - .5, 1, 1);
+    }
+  }
+  function drawDots(front) {
+    for (const d of dots) {
+      const R = ringR(d.rr), x = ex + R * Math.cos(d.a), y = rc + R * .27 * Math.sin(d.a), s = Math.sin(d.a);
+      if (front !== s > 0) continue;
+      if (!front && U.inEgg(egg, x, y)) continue;
+      const K = kindAt(d.rr), depth = (s + 1) / 2, size = K.size * (.72 + .38 * depth);
+      const fade = d.rr > 2 ? Math.max(0, 1 - (d.rr - 2)) : d.rr < 0 ? Math.max(0, 1 + d.rr * 2.2) : 1;
+      ctx.fillStyle = `rgba(${K.col[0] | 0},${K.col[1] | 0},${K.col[2] | 0},${(front ? .95 : .42) * fade})`;
+      ctx.beginPath(); ctx.arc(x, y, size, 0, 6.2832); ctx.fill();
+      if (fade > .3) pos.push({ x, y, d });
+    }
+  }
+
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
+    prog += (target - prog) * Math.min(1, dt * 2.2); hatch += (hatchTo - hatch) * Math.min(1, dt * 3);
+    for (const d of dots) { d.rr += (d.ring - d.rr) * Math.min(1, dt * .9); d.a += kindAt(d.rr).speed * dt; }
+    ctx.clearRect(0, 0, W, H); pos = [];
+    for (const p of poolCells) {
+      if (p.f * (.18 + .5 * prog) <= p.thr) continue;
+      ctx.fillStyle = 'rgba(232,182,43,.42)'; ctx.beginPath(); ctx.arc(p.x, p.y, 1.3, 0, 6.2832); ctx.fill();
+    }
+    [0, 1, 2].forEach((k) => orbit(k, false)); drawDots(false);
+    U.drawEgg(ctx, egg, { prog, t, hatch, dot: .42 });
+    [0, 1, 2].forEach((k) => orbit(k, true)); drawDots(true);
+    if (!still) requestAnimationFrame(frame);
+  }
+
+  // ── hover: halkadaki her nokta bir context parçası ──
+  cv.addEventListener('mousemove', (e) => {
+    const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    let best = null, bd = 11;
+    for (const p of pos) { const dd = Math.hypot(p.x - mx, p.y - my); if (dd < bd) { bd = dd; best = p; } }
+    if (best) U.tip.show(`${best.d.label}<small>${KINDS[Math.max(0, Math.min(2, Math.round(best.d.rr)))].name} · ${best.d.tok}</small>`, e.clientX, e.clientY);
+    else U.tip.hide('manual');
+  });
+  cv.addEventListener('mouseleave', () => U.tip.hide('manual'));
+  hit.addEventListener('mousemove', (e) => U.tip.show(`Egg · pinned, never compacted<small>${done} of 5 · click to pass the next</small>`, e.clientX, e.clientY));
+  hit.addEventListener('mouseleave', () => U.tip.hide('manual'));
+
+  renderMarks(); renderPebbles(); layout();
+  addEventListener('resize', () => { layout(); if (still) frame(performance.now()); });
+  requestAnimationFrame(frame);
+  setTimeout(advance, 1600);
+  if (!still) setInterval(rotateHuddle, 5200);
+})();
+</script>
+</body>
+</html>
