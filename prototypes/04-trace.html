@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penguin · trace</title>
+<link rel="stylesheet" href="../design/tokens.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500&family=Spline+Sans+Mono:wght@300;400&display=swap">
+<style>
+  /* 04 · İz: oturum bir zaman çizgisi. Araçlar süre çubuğu, composer çizgideki bir sonraki nokta.
+     Sağda huddle: context'in kendisi, her nokta 1k token.
+     Referans: Inspora (sakin veri ekranları, "latency spike" iz görünümü, nokta grafikleri). */
+  :root { --bg: #0c0c0d; --t1: #ececea; --t2: #a3a3a0; --t3: #5d5d5b; --t4: #2a2a2a; --hair: #1d1d1e; --sans: 'Schibsted Grotesk', system-ui, sans-serif; --mono: 'Spline Sans Mono', ui-monospace, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--t2); font: 400 14px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+  button { all: unset; cursor: pointer; }
+
+  .win { height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: 46px minmax(0, 1fr); }
+  .bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding: 0 18px; border-bottom: 1px solid var(--hair); }
+  .dots { display: flex; gap: 8px; } .dots i { width: 11px; height: 11px; border-radius: 50%; background: #2a2a2c; }
+  .sess { position: relative; margin-left: 10px; color: var(--t1); font-weight: 500; font-size: 13px; }
+  .sess small { margin-left: 8px; font: 300 11px var(--mono); color: var(--t3); }
+  .menu { position: absolute; top: 30px; left: -10px; z-index: 20; min-width: 220px; padding: 6px; background: #151516; border: 1px solid #262627; border-radius: 9px; display: grid; }
+  .menu[hidden] { display: none; }
+  .menu button { padding: 6px 10px; border-radius: 6px; font-size: 13px; color: var(--t2); display: flex; justify-content: space-between; gap: 20px; }
+  .menu button small { font: 300 11px var(--mono); color: var(--t3); }
+  .menu button:hover { background: #1f1f20; color: var(--t1); }
+  .mode { margin-left: auto; font: 300 11.5px var(--mono); color: var(--t3); } .mode:hover { color: var(--t1); } .mode[data-m="plan"] { color: var(--human); } .mode[data-m="auto"] { color: var(--t2); }
+  .seg { margin-left: 8px; display: flex; gap: 16px; font-size: 12.5px; }
+  .seg button { position: relative; color: var(--t3); }
+  .seg button:hover { color: var(--t2); }
+  .seg button[aria-pressed="true"] { color: var(--t1); }
+  .seg button[aria-pressed="true"]::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--c, var(--masked)); }
+  .model { font: 300 11px var(--mono); color: var(--t3); margin-left: 8px; }
+
+  /* iz */
+  .trace { position: relative; overflow: auto; scrollbar-width: none; padding: 40px 48px 140px 0; }
+  .ev { position: relative; display: grid; grid-template-columns: 92px 28px minmax(0, 620px); margin-bottom: 26px; }
+  .ev .ts { text-align: right; font: 300 10.5px/22px var(--mono); color: var(--t3); }
+  .ev .pt { position: relative; }
+  .ev .pt::before { content: ""; position: absolute; left: 50%; top: 8px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--t3); }
+  .ev.you .pt::before { background: var(--human); }
+  .ev.tools .pt::before { background: var(--bg); box-shadow: inset 0 0 0 1px var(--t3); }
+  .spine { position: absolute; left: 106px; top: 40px; bottom: 0; width: 1px; background: var(--hair); }
+  .you .c { color: var(--t1); font-size: 15.5px; }
+  .say .c code { font: 300 12.5px var(--mono); color: var(--t1); }
+
+  .tl { display: grid; grid-template-columns: 48px 230px minmax(80px, 1fr) 52px; white-space: nowrap; align-items: center; column-gap: 14px; font: 300 12px/26px var(--mono); color: var(--t2); }
+  .tl .v { color: var(--t3); }
+  .tl .tr { position: relative; height: 26px; }
+  .tl .tr::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--hair); }
+  .tl .tr i { position: absolute; top: 50%; height: 6px; margin-top: -3px; border-radius: 1px; background: #4a4a48; }
+  .tl.ok .tr i { background: #7fa66a; }
+  .tl .d { text-align: right; color: var(--t3); }
+  .tl .tg { display: flex; gap: 8px; min-width: 0; white-space: nowrap; } .tl .tg .nm { overflow: hidden; text-overflow: ellipsis; } .tl .tg [data-meta] { flex: none; }
+  .tl.run .tr i { background: var(--t2); animation: grow 1.2s var(--ease-glacial) infinite alternate; }
+  @keyframes grow { from { opacity: .35; } }
+  .tl i { transition: width .3s var(--ease-glacial); }
+  .tl.no .tr i { background: #b0604f; }
+  [data-undo] { margin-left: 10px; color: var(--t3); opacity: 0; } .tl:hover [data-undo] { opacity: 1; } [data-undo]:hover { color: var(--t1); }
+  .undone > span:nth-child(2) { text-decoration: line-through; color: var(--t3); }
+  .no { color: #d4836f; }
+  /* checkpoint: zaman damgası üzerine gelince geri sarma olur */
+  .you .ts [data-rw] { display: none; color: var(--human); }
+  .you:hover .ts .t { display: none; } .you:hover .ts [data-rw] { display: inline; }
+  .ev.ask .pt::before { background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--human); }
+  .ask .c { color: var(--t1); }
+  .ask code, .plan code, .note code { font: 300 12.5px var(--mono); color: var(--t1); }
+  .ask [data-k] { margin-left: 18px; font: 300 11.5px var(--mono); color: var(--t3); } .ask [data-k] b { font-weight: 400; color: var(--human); } .ask [data-k]:hover { color: var(--t1); }
+  .ask.answered .c { color: var(--t3); } .ask.answered .pt::before { box-shadow: inset 0 0 0 1px var(--t3); }
+  .answered [data-k]:not([data-chosen]) { display: none; } .answered [data-chosen] { pointer-events: none; color: var(--t2); }
+  .plan ol { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+  .plan li { counter-increment: s; } .plan li::before { content: counter(s); display: inline-block; width: 22px; font: 300 11px var(--mono); color: var(--human); }
+  .ev.note { margin-top: -14px; } .ev.note .pt::before { display: none; } .note .c { font: 300 11.5px var(--mono); color: var(--t3); }
+  .next .c { position: relative; }
+  .q { display: grid; margin-bottom: 6px; font-size: 13px; color: var(--t3); } .q div::before { content: "queued"; margin-right: 12px; font: 300 10.5px var(--mono); color: #3b3b3a; }
+  .busy .next .ts { animation: breathe2 1s steps(2) infinite; } @keyframes breathe2 { 50% { opacity: .2; } }
+  .pal { position: absolute; left: -10px; bottom: 34px; z-index: 6; width: min(480px, 100%); padding: 6px; display: grid; background: #151516; border: 1px solid #262627; border-radius: 10px; box-shadow: 0 18px 40px rgba(0,0,0,.45); }
+  .pal[hidden] { display: none; }
+  .pal button { display: grid; grid-template-columns: 13ch 1fr; padding: 5px 10px; border-radius: 6px; white-space: nowrap; }
+  .pal b { font: 300 12px var(--mono); color: var(--t2); } .pal span { font-size: 13px; color: var(--t3); }
+  .pal [aria-selected] { background: #1f1f20; } .pal [aria-selected] b { color: var(--t1); }
+  .bgl { display: grid; gap: 4px; font-size: 12.5px; color: var(--t3); margin-top: -10px; }
+  .bgl div { display: flex; gap: 10px; align-items: center; } .bgl b { font: 300 11.5px var(--mono); color: var(--t2); min-width: 9ch; }
+  .bgl div::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #7fa66a; animation: breathe2 1.6s steps(2) infinite; }
+  .tl.edit { cursor: pointer; } .tl.edit:hover > span:nth-child(2) { color: var(--t1); }
+  ins { text-decoration: none; color: #8fb873; } del { text-decoration: none; color: #d4836f; }
+  .diff { margin: 4px 0 10px 68px; padding: 10px 14px; border: 1px solid var(--hair); border-radius: 8px; font: 300 11.5px/1.75 var(--mono); color: var(--t3); white-space: pre; overflow-x: auto; scrollbar-width: none; }
+  .diff[hidden] { display: none; }
+  .diff .a { color: #a9c994; } .diff .d { color: #d99a8a; }
+
+  .pii { border-bottom: 1px solid var(--masked); cursor: default; }
+  .lvl-0 .pii { border-bottom-color: var(--cost); } .lvl-2 .pii { border-bottom-color: #555; }
+
+  /* composer = sonraki nokta */
+  .next .pt::before { background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--human); animation: breathe 2.4s var(--ease-glacial) infinite; }
+  @keyframes breathe { 50% { box-shadow: inset 0 0 0 1.5px var(--human), 0 0 0 5px rgba(232, 182, 43, .12); } }
+  .next input { all: unset; width: 100%; font: 400 15.5px/22px var(--sans); color: var(--t1); caret-color: var(--human); }
+  .next input::placeholder { color: #3b3b3a; }
+  .next .ts { color: var(--human); opacity: .7; }
+
+  /* huddle */
+  .huddle { border-left: 1px solid var(--hair); padding: 34px 30px; display: flex; flex-direction: column; gap: 30px; overflow: auto; scrollbar-width: none; }
+  .goal { display: grid; grid-template-columns: 30px 1fr; column-gap: 14px; cursor: pointer; }
+  .goal canvas { width: 30px; height: 40px; }
+  .goal p { margin: 0; font: italic 400 17px/1.3 var(--f-voice); color: var(--t1); }
+  .goal small { grid-column: 2; font: 300 11px var(--mono); color: var(--t3); margin-top: 6px; }
+  .crit { list-style: none; margin: -14px 0 0 44px; padding: 0; font-size: 12.5px; color: var(--t3); display: grid; gap: 4px; }
+  .crit[hidden] { display: none; }
+  .crit li { cursor: pointer; } .crit li.on { color: var(--t2); }
+  .crit li::before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; margin-right: 9px; vertical-align: 2px; background: #333; }
+  .crit li.on::before { background: var(--human); }
+
+  .field { display: grid; grid-template-columns: repeat(20, 1fr); gap: 11px 0; justify-items: center; }
+  .field i { width: 6px; height: 6px; border-radius: 50%; background: #1f1f20; transition: transform .2s; }
+  .field i.hl { transform: scale(1.7); }
+  .read { display: flex; justify-content: space-between; margin-top: -16px; font: 300 11px var(--mono); color: var(--t3); }
+  .read b { font-weight: 400; color: var(--t1); }
+
+  .stats { margin-top: auto; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--hair); }
+  .stats div { padding: 12px 0 0; }
+  .stats div + div { padding-left: 14px; border-left: 1px solid var(--hair); }
+  .stats small { display: block; font-size: 11px; color: var(--t3); }
+  .stats b { font: 300 15px var(--mono); color: var(--t1); }
+
+  .tip { position: fixed; z-index: 90; padding: 5px 9px; border-radius: 6px; background: #ececea; color: #0c0c0d; font: 300 11px var(--mono); pointer-events: none; opacity: 0; }
+  .tip.on { opacity: 1; }
+  .proto-nav { position: fixed; left: 18px; bottom: 14px; font: 300 10.5px var(--mono); color: #3a3a3a; text-decoration: none; }
+  .proto-nav:hover { color: var(--t2); }
+</style>
+</head>
+<body>
+<div class="win lvl-1" id="win">
+  <header class="bar">
+    <div class="dots"><i></i><i></i><i></i></div>
+    <div class="sess"><button id="sess">iade akışı<small>05</small></button>
+      <div class="menu" id="menu" hidden>
+        <button>iade akışı<small>today</small></button>
+        <button>tckn dedektörü<small>yesterday</small></button>
+        <button>rookery indeksi<small>3 d</small></button>
+        <button>sandbox profili<small>1 w</small></button>
+        <button>pi iskeleti<small>1 w</small></button>
+      </div>
+    </div>
+    <button class="mode" id="mode" data-m="ask">ask</button>
+    <div class="seg" id="seg">
+      <button data-l="0" aria-pressed="false" style="--c: var(--cost)">Cloud</button>
+      <button data-l="1" aria-pressed="true">Mask</button>
+      <button data-l="2" aria-pressed="false" style="--c: var(--t1)">Local</button>
+    </div>
+    <span class="model" id="model">opus-5-5</span>
+  </header>
+
+  <main class="trace" id="trace">
+    <div class="spine"></div>
+    <div class="ev you" data-cp data-text="Kısmi iade ekle. Test müşterisi: IBAN TR33 0006 1005 1978 6457 8413 26, e-posta alice.kaya@example.com."><span class="ts"><span class="t">14:02:07</span><button data-rw>rewind</button></span><span class="pt"></span><div class="c">Kısmi iade ekle. Test müşterisi: IBAN <span class="pii" data-s="⟦IBAN·1⟧">TR33 0006 1005 1978 6457 8413 26</span>, e-posta <span class="pii" data-s="⟦EMAIL·1⟧">alice.kaya@example.com</span>.</div></div>
+    <div class="ev say"><span class="ts">14:02:11</span><span class="pt"></span><div class="c"><code>refund()</code> fonksiyonuna isteğe bağlı tutar ekliyorum; iki kez gelen istek için idempotency anahtarı da koyuyorum.</div></div>
+    <div class="ev tools"><span class="ts">14:02:12</span><span class="pt"></span><div class="c">
+      <div class="tl"><span class="v">read</span><span>src/refunds.ts</span><span class="tr"><i style="left:0;width:3%"></i></span><span class="d">0.1s</span></div>
+      <div class="tl edit" id="edit" data-tool="edit" data-file="src/refunds.ts" data-crit="1"><span class="v">edit</span><span>src/refunds.ts <span data-meta><ins>+4</ins> <del>−1</del><button data-undo>undo</button></span></span><span class="tr"><i style="left:4%;width:14%"></i></span><span class="d">0.4s</span></div>
+<div class="diff" id="diff" hidden>  export async function refund(id: string, amount?: number) {
+<span class="d">-   return stripe.refunds.create({ payment_intent: id });</span>
+<span class="a">+   const p = { payment_intent: id, ...(amount &amp;&amp; { amount }) };</span>
+<span class="a">+   const r = await stripe.refunds.create(p, { idempotencyKey: key(id, amount) });</span>
+<span class="a">+   await log(r);</span>
+<span class="a">+   return r;</span>
+  }</div>
+      <div class="tl ok"><span class="v">test</span><span>12 passed</span><span class="tr"><i style="left:21%;width:69%"></i></span><span class="d">1.8s</span></div>
+    </div></div>
+    <div class="ev say"><span class="ts">14:02:15</span><span class="pt"></span><div class="c">Testler geçti. <span class="pii" data-s="⟦IBAN·1⟧">TR33 0006 1005 1978 6457 8413 26</span> için 250 TL kısmi iade test modunda oluştu.</div></div>
+    <div class="ev next" id="next" data-keep><span class="ts">now</span><span class="pt"></span><div class="c"><div class="q" id="q"></div><div class="pal" id="pal" hidden></div><input id="input" placeholder="Next step" aria-label="Message" autocomplete="off"></div></div>
+  </main>
+
+  <aside class="huddle">
+    <div class="goal" id="goal"><canvas id="egg"></canvas><p>İadeler çalışsın, kişisel veri buzdan çıkmasın.</p><small id="gn">3 of 5</small></div>
+    <ol class="crit" id="crit" hidden>
+      <li class="on">Tam iade çalışıyor</li>
+      <li class="on">Kısmi iade çalışıyor</li>
+      <li>Webhook iki kez gelirse tek kayıt</li>
+      <li class="on">Kişisel veri modele düz gitmiyor</li>
+      <li>Canlı anahtar sandbox dışında açılmıyor</li>
+    </ol>
+    <div class="field" id="field"></div>
+    <div class="read"><span id="readL">context</span><span><b id="readV">76k</b> / 200k</span></div>
+    <div class="bgl" id="bgl"></div>
+    <div class="stats">
+      <div><small>Sent</small><b id="sent">1.2k</b></div>
+      <div><small>Masked</small><b id="masked">2</b></div>
+      <div><small>Blocked</small><b id="blocked">0</b></div>
+    </div>
+  </aside>
+</div>
+<a class="proto-nav" href="../index.html">← prototypes</a>
+
+<script src="../design/client.js"></script>
+<script src="../design/harness.js"></script>
+<script>
+(() => {
+  const U = Penguin.ui, $ = (id) => document.getElementById(id), win = $('win');
+
+  // ── huddle: 200 nokta = 200k token ──
+  const GROUPS = [
+    { n: 1, c: '#e8b62b', l: 'goal · pinned' },
+    { n: 4, c: '#8fa6ae', l: 'rookery · 3 notes' },
+    { n: 28, c: '#4c4c4a', l: 'turns 1–9 · summarized' },
+    { n: 22, c: '#d6d6d3', l: 'refunds.ts, refunds.test.ts' },
+    { n: 19, c: '#8a8a87', l: 'this turn' },
+    { n: 2, c: '#4e9be3', l: '2 values · masked' },
+  ];
+  let used = 0, dots = [];
+  function field() {
+    used = GROUPS.reduce((a, g) => a + g.n, 0);
+    let html = '', k = 0;
+    GROUPS.forEach((g, gi) => { for (let i = 0; i < g.n; i++, k++) html += `<i data-g="${gi}" style="background:${g.c}"></i>`; });
+    for (; k < 200; k++) html += '<i></i>';
+    $('field').innerHTML = html; dots = [...$('field').children]; $('readV').textContent = used + 'k';
+  }
+  field();
+  $('field').addEventListener('mouseover', (e) => {
+    const g = e.target.dataset && e.target.dataset.g;
+    dots.forEach((d) => d.classList.toggle('hl', g != null && d.dataset.g === g));
+    if (g != null) { $('readL').textContent = GROUPS[g].l; $('readV').textContent = GROUPS[g].n + 'k'; }
+    else { $('readL').textContent = e.target.tagName === 'I' ? 'free' : 'context'; $('readV').textContent = e.target.tagName === 'I' ? (200 - used) + 'k' : used + 'k'; }
+  });
+  $('field').addEventListener('mouseleave', () => { dots.forEach((d) => d.classList.remove('hl')); $('readL').textContent = 'context'; $('readV').textContent = used + 'k'; });
+
+  // ── hedef yumurtası ──
+  function egg(cv, hh, cell, prog) {
+    const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d');
+    cv.width = r.width * dpr; cv.height = r.height * dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const e = U.makeEgg(r.width / 2, r.height / 2, hh, cell), lvl = e.cy + e.hh - 2 * e.hh * prog;
+    for (const p of e.cells) {
+      const on = p.y > lvl, cov = on ? .3 + .7 * p.l : .2 + .3 * p.l;
+      c.fillStyle = on ? (p.l > .55 ? '#ffe7ad' : p.l > .25 ? '#e8b62b' : '#8a5e10') : '#6f6f6c';
+      c.beginPath(); c.arc(p.x, p.y, cell * .5 * Math.sqrt(cov), 0, 6.2832); c.fill();
+    }
+  }
+  const crit = [...document.querySelectorAll('#crit li')];
+  const done = () => crit.filter((l) => l.classList.contains('on')).length;
+  const paintGoal = () => { $('gn').textContent = `${done()} of 5`; egg($('egg'), 18, 2.5, done() / 5); };
+  $('goal').onclick = () => { $('crit').hidden = !$('crit').hidden; };
+  crit.forEach((l) => l.addEventListener('click', () => { l.classList.toggle('on'); paintGoal(); }));
+
+  // ── iz ──
+  $('edit').onclick = (e) => { if (!e.target.closest('[data-undo]')) $('diff').hidden = !$('diff').hidden; };
+  $('sess').onclick = () => { $('menu').hidden = !$('menu').hidden; };
+  $('menu').onclick = (e) => { const b = e.target.closest('button'); if (b) $('sess').firstChild.textContent = b.firstChild.textContent; $('menu').hidden = true; };
+
+  // ── gizlilik ──
+  const SENT = ['1.4k', '1.2k', '0'], MASK = ['0', '2', '0'];
+  let lv = 1;
+  $('seg').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    lv = +b.dataset.l; $('seg').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    win.className = win.className.replace(/lvl-\d/, 'lvl-' + lv);
+    $('sent').textContent = SENT[lv]; $('masked').textContent = MASK[lv]; h.level(lv);
+  });
+  document.addEventListener('mousemove', (e) => {
+    const p = e.target.closest && e.target.closest('.pii');
+    if (!p) return U.tip.hide('pii');
+    U.tip.show(lv === 0 ? 'sent as is' : lv === 2 ? 'stays on this Mac' : 'sent as ' + p.dataset.s, e.clientX, e.clientY, 'pii');
+  });
+
+  // ── harness: her olay çizgide bir nokta; araçlar süre çubuğu ──
+  const trace = $('trace'), next = $('next'), esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  const T0 = Date.now(), now = () => new Date(Date.UTC(2026, 11, 21, 14, 3) + Date.now() - T0).toISOString().slice(11, 19);
+  const ev = (cls, c, ts = now()) => { next.insertAdjacentHTML('beforebegin', `<div class="ev ${cls}"><span class="ts">${ts}</span><span class="pt"></span><div class="c">${c}</div></div>`); return next.previousElementSibling; };
+  let grp = null;
+  const view = {
+    user: (html) => ev('you', html, `<span class="t">${now()}</span><button data-rw>rewind</button>`),
+    say: (html) => ev('say', html),
+    tool: (k, t) => {
+      if (!grp || next.previousElementSibling !== grp.el) grp = { el: ev('tools', ''), t0: performance.now() };
+      const at = (performance.now() - grp.t0) / 40;
+      grp.el.querySelector('.c').insertAdjacentHTML('beforeend', `<div class="tl run"><span class="v">${k}</span><span class="tg"><span class="nm">${t}</span><span data-meta></span></span><span class="tr"><i style="left:${Math.min(96, at)}%;width:2%"></i></span><span class="d"></span></div>`);
+      const row = grp.el.querySelector('.c').lastElementChild; row._t = performance.now(); return row;
+    },
+    done: (t, html) => {
+      const ms = performance.now() - t._t; t.classList.remove('run');
+      if (t.dataset.tool === 'test' && /passed/.test(html)) t.classList.add('ok');
+      if (/denied|blocked/.test(html)) t.classList.add('no');
+      const mt = t.querySelector('[data-meta]'); mt.innerHTML = mt.innerHTML.replace(/ · [\d.]+s/, '');
+      const i = t.querySelector('.tr i'); i.style.width = Math.max(2, Math.min(100 - parseFloat(i.style.left), ms / 40)) + '%';
+      t.querySelector('.d').textContent = (ms / 1000).toFixed(1) + 's';
+    },
+    ask: (html, keys) => ev('ask', html + keys.map(([k, l]) => `<button data-k="${k}"><b>${k}</b> ${l}</button>`).join('')),
+    plan: (steps) => ev('plan', `<ol>${steps.map((x) => `<li>${x}</li>`).join('')}</ol>`),
+    note: (html) => ev('note', html, ''),
+    busy: (on) => { win.classList.toggle('busy', on); $('input').placeholder = on ? 'esc to stop · enter to queue' : 'Next step'; },
+    queue: (list) => { $('q').innerHTML = list.map((t) => `<div>${esc(t)}</div>`).join(''); },
+    mode: (m, tip) => { $('mode').textContent = m; $('mode').dataset.m = m; $('mode').dataset.tip = tip + ' · shift+tab'; },
+    model: (m) => { $('model').textContent = m; },
+    bg: (list) => { $('bgl').innerHTML = list.map((b) => `<div><b>${b.n}</b>${b.m}</div>`).join(''); },
+    ctx: (p) => {
+      let d = Math.round(p * 2) - used;
+      if (d >= 0) GROUPS[4].n += d;
+      else { const a = Math.min(-d, GROUPS[4].n - 2); GROUPS[4].n -= a; d += a; const b = Math.min(-d, GROUPS[2].n - 3); GROUPS[2].n -= b; }
+      field();
+    },
+    crit: (i, on) => { crit[i].classList.toggle('on', on); paintGoal(); },
+    blocked: (n) => { $('blocked').textContent = n; },
+    scroll: () => { trace.scrollTop = 1e6; },
+  };
+  const h = Penguin.harness({ view, input: $('input'), pal: $('pal'), log: trace, cycleLevel: () => $('seg').querySelector(`[data-l="${(lv + 1) % 3}"]`).click() });
+  $('mode').onclick = h.cycleMode;
+  $('model').onclick = h.nextModel;
+
+  paintGoal();
+  addEventListener('resize', paintGoal);
+})();
+</script>
+</body>
+</html>

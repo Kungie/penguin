@@ -1,6 +1,6 @@
-# Penguin Design Language — *Polar Night* v0.4
+# Penguin Design Language — *Polar Night* v0.5
 
-> v0.1 *Polar Cinema* (poster dili) poster ve markada yaşıyor. v0.2 zemini **siyah · gri · beyaz** yaptı ve dokulu gradientleri ekledi ([§11](#11-polar-night-v02-karanlık-zemin-ve-dokular)). v0.3 uygulamayı **sade bir masaüstü istemcisi** yaptı ([§12](#12-istemci-v03)). v0.4 onu **minimal bir harness**e indiriyor ([§13](#13-harness-v04-minimal)). Çelişkide en yeni sürüm kazanır.
+> v0.1 *Polar Cinema* (poster dili) poster ve markada yaşıyor. v0.2 zemini **siyah · gri · beyaz** yaptı ve dokulu gradientleri ekledi ([§11](#11-polar-night-v02-karanlık-zemin-ve-dokular)). v0.3 uygulamayı **sade bir masaüstü istemcisi** yaptı ([§12](#12-istemci-v03)). v0.4 onu **minimal bir harness**e indiriyor ([§13](#13-harness-v04-minimal)). v0.5 dört yönü ve gerçek harness kontrollerini ekliyor ([§14](#14-dört-yön-ve-kontroller-v05)). Çelişkide en yeni sürüm kazanır.
 
 > **Flies swarm. Penguins huddle.**
 
@@ -229,3 +229,36 @@ Telemetri yok, hesap yok, "sign in to continue" yok.
 **Yok:** vitrin ekranları, kart yığınları, istatistik, slogan, şiirsel tooltip, açıklama metni. Bir şey çalışmayı hızlandırmıyorsa ekranda değil.
 
 **Prototipler:** `01-session` (harness), `02-brand` (işaretler, wordmark, ikon).
+
+## 14. Dört yön ve kontroller (v0.5)
+
+Aynı harness, aynı kontroller, dört farklı yüz. Hepsi `design/harness.js` üzerinde çalışır; ekranlar yalnızca görünümü çizer.
+
+| Ekran | Yön | Referans |
+|-------|-----|----------|
+| `01-session` *Defter* | Kâğıt defter; mesajlar satır, araçlar kenar notu. | scrapmcp kataloğundaki editoryal arayüzler |
+| `03-ascii` | Terminal; yumurta ASCII, onay `[y] [a] [n]`, braille spinner. | Devault ASCII kütüphanesi |
+| `04-trace` | Zaman çizgisi; her olay bir nokta, araçlar süre çubuğu, sağda context alanı. | Inspora'daki sakin ürün ekranları, tracing araçları |
+| `05-calm` *Sakin* | Modern masaüstü istemcisi; ince çizgiler, yumuşak parıltı, sessiz hareket. | Inspora, koyu macOS istemcileri |
+
+**Bırakılan:** piksel / LED pano stili (Silkscreen vb.). Retro piksel font yok; temiz modern yazı, ince çizgi, yumuşak gradient.
+
+### Kontroller
+
+| Kontrol | Davranış | Kaynak |
+|---------|----------|--------|
+| `/` palet | /plan /rewind /compact /model /mask /tasks /ledger /login | Claude Code, Codex, pi |
+| `@` dosya | Dosyayı bağlama ekler | Claude Code, Cursor |
+| Shift+Tab | ask → auto → plan | Claude Code, Codex, Cline, Antigravity |
+| İzin | `y` bir kez · `a` her zaman (kural kaydedilir) · `n` hayır | Claude Code |
+| Ağ | Dışarı her bağlantı sorulur; reddedilen sayılır | Penguin (Egress ledger) |
+| Plan önce | Plan modunda adımlar gösterilir, onaysız dosyaya dokunulmaz | Antigravity, Claude Code |
+| Esc / Esc Esc | Durdur / son mesaja geri sar | Claude Code |
+| ↺ checkpoint | Her mesaj bir checkpoint; konuşma ve dosyalar geri döner | Cline, Cursor |
+| undo | Tek düzenlemeyi geri al | Zed, Cursor |
+| Kuyruk | Ajan çalışırken yazılan mesaj sıraya girer | pi, Claude Code |
+| Arka plan | `pnpm dev`, `scout` alt ajanı | Claude Code, Antigravity |
+| Ctrl+P | Model değiştir; abonelik `/login` ile | pi |
+| `/compact` | Eski turlar rookery notlarına katlanır | Penguin (Huddle + Rookery) |
+| Kişisel veri | Yazarken işaretlenir; modele surrogate gider | Penguin (Membrane) |
+
