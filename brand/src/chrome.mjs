@@ -24,6 +24,12 @@ export async function chrome() {
       await send('Runtime.evaluate', { expression: `(async()=>{await Promise.all([...document.querySelectorAll('link[rel=stylesheet]')].map(l=>l.sheet?1:new Promise(r=>{l.onload=l.onerror=r})));document.body.offsetHeight;await document.fonts.ready})()`, awaitPromise: true });
       return Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
     },
+    async run(html, fn) {
+      await send('Page.setDocumentContent', { frameId: frameTree.frame.id, html });
+      const r = await send('Runtime.evaluate', { expression: `(${fn})()`, awaitPromise: true, returnByValue: true });
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+      return r.result.value;
+    },
     async close() { ws.close(); p.kill(); await new Promise((r) => p.once('exit', r)); rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); },
   };
 }

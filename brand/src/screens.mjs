@@ -1,15 +1,21 @@
 // The harness, empty. No sessions, no prompts: what you see on first launch.
+import { readFileSync } from 'node:fs';
 import { flat, svg } from './marks.mjs';
+
+// The code view uses Geist Mono Highlight: the font itself colors the code, theme 6 is grey only. It shows a real file from this repo.
+const FONT = `@font-face{font-family:"Geist Mono Highlight";src:url(data:font/woff2;base64,${readFileSync(new URL('../fonts/GeistMonoHighlight.woff2', import.meta.url)).toString('base64')}) format("woff2")}`;
+const FILE = 'brand/src/marks.mjs', SOURCE = readFileSync(new URL('marks.mjs', import.meta.url), 'utf8').split('\n');
+const from = SOURCE.findIndex((l) => l.startsWith('const hex')), LINES = SOURCE.slice(from, from + 14);
 
 const COMMANDS = [['/plan', 'Plan before editing'], ['/rewind', 'Back to a checkpoint'], ['/compact', 'Fold old turns into notes'], ['/model', 'Switch model'], ['/mask', 'Cloud, mask or local'], ['/tasks', 'Background work'], ['/ledger', 'What left this machine'], ['/login', 'Sign in with a subscription']];
 const MODELS = [['Claude', 'subscription'], ['ChatGPT', 'subscription'], ['Gemini', 'subscription'], ['Local', 'on this machine']];
-export const SCREENS = [['terminal', 'Terminal'], ['commands', 'Commands'], ['models', 'Models'], ['desktop', 'Desktop']];
+export const SCREENS = [['terminal', 'Terminal'], ['code', 'Code'], ['commands', 'Commands'], ['models', 'Models'], ['desktop', 'Desktop']];
 
 export function screen(b, kind) {
   const L = (px) => svg(b.mark, flat(b.mark.two, b.inkD, b.bg, b.shD), { px });
   const W = (px) => svg(b.word, flat(b.word.two, b.inkD, b.bg, b.shD), { px });
   const list = (rows) => `<div class="list">${rows.map(([a, c], i) => `<div${i ? '' : ' class="on"'}><b>${a}</b><span>${c}</span></div>`).join('')}</div>`;
-  const pick = kind === 'commands' ? list(COMMANDS) : kind === 'models' ? list(MODELS) : '';
+  const pick = kind === 'commands' ? list(COMMANDS) : kind === 'models' ? list(MODELS) : kind === 'code' ? `<div class="file"><div class="path">${FILE}</div><pre>${LINES.join('\n').replace(/&/g, '&amp;').replace(/</g, '&lt;')}</pre></div>` : '';
   const typed = { commands: '/', models: '/model' }[kind] || '';
   const prompt = `<div class="prompt"><i class="sig"></i><span>${typed}</span><i class="cur"></i></div>`;
   const st = ['~/penguin', 'Claude', 'mask', 'ask', '0%'];
@@ -28,7 +34,7 @@ export function screen(b, kind) {
   const desk = `<aside><div class="dots"><i></i><i></i><i></i></div><div class="nav"><div class="on">${icon('M10 4v12M4 10h12')}New session</div><div>${icon('M9 4a5 5 0 1 0 0 10A5 5 0 0 0 9 4ZM13 13l4 4')}Search</div><div>${icon('M3 6h5l2 2h7v8H3Z')}Projects</div></div><div class="foot">${b.id === '02-beak' || b.id === '05-brood' ? L(34) : W(28)}</div></aside>
 <section><div class="hero">${b.id === '05-brood' || b.id === '02-beak' ? W(b.id === '05-brood' ? 128 : 132) : L(b.id === '03-emperor' ? 200 : 132)}</div><div class="comp"><div class="in"><i class="cur"></i></div><div class="bar"><span>Claude</span><span>ask</span><div class="seg"><i>Cloud</i><i class="on">Mask</i><i>Local</i></div><div class="send">${icon('M10 16V4M5 9l5-5 5 5')}</div></div></div></section>`;
 
-  return `<!doctype html><meta charset="utf-8">${b.fonts}<style>
+  return `<!doctype html><meta charset="utf-8">${b.fonts}<style>${kind === 'code' ? FONT : ''}
 *{box-sizing:border-box;margin:0}html,body{width:1440px;height:900px;overflow:hidden}
 body{background:${b.bg};color:${b.inkD};font:400 21px/1.5 ${b.mono};--l:color-mix(in srgb,${b.inkD} 16%,${b.bg});--d:color-mix(in srgb,${b.inkD} 52%,${b.bg});--p:color-mix(in srgb,${b.inkD} 6%,${b.bg});--ink:${b.inkD};--bg:${b.bg}}
 svg{display:block}i,b{font-style:normal;font-weight:400}
@@ -36,6 +42,8 @@ svg{display:block}i,b{font-style:normal;font-weight:400}
 .prompt{display:flex;align-items:center;gap:0;height:72px}.cur{display:block;width:12px;height:27px;background:var(--ink)}.sig{display:none}
 .status{display:flex;gap:44px;color:var(--d);font-size:18px}.status span:last-child{margin-left:auto}.status span:nth-child(3){color:var(--ink)}
 .list div{display:grid;grid-template-columns:240px 1fr;padding:9px 0;color:var(--d)}.list b{color:var(--ink)}.list .on{color:var(--ink)}
+.file{min-width:0;overflow:hidden}.path{font-size:18px;color:var(--d);margin-bottom:22px}pre{margin:0;font:400 19px/1.75 "Geist Mono Highlight",monospace;font-kerning:none;font-variation-settings:"THME" 6;font-palette:dark;color:var(--ink);overflow:hidden;-webkit-mask:linear-gradient(90deg,#000 88%,transparent)}
+.beak .side:has(.file){grid-column:1/-1;width:100%;min-width:0}.beak:has(.file){grid-template-columns:minmax(0,1fr) auto;padding-top:56px}.emperor .field:has(.file){align-items:center;padding:0 32px}.emperor .file{width:100%}.huddle .file{width:100%;margin-bottom:0;order:-1}.huddle .mid:has(.file)>svg{display:none}.huddle .mid:has(.file) .prompt{margin-top:44px;width:100%}.brood .file{flex:1;margin-top:20px}
 /* 01 */
 .arch .prompt{border:1px solid var(--l);padding:0 24px;height:84px;margin:44px 0 26px}.arch .list div{padding:10px 24px}.arch .list .on{background:var(--p)}
 /* 02 */

@@ -31,4 +31,5 @@ Rebuild with `node brand/src/build.mjs` (needs Chrome, no packages).
 
 - Penguin will ship as a pi package, not a fork.
 - Never commit pi's `auth.json`; it holds API keys and OAuth tokens.
+- `brand/fonts/` holds a cleaned copy of a font whose source is not verified. Replace it with the official file before this repo goes public.
 - `design/moodboard/` holds third-party reference images. Clear their rights or remove them before this repo goes public.
