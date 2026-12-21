@@ -1,0 +1,20 @@
+import { MARKS } from './marks.mjs';
+const G = (q) => `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?${q}&display=swap" rel="stylesheet">`;
+const look = {
+  '01-arch': { inkL: '#171717', inkD: '#f1f1f1', bg: '#0c0c0c', white: '#f5f5f5', shL: .2, shD: .28, rad: 0, head: "'Outfit'",
+    text: "'Outfit', sans-serif", mono: "'Reddit Mono', ui-monospace, monospace", fonts: G('family=Outfit:wght@300;400;500;600&family=Reddit+Mono:wght@300;400;500'),
+    logoNote: 'A penguin from the front: one arch for the back, a smaller one for the belly, a beak.', wordNote: 'Round, even letters. The dot on the i is the beak.' },
+  '02-beak': { inkL: '#101010', inkD: '#fafafa', bg: '#090909', white: '#ffffff', shL: .22, shD: .3, rad: 6, head: "'Red Hat Display'",
+    text: "'Red Hat Text', sans-serif", mono: "'Red Hat Mono', ui-monospace, monospace", fonts: G('family=Red+Hat+Display:wght@500;700&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@400;500'),
+    logoNote: 'The letter P, in profile. The bowl is the head, the counter is the eye, the shoulder is the beak.', wordNote: 'Drawn from the same circle as the head. The dot on the i is the eye.' },
+  '03-emperor': { inkL: '#1b1b1b', inkD: '#ebebeb', bg: '#0e0e0e', white: '#ebebeb', shL: .2, shD: .3, rad: 0, head: "'Questrial'",
+    text: "'Questrial', sans-serif", mono: "'Sometype Mono', ui-monospace, monospace", fonts: G('family=Questrial&family=Sometype+Mono:wght@400;500'),
+    logoNote: 'An emperor penguin, standing. Two shapes: the back in ink, the belly in shade.', wordNote: 'One light, upright line, as calm as the bird.' },
+  '04-huddle': { inkL: '#202020', inkD: '#f4f4f4', bg: '#101010', white: '#f7f7f7', shL: .24, shD: .28, rad: 14, head: "'Geist Mono'",
+    text: "'Geist', sans-serif", mono: "'Geist Mono', ui-monospace, monospace", fonts: G('family=Geist:wght@300;400;500&family=Geist+Mono:wght@300;400;500;600'),
+    logoNote: 'Three penguins standing close. The nearest one is the brightest.', wordNote: 'Seven letters, seven equal places, like a line of code.' },
+  '05-brood': { inkL: '#000000', inkD: '#ffffff', bg: '#000000', white: '#ffffff', shL: .16, shD: .3, rad: 0, head: "'Unbounded'",
+    text: "'Onest', sans-serif", mono: "'Martian Mono', ui-monospace, monospace", fonts: G('family=Martian+Mono:wght@300;400&family=Onest:wght@400;500&family=Unbounded:wght@400;500'),
+    logoNote: 'A penguin curled over its egg.', wordNote: 'Wide and steady. The dot on the i is the egg.' },
+};
+export const BRANDS = MARKS.map((m) => ({ ...m, ...look[m.id] }));

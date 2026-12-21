@@ -11,13 +11,17 @@ Your data never leaves the ice: personal data in prompts is masked before it rea
 python3 -m http.server 4173 --bind 127.0.0.1
 ```
 
-Open http://localhost:4173. `01-session` is the harness; `02-brand` is the mark, wordmark and icon.
+Open http://localhost:4173. Five black-and-white brand directions, each with its logo, wordmark, colors, rules, badges and screenshots of the empty harness.
+
+Rebuild with `node brand/src/build.mjs` (needs Chrome, no packages).
 
 ## Repo
 
 | Path | |
 |------|--|
-| `prototypes/` | HTML prototypes; older ones in `archive/` |
+| `brand/01…05/` | the five directions: page, `assets/`, `screens/`, zip |
+| `brand/src/` | geometry, page and screen templates, build script |
+| `prototypes/archive/` | earlier prototypes |
 | `design/` | tokens, dither textures, client shell, moodboard |
 | `docs/design/DESIGN_LANGUAGE.md` | design language (Turkish) |
 | `docs/PROPOSALS.md` | feature proposals (Turkish) |

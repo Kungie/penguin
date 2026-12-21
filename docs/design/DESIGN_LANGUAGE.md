@@ -1,6 +1,6 @@
-# Penguin Design Language — *Polar Night* v0.5
+# Penguin Design Language — *Polar Night* v0.6
 
-> v0.1 *Polar Cinema* (poster dili) poster ve markada yaşıyor. v0.2 zemini **siyah · gri · beyaz** yaptı ve dokulu gradientleri ekledi ([§11](#11-polar-night-v02-karanlık-zemin-ve-dokular)). v0.3 uygulamayı **sade bir masaüstü istemcisi** yaptı ([§12](#12-istemci-v03)). v0.4 onu **minimal bir harness**e indiriyor ([§13](#13-harness-v04-minimal)). v0.5 dört yönü ve gerçek harness kontrollerini ekliyor ([§14](#14-dört-yön-ve-kontroller-v05)). Çelişkide en yeni sürüm kazanır.
+> v0.1 *Polar Cinema* (poster dili) poster ve markada yaşıyor. v0.2 zemini **siyah · gri · beyaz** yaptı ve dokulu gradientleri ekledi ([§11](#11-polar-night-v02-karanlık-zemin-ve-dokular)). v0.3 uygulamayı **sade bir masaüstü istemcisi** yaptı ([§12](#12-istemci-v03)). v0.4 onu **minimal bir harness**e indiriyor ([§13](#13-harness-v04-minimal)). **v0.6 yönü değiştirdi: yalnızca siyah, beyaz ve gri; beş marka adayı ([§14](#14-beş-marka-adayı-v06)).** Önceki prototipler bırakıldı. Çelişkide en yeni sürüm kazanır.
 
 > **Flies swarm. Penguins huddle.**
 
@@ -230,18 +230,20 @@ Telemetri yok, hesap yok, "sign in to continue" yok.
 
 **Prototipler:** `01-session` (harness), `02-brand` (işaretler, wordmark, ikon).
 
-## 14. Dört yön ve kontroller (v0.5)
+## 14. Beş marka adayı (v0.6)
 
-Aynı harness, aynı kontroller, dört farklı yüz. Hepsi `design/harness.js` üzerinde çalışır; ekranlar yalnızca görünümü çizer.
+Referans: opencode.ai/brand. Bölümler aynı (naming, logo, wordmark, variants, colors, usage, do not, integrations, trademarks), üstüne boş harness ekranları. Renk yok: bir mürekkep, bir gölge, bir zemin.
 
-| Ekran | Yön | Referans |
-|-------|-----|----------|
-| `01-session` *Defter* | Kâğıt defter; mesajlar satır, araçlar kenar notu. | scrapmcp kataloğundaki editoryal arayüzler |
-| `03-ascii` | Terminal; yumurta ASCII, onay `[y] [a] [n]`, braille spinner. | Devault ASCII kütüphanesi |
-| `04-trace` | Zaman çizgisi; her olay bir nokta, araçlar süre çubuğu, sağda context alanı. | Inspora'daki sakin ürün ekranları, tracing araçları |
-| `05-calm` *Sakin* | Modern masaüstü istemcisi; ince çizgiler, yumuşak parıltı, sessiz hareket. | Inspora, koyu macOS istemcileri |
+| Yön | İşaret | Yazı karakteri | i noktası |
+|-----|--------|----------------|-----------|
+| `01-arch` | Önden penguen: iç içe iki kemer | Outfit | gaga |
+| `02-beak` | Profil, P harfi | Red Hat Display | göz |
+| `03-emperor` | Ayakta duran imparator penguen | Questrial | kare |
+| `04-huddle` | Yan yana üç penguen, üç ton | Geist Mono | kare |
+| `05-brood` | Yumurtasına kıvrılmış penguen | Unbounded | yumurta |
 
-**Bırakılan:** piksel / LED pano stili (Silkscreen vb.). Retro piksel font yok; temiz modern yazı, ince çizgi, yumuşak gradient.
+- Ekranlarda örnek prompt, sahte oturum veya slogan yok; harness ilk açılıştaki haliyle.
+- Yazı karakterleri OFL lisanslı; wordmark'lar vektöre çevrildi.
 
 ### Kontroller
 
@@ -261,4 +263,3 @@ Aynı harness, aynı kontroller, dört farklı yüz. Hepsi `design/harness.js` �
 | Ctrl+P | Model değiştir; abonelik `/login` ile | pi |
 | `/compact` | Eski turlar rookery notlarına katlanır | Penguin (Huddle + Rookery) |
 | Kişisel veri | Yazarken işaretlenir; modele surrogate gider | Penguin (Membrane) |
-
