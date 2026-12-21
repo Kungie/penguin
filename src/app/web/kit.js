@@ -1,0 +1,87 @@
+// The small tools every screen uses: elements, icons, calls to the server, the window around us, and words for numbers.
+export const $ = (q, from = document) => from.querySelector(q);
+export const $$ = (q, from = document) => [...from.querySelectorAll(q)];
+
+/** h('div.row.on', { onclick, title }, 'text', node). Text is always text, never HTML. */
+export function h(tag, props, ...kids) {
+  const [name, ...classes] = tag.split('.');
+  const el = document.createElement(name || 'div');
+  if (classes.length) el.className = classes.join(' ');
+  if (props && (props.nodeType || typeof props !== 'object' || Array.isArray(props))) { kids.unshift(props); props = null; }
+  for (const [k, v] of Object.entries(props ?? {})) {
+    if (k.startsWith('aria-') && typeof v === 'boolean') { el.setAttribute(k, v); continue; }
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith('on')) el[k] = v;
+    else if (k === 'style') el.style.cssText = v;
+    else if (k === 'c') continue;
+    else if (k === 'value' || k === 'checked' || k === 'disabled' || k === 'open') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  if (props?.c) el.style.setProperty('--c', `var(--${props.c})`);
+  return put(el, ...kids);
+}
+export function put(el, ...kids) { for (const k of kids.flat(9)) if (k !== undefined && k !== null && k !== false && k !== '') el.append(k.nodeType ? k : String(k)); return el; }
+export const fill = (el, ...kids) => { el.replaceChildren(); return put(el, ...kids); };
+const holder = document.createElement('template');
+/** Only for markup written in this app. */
+export const raw = (markup) => { holder.innerHTML = markup; return holder.content.firstElementChild.cloneNode(true); };
+
+// Icons: 16 units, 1.2 px lines, square ends.
+const PATHS = {
+  plus: 'M8 3v10M3 8h10', up: 'M8 13V3.500M3.500 8 8 3.500 12.500 8', find: 'M7 11.500a4.500 4.500 0 1 1 0-9 4.500 4.500 0 0 1 0 9ZM10.300 10.300 13.500 13.500', close: 'M3.500 3.500l9 9M12.500 3.500l-9 9',
+  gear: 'M2 4.500h7M12 4.500h2M9 2.500h3v4H9ZM2 11.500h2M7 11.500h7M4 9.500h3v4H4Z', side: 'M2 3h12v10H2ZM10 3v10', share: 'M2 14V9.500a3.500 3.500 0 0 1 7 0V14M12 4v5M9.500 6.500h5',
+  context: 'M2 14V8a6 6 0 0 1 12 0v6M5 14V9a3 3 0 0 1 6 0v5', changes: 'M5 3v6M2 6h6M2 13h6M11 3v10', browser: 'M2 3h12v10H2ZM2 6h12', github: 'M4.500 5v6M4.500 5a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3ZM4.500 14a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3ZM11.500 14a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3ZM11.500 11V5.500H8M9.700 3.500l-2 2 2 2',
+  notes: 'M3 2h7l3 3v9H3ZM5.500 7.500h5M5.500 10.500h5', usage: 'M3 14V9M8 14V3M13 14V6.500', people: 'M2 14V8.500a3 3 0 0 1 6 0V14M8 14V6a3 3 0 0 1 6 0v8', local: 'M4 4h8v8H4ZM6.500 1.500V4M9.500 1.500V4M6.500 12v2.500M9.500 12v2.500M1.500 6.500H4M1.500 9.500H4M12 6.500h2.500M12 9.500h2.500', ledger: 'M2 3.500h12M2 8h12M2 12.500h7',
+  back: 'M9.500 3.500 5 8l4.500 4.500', next: 'M6.500 3.500 11 8l-4.500 4.500', again: 'M13 8a5 5 0 1 1-1.500-3.500M13 2v3h-3', out: 'M6 3H3v10h10v-3M9 2.500h4.500V7M13 3 7.500 8.500',
+};
+export const line = (name, size = 16) => raw(name === 'stop' ? `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="currentColor"><path d="M4 4h8v8H4Z"/></svg>` : `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="${PATHS[name]}"/></svg>`);
+export const sq = (c) => h('i.sq', { c });
+
+// The server. Its key comes once, in the address, and stays in this window.
+if (location.hash.length > 10) { sessionStorage.setItem('key', location.hash.slice(1)); history.replaceState(null, '', '/'); }
+const key = sessionStorage.getItem('key') ?? '';
+export async function call(name, args = {}) {
+  const r = await fetch(`/api/${name}`, { method: 'POST', headers: { 'x-penguin': key, 'content-type': 'application/json' }, body: JSON.stringify(args) }).catch(() => { throw new Error('Penguin is not running'); });
+  const out = r.status === 401 ? { error: 'This window has no key. Open Penguin again' } : await r.json();
+  if (!r.ok) throw new Error(out?.error ?? 'That did not work');
+  return out;
+}
+/** Reads events for as long as the window is open. `again` runs when the connection was lost and is back. */
+export async function listen(on, again) {
+  for (let first = true; ; first = false) {
+    try {
+      const r = await fetch('/api/events', { headers: { 'x-penguin': key } });
+      if (!r.ok) throw new Error();
+      if (!first) await again();
+      const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+      for (let rest = ''; ;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const lines = (rest + value).split('\n'); rest = lines.pop();
+        for (const l of lines) if (l) try { on(JSON.parse(l)); } catch (e) { console.error(e); }
+      }
+    } catch { /* try again */ }
+    await new Promise((ok) => setTimeout(ok, 1000));
+  }
+}
+
+// The Mac window, when there is one. It answers with a promise.
+const mac = window.webkit?.messageHandlers?.penguin;
+export const isMac = !!mac;
+export const native = (what, more = {}) => (mac ? mac.postMessage({ what, ...more }) : Promise.resolve(null));
+
+// Words for numbers.
+export const count = (n) => (n < 1000 ? `${Math.round(n)}` : n < 1e6 ? `${+(n / 1000).toFixed(n < 1e4 ? 1 : 0)}k` : `${+(n / 1e6).toFixed(1)}M`);
+export const money = (n) => (n === 0 ? '$0' : n < 0.01 ? '<$0.01' : `$${n.toFixed(2)}`);
+export const bytes = (n) => (n < 1000 ? `${n} B` : n < 1e6 ? `${Math.round(n / 1000)} KB` : n < 1e9 ? `${(n / 1e6).toFixed(1)} MB` : `${(n / 1e9).toFixed(1)} GB`);
+export const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return s < 3600 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`; };
+export const about = (ms) => (ms < 45e3 ? 'under a minute left' : ms < 3600e3 ? `about ${Math.max(1, Math.round(ms / 60e3))} min left` : `about ${+(ms / 3600e3).toFixed(1)} h left`);
+export const ago = (at) => { const m = Math.round((Date.now() - at) / 60e3); return m < 1 ? 'now' : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; };
+export const base = (path) => path.split('/').filter(Boolean).at(-1) ?? '/';
+export const SIGNAL = { Cloud: 'cloud', Mask: 'mask', Local: 'local' };
+export const FAMILY = { claude: 'cloud', gemini: 'mask', chatgpt: 'local' };
+export const familyTone = (f) => FAMILY[f] ?? (f === 'local' ? 'dim' : 'violet');
+export const MODE = { ask: 'ink', auto: 'cloud', plan: 'violet' };
+export const EFFORT = { off: 'dim', minimal: 'dim', low: 'local', medium: 'mask', high: 'violet', xhigh: 'cloud', max: 'rose' };
+export const cap = (s) => s && s[0].toUpperCase() + s.slice(1);
+export const later = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };

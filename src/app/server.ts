@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import { extname, join } from 'node:path';
 import { ModelRuntime, SessionManager } from '@earendil-works/pi-coding-agent';
 import { list as notesOf, readNote, saveNote } from '../context/rookery.ts';
-import { familyOf, PROVIDERS, type Family } from '../family.ts';
+import { familyOf, PREFERRED, PROVIDERS, type Family } from '../family.ts';
 import { onAgents } from '../features/agents.ts';
 import { hooks, saveHooks } from '../features/hooks.ts';
 import { rests } from '../features/relay.ts';
@@ -16,6 +16,7 @@ import { onSteps } from '../features/steps.ts';
 import { onTouch } from '../features/together.ts';
 import { recent } from '../ledger.ts';
 import { discover, look, machine } from '../local.ts';
+import { tally, Vault } from '../membrane/detect.ts';
 import { isLocal } from '../membrane/guard.ts';
 import { all, get, set, SPEC } from '../settings.ts';
 import { Guest } from '../share/guest.ts';
@@ -54,11 +55,12 @@ export async function serve(port = 0) {
   // Your own choice of model for new sessions and for visits.
   let chosen: { provider: string; id: string } | undefined;
   const usable = () => runtime.getAvailableSnapshot().filter((m) => (m.provider as string) !== 'unknown');
-  const mine = () => { const list = usable(); return list.find((m) => m.provider === chosen?.provider && m.id === chosen.id) ?? [...rooms.values()].at(-1)?.session.model ?? list[0]; };
+  const mine = () => { const list = usable(); return list.find((m) => m.provider === chosen?.provider && m.id === chosen.id) ?? [...rooms.values()].at(-1)?.session.model ?? list.find((m) => PREFERRED[m.provider] === m.id) ?? list[0]; };
 
   function models() {
-    const list = usable();
-    const row = (m: (typeof list)[number]) => ({ provider: m.provider, id: m.id, name: m.name ?? m.id, window: m.contextWindow, in: m.cost?.input ?? 0, out: m.cost?.output ?? 0, local: isLocal(m) });
+    // Dated names point at a model that is in the list already.
+    const list = usable().filter((m, _i, l) => !(/-\d{8}$/.test(m.id) && l.some((x) => x.provider === m.provider && m.id.startsWith(`${x.id}-`))));
+    const row = (m: (typeof list)[number]) => ({ provider: m.provider, id: m.id, name: (m.name ?? m.id).replace(/ \(latest\)$/, ''), window: m.contextWindow, in: m.cost?.input ?? 0, out: m.cost?.output ?? 0, local: isLocal(m) });
     return {
       families: (['claude', 'chatgpt', 'gemini'] as Exclude<Family, 'local'>[]).map((id) => { const on = PROVIDERS[id].find((p) => list.some((m) => m.provider === p)); return { id, provider: on ?? PROVIDERS[id][0]!, ready: !!on, plan: !!on && runtime.isUsingOAuth(on), rests: !!on && rests(on), allow: get(`allow.${id}`), models: on ? list.filter((m) => m.provider === on).map(row) : [] }; }),
       local: list.filter((m) => familyOf(m.provider) === 'local').map(row),
@@ -106,8 +108,9 @@ export async function serve(port = 0) {
   const openOutside = (url: string) => { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) throw new Error('Only web addresses'); execFile('/usr/bin/open', [u.href], () => {}); };
 
   const STATE = join(HOME, 'app.json');
-  let kept: { seen: string[]; last?: string; folders: string[] } = { seen: [], folders: [] };
+  let kept: { seen: string[]; last?: string; folders: string[]; model?: { provider: string; id: string } } = { seen: [], folders: [] };
   try { kept = { ...kept, ...JSON.parse(readFileSync(STATE, 'utf8')) }; } catch { /* first start */ }
+  chosen = kept.model;
   const keep = (o: Partial<typeof kept>) => { kept = { ...kept, ...o }; mkdirSync(HOME, { recursive: true, mode: 0o700 }); writeFileSync(STATE, JSON.stringify(kept), { mode: 0o600 }); };
   const remember = (cwd: string) => keep({ folders: [cwd, ...kept.folders.filter((f) => f !== cwd)].slice(0, 12), last: cwd });
 
@@ -132,7 +135,8 @@ export async function serve(port = 0) {
       if (!known.has(a.id)) await sessions();
       const s = known.get(a.id), r = rooms.get(a.id);
       if (r) { share.revokeAll(r); rooms.delete(r.id); await r.close(); }
-      if (s && existsSync(s.file)) await new Promise<void>((ok, no) => execFile('/usr/bin/osascript', ['-e', 'on run a', '-e', 'tell application "Finder" to delete (POSIX file (item 1 of a) as alias)', '-e', 'end run', s.file], (e) => (e ? no(new Error('It could not be moved to the Trash')) : ok())));
+      const script = ['-e', 'on run a', '-e', 'tell application "Finder" to delete (POSIX file (item 1 of a) as alias)', '-e', 'end run'];
+      if (s && existsSync(s.file)) await new Promise<void>((ok, no) => execFile(existsSync('/usr/bin/trash') ? '/usr/bin/trash' : '/usr/bin/osascript', [...(existsSync('/usr/bin/trash') ? [] : script), s.file], (e) => (e ? no(new Error('It could not be moved to the Trash')) : ok())));
       return sessions();
     },
     rename(a) { const r = need(a.room); r.session.setSessionName(String(a.name).trim().slice(0, 80)); r.touch(); },
@@ -145,7 +149,7 @@ export async function serve(port = 0) {
     answer(a) { need(a.room).answer(a.id, Number.isInteger(a.at) ? a.at : null); },
     mode(a) { if (!MODES.includes(a.mode)) throw new Error('No such mode'); need(a.room).mode(a.mode as Mode); },
     effort(a) { need(a.room).effort(String(a.effort)); },
-    async model(a) { chosen = { provider: String(a.provider), id: String(a.id) }; if (rooms.has(a.room)) await need(a.room).model(runtime, chosen.provider, chosen.id); for (const g of visits.values()) g.changedModel(); },
+    async model(a) { chosen = { provider: String(a.provider), id: String(a.id) }; keep({ model: chosen }); if (rooms.has(a.room)) await need(a.room).model(runtime, chosen.provider, chosen.id); for (const g of visits.values()) g.changedModel(); },
     async level(a) {
       if (!LEVELS.includes(a.level)) throw new Error('No such level');
       state.setLevel(a.level as Level); send({ type: 'level', level: state.level });
@@ -155,6 +159,9 @@ export async function serve(port = 0) {
       const m = usable().find(isLocal);
       if (m) { await r.model(runtime, m.provider, m.id); send({ type: 'models', models: models() }); } else return { none: true };
     },
+    // What the guard would find in a draft: types and counts, before anything is sent.
+    check: (a) => tally(new Vault().mask(String(a.text ?? '').slice(0, 50_000))),
+    tasks(a) { void need(a.room).session.prompt('/tasks').catch((e) => send({ type: 'notice', room: a.room, text: e.message, tone: 'error' })); },
     points: (a) => need(a.room).points(), since: (a) => need(a.room).changedSince(String(a.id)), rewind: (a) => need(a.room).rewind(String(a.id), a.files === true),
     async compact(a) { const r = need(a.room); if (r.busy) throw new Error('Wait until the agent is done'); await r.session.compact(); r.touch(); },
     login(a) { void login(String(a.provider), a.kind === 'key' ? 'api_key' : 'oauth'); },

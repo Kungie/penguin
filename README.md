@@ -6,8 +6,28 @@ Personal data in prompts is replaced by stand-ins before it reaches a cloud mode
 ```bash
 npm install --ignore-scripts
 npm test
-npm start
+npm run mac      # builds Penguin.app into ~/Applications
+npm start        # or in the terminal
 ```
+
+The app needs Node 22.19 or newer on the machine and the Xcode command line tools to build.
+
+## Mac app
+
+Sessions on the left, the conversation in the middle, one utility on the right: context, changes, browser, GitHub, notes, usage, people and agents, this machine, ledger.
+
+- Eight agents, named after penguin species. Each is a viewer or an editor, with a model of its own if you like.
+- Shared sessions: one invite per person, encrypted from Mac to Mac, on the same network or VPN. Friends see stand-ins, and their messages run on their own account.
+- When a model reaches its limit, the next one takes over with the whole conversation, the notes and the steps.
+- Hooks and MCP servers with presets, all off until you switch them on.
+- Models that run here (Ollama, llama.cpp, LM Studio) are found on their own.
+
+| | |
+|--|--|
+| `⌘N` `⌘K` `⌘,` | new session, search, settings |
+| `⌘J` `⌘E` `⇧Tab` | model, effort, mode |
+| `⌘1`…`⌘9` `⌘\` | the right side |
+| `/` `@` `?` | commands, files, guide |
 
 ## Terminal
 
@@ -33,8 +53,13 @@ E-mail addresses, IBANs, Turkish ID numbers, cards, phone numbers, IP addresses,
 | Path | |
 |------|--|
 | `src/membrane/` | detectors, and the guard every model call goes through |
-| `src/features/` | one file per command |
+| `src/features/` | one file per command or tool |
+| `src/context/` | notes, and the context in rings |
+| `src/share/` | shared sessions |
+| `src/app/` | the Mac app's server, and its screens in `web/` |
 | `src/ui/` | the terminal parts |
+| `mac/` | the window, the helper for the screen, the build |
+| `site/` | the website, not published |
 | `docs/design/ARCH.md` | the design language |
 | `brand/01-arch/` | logo, assets and reference screens |
 | `brand/02…05/`, `prototypes/`, `design/` | earlier directions |

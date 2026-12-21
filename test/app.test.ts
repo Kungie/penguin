@@ -52,6 +52,31 @@ test('only the window with the key gets in', async () => {
   await assert.rejects(p.call('outside', { url: 'file:///etc/passwd' }), /web addresses/);
 });
 
+test('a draft is checked here, and the ledger counts only what was in it', async () => {
+  const cloud = await fakeServer(() => 'ok'), p = await penguin('check', cloud.port);
+  assert.deepEqual(await p.call('check', { text: `${EMAIL}, twice ${EMAIL}, and ${IBAN}` }), { EMAIL: 1, IBAN: 1 });
+  assert.equal(cloud.seen.length, 0, 'a check sends nothing');
+  const { meta } = await p.call('new', { cwd: p.cwd });
+  await p.call('model', { room: meta.id, provider: 'fake', id: 'fake' });
+  await p.call('send', { room: meta.id, text: 'hello' }); await pause(100); await p.quiet(meta.id);
+  const [entry] = await p.call('ledger');
+  assert.ok(!('EMAIL' in entry.masked) && !('KEY' in entry.masked), 'the examples in the prompt are not personal data');
+  cloud.close();
+});
+
+test('every file the window asks for is there', async () => {
+  const p = await penguin('files', 1), seen = new Set<string>(), todo = ['/index.html', '/app.css'];
+  for (let path = todo.pop(); path; path = todo.pop()) {
+    if (seen.has(path)) continue; seen.add(path);
+    const r = await fetch(p.origin + path); assert.equal(r.status, 200, path);
+    if (!/\.(?:js|css|html)$/.test(path)) continue;
+    const text = await r.text();
+    for (const m of text.matchAll(/(?:from |import |url\(|src="|href="|src: )['"]?\.?\/?([\w/-]+\.(?:js|css|svg|woff2))/g)) todo.push(`/${m[1]}`);
+    if (path === '/index.html') assert.ok(!/<script(?![^>]*src=)/.test(text), 'no script in the page itself');
+  }
+  assert.ok(seen.size > 12, [...seen].join());
+});
+
 test('a message, a question, a change, a rewind', async () => {
   const cloud = await fakeServer((b, n): Reply => (n === 1 ? { tool: 'steps', args: { steps: [{ text: 'Write it', state: 'now' }, { text: 'Check it', state: 'todo' }] } } : n === 2 ? { tool: 'write', args: { path: 'a.txt', content: `to ${all(b).match(/⟦EMAIL·\d+⟧/)![0]}\n` } } : 'Done.'));
   const p = await penguin('solo', cloud.port);

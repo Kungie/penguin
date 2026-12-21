@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the mask works - Penguin</title>
+<meta name="description" content="What Penguin replaces before a request leaves your Mac, and what it does not.">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0c0c0c">
+<meta property="og:type" content="website">
+<meta property="og:title" content="How the mask works - Penguin">
+<meta property="og:description" content="What Penguin replaces before a request leaves your Mac, and what it does not.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="page">
+<a class="skip" href="#main">Skip to the text</a>
+<header class="wrap top"><a href="index.html"><img src="assets/wordmark.svg" width="417" height="113" alt="Penguin, main page"></a></header>
+<main id="main" class="wrap">
+<h1>How the mask works</h1>
+<p class="lead">Before a request leaves your Mac, each value Penguin recognises is replaced by a stand-in such as <code>⟦IBAN·1⟧</code>. The answer comes back with stand-ins, and your Mac puts the real values in.</p>
+
+<section class="split" aria-labelledby="finds">
+  <h2 id="finds">What it finds</h2>
+  <table>
+    <thead class="vh"><tr><th scope="col">Stand-in</th><th scope="col">Data</th><th scope="col">Condition</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">EMAIL</th><td>E-mail addresses</td><td>Not git@ addresses</td></tr>
+      <tr><th scope="row">IBAN</th><td>Bank accounts</td><td>Length for the country and check digits must fit</td></tr>
+      <tr><th scope="row">TCKN</th><td>Turkish ID numbers</td><td>Check digits must fit</td></tr>
+      <tr><th scope="row">CARD</th><td>Payment cards</td><td>Check digit must fit</td></tr>
+      <tr><th scope="row">PHONE</th><td>Phone numbers</td><td>With a country code, or Turkish mobile</td></tr>
+      <tr><th scope="row">IP</th><td>IPv4 and IPv6 addresses</td><td>Not 127.0.0.1 and its like</td></tr>
+      <tr><th scope="row">HOST</th><td>Internal host names</td><td>Ending in .internal, .intranet, .corp, .lan or .local</td></tr>
+      <tr><th scope="row">KEY</th><td>Keys, tokens and assigned passwords</td><td>Known formats, private keys, passwords in addresses, and values after words such as password or api_key</td></tr>
+      <tr><th scope="row">USER</th><td>Your user name on this Mac</td><td>Four letters or longer, and not a common one such as admin</td></tr>
+    </tbody>
+  </table>
+  <p>A value found once is replaced wherever it appears in the conversation.</p>
+</section>
+
+<section class="split" aria-labelledby="misses">
+  <h2 id="misses">What it misses</h2>
+  <p>It finds patterns, not meaning. Names, street addresses, health details, business secrets and anything else in free text are sent as written. So is a value in a format it does not know.</p>
+  <p>For those, use Local.</p>
+</section>
+
+<section class="split" aria-labelledby="levels">
+  <h2 id="levels">Three levels</h2>
+  <dl class="list two">
+    <div class="row"><dt>Cloud</dt><dd>Sent as written, until you quit</dd></div>
+    <div class="row"><dt>Mask</dt><dd>The default. Images are left out, because they cannot be masked</dd></div>
+    <div class="row"><dt>Local</dt><dd>Only a model on this Mac</dd></div>
+  </dl>
+</section>
+
+<section class="split" aria-labelledby="guard">
+  <h2 id="guard">One way out</h2>
+  <p>Every model call goes through one guard, also those of agents and summaries. If the guard cannot run, the request is blocked.</p>
+  <p>Commands, web pages and MCP servers are other ways out. Penguin asks first when one of them would carry a value it has masked.</p>
+</section>
+
+<section class="split" aria-labelledby="ledger">
+  <h2 id="ledger">The ledger</h2>
+  <p>Each request to a cloud model leaves one line in a file on your Mac: time, provider, model, address, size, level, and how many values of each type were masked. Never the values.</p>
+</section>
+
+<section class="split" aria-labelledby="site">
+  <h2 id="site">This site</h2>
+  <p>No cookies, no analytics, nothing loaded from anyone else. What you type in the example stays in the page.</p>
+</section>
+</main>
+<footer class="wrap"><p><a href="index.html">Main page</a></p></footer>
+</body>
+</html>

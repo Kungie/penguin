@@ -37,7 +37,7 @@ function base(pi: ExtensionAPI) {
 
   pi.on('before_agent_start', (event) => {
     if (state.level !== 'Mask') return;
-    (event.systemPromptOptions.sections ??= {}).private_data = 'Private values in this conversation are replaced by stand-ins such as ⟦EMAIL·1⟧, ⟦KEY·2⟧ or ⟦USER·1⟧. Treat each one as the value itself and write it exactly as it is, also inside paths, commands, code and file edits: the real value is put back on this machine before anything runs. Never guess or ask for the real value, and do not invent stand-ins.';
+    (event.systemPromptOptions.sections ??= {}).private_data = 'Private values in this conversation are replaced by stand-ins such as ⟦EMAIL·n⟧, ⟦KEY·n⟧ or ⟦USER·n⟧, with a number in place of n. Treat each one as the value itself and write it exactly as it is, also inside paths, commands, code and file edits: the real value is put back on this machine before anything runs. Never guess or ask for the real value, and do not invent stand-ins.';
   });
 
 }

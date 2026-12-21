@@ -16,3 +16,6 @@ auth.json
 
 # local tool settings
 .claude/settings.local.json
+
+# copies that iCloud makes while files are written
+* [0-9].*

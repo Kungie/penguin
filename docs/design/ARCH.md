@@ -31,17 +31,19 @@ Color answers one question at a glance: where does my data go, how full is it, w
 
 | Token | Value | Means |
 |---|---|---|
-| `local` | `#8cc49b` | Local: stays on this machine |
-| `mask` | `#93b8e0` | Mask: personal data stays here |
-| `cloud` | `#e0ad6e` | Cloud: sent as written |
-| `violet` | `#b3a1e6` | plan mode, high effort |
-| `rose` | `#e08e9b` | almost full, limit reached, failed |
+| `cloud` | `#d18a2c` | Cloud: sent as written |
+| `mask` | `#4a8fe0` | Mask: personal data stays here |
+| `local` | `#2f9e78` | Local: stays on this machine |
+| `violet` | `#a06be0` | plan mode, high effort |
+| `rose` | `#e0607e` | almost full, limit reached, failed |
 
-- Context layers run from warm to cold: rules `cloud`, notes `violet`, recent turns `mask`, older turns `mask` at 45 %, free space `line`.
+The first four, in this order, were checked for color blindness on `bg`. Charts use them in this order and never add a fifth.
+
+- Context rings, from the core outward: rules `cloud`, notes `mask`, recent turns `local`, older turns `violet`, free space `line`.
 - Effort: off and minimal `dim`, low `local`, medium `mask`, high `violet`, xhigh `cloud`, max is all of them moving (the aurora).
 - Mode: ask `ink`, auto `cloud`, plan `violet`.
-- Usage: each provider keeps one tone in every chart: Claude `cloud`, ChatGPT `local`, Gemini `mask`, on this machine `dim`.
-- A signal is a word, a 2 px line, a 6 px square or a bar. At most three signals on one screen part. The word is always there too, so nothing depends on seeing color.
+- Usage: each provider keeps one tone in every chart: Claude `cloud`, Gemini `mask`, ChatGPT `local`, anything else `violet`. This machine costs nothing and is not in the price chart.
+- A signal is a word, a 2 px line, a 6 px square or a bar. Text in a list keeps `ink` or `dim` with a colored square next to it. The word is always there too, so nothing depends on seeing color.
 
 **Motion.** 140 ms for things you touch, 260 ms for things that open, `cubic-bezier(.2,.8,.2,1)`. Things move from where they come from and by no more than 8 px. Numbers and bars glide. With "Reduce motion" everything is instant. Effects (aurora, snow) belong to the most extreme settings only.
 
@@ -104,6 +106,14 @@ Code greys: comment `#828282`, string `#989898`, number `#cacaca`, function `#e8
 **Settings.** A page over the middle and right columns: sections on the left, rows on the right. A row is a name, one line of help in `dim`, and the control at the right edge. A switch is a 28 by 16 px square-cornered box with a square in it.
 
 **Guide.** The first time a screen opens, it is dimmed and its parts are framed in `ink` one after another with one sentence each. `?` shows it again.
+
+**Setup.** The first start only: name and penguin, a model, the privacy level, a folder. One question per page, on empty black, with the wordmark above it.
+
+**Draft check.** While you type, the bar under the text names what the guard finds, with the square of the level: "email, IBAN stay here".
+
+**Effects.** A 1 px line runs over the composer when the mode, the level or max effort changes. At max effort the border of the composer turns through all signals (the aurora). Max effort, auto and Cloud together let it snow. All of it can be switched off.
+
+**Things a penguin hides.** Three, never explained in the interface: `noot noot` slides one over the composer, seven clicks on the wordmark hatch an egg, `/march` (or the old cheat code) sends all eight along the bottom of the window. They use the species drawings, last under ten seconds, block nothing and reach no model.
 
 **Notice.** One line above the composer, gone after five seconds.
 
