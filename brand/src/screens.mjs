@@ -22,15 +22,17 @@ export function screen(b, kind) {
   const status = `<div class="status">${st.map((x) => `<span>${x}</span>`).join('')}</div>`;
   const cells = `<div class="cells">${[['Folder', st[0]], ['Model', st[1]], ['Privacy', st[2]], ['Mode', st[3]], ['Context', st[4]]].map(([k, v]) => `<div><small>${k}</small>${v}</div>`).join('')}</div>`;
 
+  const icon = (d) => `<svg class="ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="${d}"/></svg>`;
+  const composer = `<div class="box"><div class="prompt"><span>${typed}</span><i class="cur"></i></div><div class="bar"><span>Claude</span><span>ask</span><div class="seg"><i>Cloud</i><i class="on">Mask</i><i>Local</i></div><div class="send">${icon('M10 16V4M5 9l5-5 5 5')}</div></div></div>`;
+
   const term = {
-    '01-arch': `<div class="art">${W(pick ? 48 : 132)}</div><div class="sp"></div>${pick}${prompt}${status}`,
+    '01-arch': `<div class="art">${W(pick ? 48 : 132)}</div><div class="sp"></div>${pick}${composer}<div class="status"><span>${st[0]}</span><span>${st[4]}</span></div>`,
     '02-beak': `<div class="art">${pick ? L(96) : L(420)}</div><div class="side">${pick || W(92)}</div>${prompt}${status}`,
     '03-emperor': `${cells}<div class="field">${pick || L(300)}</div>${prompt}`,
     '04-huddle': `<div class="mid">${L(pick ? 56 : 128)}${prompt}${pick}</div>${status}`,
     '05-brood': `${prompt}${pick || '<div class="sp"></div>'}<div class="art">${pick ? '' : `<div class="full">${W(276)}</div>`}</div>${status}`,
   }[b.id];
 
-  const icon = (d) => `<svg class="ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="${d}"/></svg>`;
   const desk = `<aside><div class="dots"><i></i><i></i><i></i></div><div class="nav"><div class="on">${icon('M10 4v12M4 10h12')}New session</div><div>${icon('M9 4a5 5 0 1 0 0 10A5 5 0 0 0 9 4ZM13 13l4 4')}Search</div><div>${icon('M3 6h5l2 2h7v8H3Z')}Projects</div></div><div class="foot">${b.id === '02-beak' || b.id === '05-brood' ? L(34) : W(28)}</div></aside>
 <section><div class="hero">${b.id === '05-brood' || b.id === '02-beak' ? W(b.id === '05-brood' ? 128 : 132) : L(b.id === '03-emperor' ? 200 : 132)}</div><div class="comp"><div class="in"><i class="cur"></i></div><div class="bar"><span>Claude</span><span>ask</span><div class="seg"><i>Cloud</i><i class="on">Mask</i><i>Local</i></div><div class="send">${icon('M10 16V4M5 9l5-5 5 5')}</div></div></div></section>`;
 
@@ -45,7 +47,7 @@ svg{display:block}i,b{font-style:normal;font-weight:400}
 .file{min-width:0;overflow:hidden}.path{font-size:18px;color:var(--d);margin-bottom:22px}pre{margin:0;font:400 19px/1.75 "Geist Mono Highlight",monospace;font-kerning:none;font-variation-settings:"THME" 6;font-palette:dark;color:var(--ink);overflow:hidden;-webkit-mask:linear-gradient(90deg,#000 88%,transparent)}
 .beak .side:has(.file){grid-column:1/-1;width:100%;min-width:0}.beak:has(.file){grid-template-columns:minmax(0,1fr) auto;padding-top:56px}.emperor .field:has(.file){align-items:center;padding:0 32px}.emperor .file{width:100%}.huddle .file{width:100%;margin-bottom:0;order:-1}.huddle .mid:has(.file)>svg{display:none}.huddle .mid:has(.file) .prompt{margin-top:44px;width:100%}.brood .file{flex:1;margin-top:20px}
 /* 01 */
-.arch .prompt{border:1px solid var(--l);padding:0 24px;height:84px;margin:44px 0 26px}.arch .list div{padding:10px 24px}.arch .list .on{background:var(--p)}
+.arch .box{border:1px solid var(--l);padding:14px 24px 20px;margin:44px 0 24px}.arch .prompt{height:62px;margin-bottom:22px}.arch .status span:nth-child(n){color:var(--d)}.arch .list div{padding:10px 24px}.arch .list .on{background:var(--p)}
 /* 02 */
 .beak{display:grid;grid-template-columns:1fr auto;grid-template-rows:1fr auto auto;padding:72px}.beak .art{align-self:start}.beak .side{align-self:end;padding-bottom:36px}.beak .prompt,.beak .status{grid-column:1/-1}.beak .prompt{border-top:1px solid var(--l);height:104px}.beak .list{width:640px}.beak .list div{border-top:1px solid var(--l);padding:12px 0}.beak .list div:first-child{border:0}.beak .list .on b::before{content:"";display:inline-block;width:0;height:0;border:8px solid transparent;border-left-color:var(--ink);border-right:0;margin-right:14px}
 /* 03 */

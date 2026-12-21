@@ -1,3 +1,5 @@
+> **Eski belge.** 2026-12-21'de 01 Arch seçildi. Geçerli tasarım dili: [ARCH.md](ARCH.md). Bu dosya yalnızca geçmiş için duruyor.
+
 # Penguin Design Language — *Polar Night* v0.6
 
 > v0.1 *Polar Cinema* (poster dili) poster ve markada yaşıyor. v0.2 zemini **siyah · gri · beyaz** yaptı ve dokulu gradientleri ekledi ([§11](#11-polar-night-v02-karanlık-zemin-ve-dokular)). v0.3 uygulamayı **sade bir masaüstü istemcisi** yaptı ([§12](#12-istemci-v03)). v0.4 onu **minimal bir harness**e indiriyor ([§13](#13-harness-v04-minimal)). **v0.6 yönü değiştirdi: yalnızca siyah, beyaz ve gri; beş marka adayı ([§14](#14-beş-marka-adayı-v06)).** Önceki prototipler bırakıldı. Çelişkide en yeni sürüm kazanır.
