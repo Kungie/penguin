@@ -1,0 +1,78 @@
+// /tasks: commands that keep running while the work goes on, such as a dev server.
+import { spawn, type ChildProcess } from 'node:child_process';
+import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent';
+import { getShellConfig } from '@earendil-works/pi-coding-agent';
+import { pick } from '../ui/list.ts';
+import { ago } from './rewind.ts';
+
+type Task = { id: number; command: string; child: ChildProcess; output: string; started: number; code?: number | string };
+const KEEP = 48 * 1024;
+
+export class Tasks {
+  #all = new Map<number, Task>();
+  #next = 1;
+
+  start(command: string, cwd: string): Task {
+    const { shell, args } = getShellConfig();
+    const child = spawn(shell, [...args, command], { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const task: Task = { id: this.#next++, command, child, output: '', started: Date.now() };
+    const add = (data: Buffer) => { task.output = (task.output + data.toString('utf8')).slice(-KEEP); };
+    child.stdout!.on('data', add); child.stderr!.on('data', add);
+    child.on('error', (e) => { task.code = e.message; });
+    child.on('exit', (code, signal) => { task.code ??= code ?? signal ?? 0; });
+    this.#all.set(task.id, task);
+    return task;
+  }
+  get(id: number) { return this.#all.get(id); }
+  get list() { return [...this.#all.values()].reverse(); }
+  stop(task: Task) {
+    if (task.code !== undefined || !task.child.pid) return;
+    const kill = (signal: NodeJS.Signals) => { try { process.kill(-task.child.pid!, signal); } catch { /* gone */ } };
+    kill('SIGTERM');
+    setTimeout(() => { if (task.code === undefined) kill('SIGKILL'); }, 2000).unref();
+  }
+  stopAll(now = false) {
+    for (const t of this.#all.values()) if (t.code === undefined && t.child.pid) try { process.kill(-t.child.pid, now ? 'SIGKILL' : 'SIGTERM'); } catch { /* gone */ }
+  }
+}
+
+const status = (t: Task) => (t.code === undefined ? 'running' : t.code === 0 ? 'done' : `stopped, ${t.code}`);
+
+export function tasks(pi: ExtensionAPI) {
+  const all = new Tasks();
+  process.once('exit', () => all.stopAll(true));
+  pi.on('session_shutdown', (event) => { if (event.reason === 'quit') all.stopAll(); });
+
+  const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }], details: undefined });
+  pi.registerTool({
+    name: 'task',
+    label: 'task',
+    description: 'Run a shell command in the background, for servers, watchers and long jobs. "start" returns an id at once; "read" gives the newest output; "stop" ends it. Background tasks end when Penguin closes.',
+    promptSnippet: 'Run, read and stop background commands',
+    parameters: { type: 'object', properties: { action: { type: 'string', enum: ['start', 'read', 'stop'] }, command: { type: 'string', description: 'For start' }, id: { type: 'integer', description: 'For read and stop' } }, required: ['action'] } as any,
+    async execute(_id, params: any, _signal, _update, ctx) {
+      if (params.action === 'start') {
+        if (!params.command) throw new Error('start needs a command');
+        const task = all.start(params.command, ctx.cwd);
+        await new Promise((r) => setTimeout(r, 800));
+        return text(`Task ${task.id}: ${status(task)}\n${task.output}`);
+      }
+      const task = all.get(params.id);
+      if (!task) throw new Error(`No task ${params.id}`);
+      if (params.action === 'stop') { all.stop(task); return text(`Task ${task.id}: stopping`); }
+      return text(`Task ${task.id}: ${status(task)}\n${task.output || '(no output yet)'}`);
+    },
+  });
+
+  pi.registerCommand('tasks', {
+    description: 'Background work',
+    handler: async (_args, ctx: ExtensionCommandContext) => {
+      if (!all.list.length) return ctx.ui.notify('Nothing runs in the background', 'info');
+      const task = await pick(ctx, all.list.map((t) => ({ name: t.command, note: `${status(t)}, ${ago(t.started)}`, value: t })), { typed: '/tasks' });
+      if (!task) return;
+      const running = task.code === undefined;
+      const answer = await pick(ctx, [{ name: 'Back', value: 'back', key: 'b' }, ...(running ? [{ name: 'Stop', note: 'end this command', value: 'stop', key: 's' }] : [])], { title: task.command, body: task.output.trimEnd().split('\n').slice(-12).join('\n') || 'No output yet' });
+      if (answer === 'stop') all.stop(task);
+    },
+  });
+}
