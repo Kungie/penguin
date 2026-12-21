@@ -36,7 +36,12 @@ const THEME = {
   '01-arch': `body{font-size:17px;font-weight:300}h1,h2,h3{font-weight:400}
 body{display:grid;grid-template-columns:240px minmax(0,1fr)}header{height:100vh;padding:34px 0 0 32px;grid-row:1/3}nav{display:grid;gap:9px;margin-top:52px;font-size:15.5px;justify-items:start}
 main{width:100%;max-width:920px;padding:0 48px 120px;margin:0 auto}.hw,.hl{display:none}.hero{padding:112px 0 72px}h1{font-size:60px;line-height:1.05;letter-spacing:-.025em;margin-bottom:14px}
-section+section{padding:72px 0;border-top:1px solid var(--l)}h2{font-size:32px;line-height:1.15;letter-spacing:-.015em;margin-bottom:8px}.h{margin-bottom:32px}footer{grid-column:2}html{scroll-padding-top:0}`,
+section+section{padding:72px 0;border-top:1px solid var(--l)}h2{font-size:32px;line-height:1.15;letter-spacing:-.015em;margin-bottom:8px}.h{margin-bottom:32px}footer{grid-column:2}html{scroll-padding-top:0}
+.part{aspect-ratio:1.6}.shot.part img{max-width:none}p+.g3,p+figure{margin-top:20px}.five{row-gap:36px}.five .sw p{min-height:1.6em;margin-bottom:18px}.icon{max-width:calc(50% - 10px)}.icon .tile>img{width:152px;height:152px}.after{margin-top:28px}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:36px 20px}.g4 .tile{aspect-ratio:1}.g4 .tile>svg{width:96px;height:96px;max-width:none;max-height:none;fill:currentColor}.g4 figcaption{color:var(--ink);font-size:16px}.g4 p{font-size:14px}
+.spec{max-width:none;color:var(--ink);font-size:clamp(30px,5vw,60px);line-height:1.15;letter-spacing:-.02em;font-weight:400}.spec.mono{font-family:'Reddit Mono',ui-monospace,monospace;font-size:clamp(24px,4vw,48px);letter-spacing:-.03em}#type figure+figure,#type figure+p{margin-top:44px}
+@media(max-width:900px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.icon{max-width:none}}
+`,
   // narrow headings held at the left, content runs beside them
   '02-beak': `h1,h2{font-weight:700;letter-spacing:-.03em}
 header{display:flex;align-items:center;gap:40px;height:72px;padding:0 48px}nav{display:flex;gap:24px;font-size:14.5px;margin-left:auto;overflow-x:auto;white-space:nowrap}

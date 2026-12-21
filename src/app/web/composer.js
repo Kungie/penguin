@@ -102,7 +102,7 @@ const check = later(async () => {
   const types = Object.keys(await call('check', { text: words }).catch(() => ({})));
   if (text.value !== words || S.current !== id) return;
   const NAMES = { EMAIL: 'email', PHONE: 'phone', USER: 'user name', KEY: 'key', HOST: 'host', CARD: 'card' };
-  fill(found, types.length ? [sq(SIGNAL[S.level]), h('span', `${types.map((t) => NAMES[t] ?? t).slice(0, 3).join(', ')} ${S.level === 'Mask' ? (types.length > 1 ? 'stay here' : 'stays here') : 'sent as written'}`)] : []);
+  fill(found, types.length ? [sq(SIGNAL[S.level]), h('span', `${types.map((t) => NAMES[t] ?? t).slice(0, 3).join(', ')}${types.length > 3 ? ` and ${types.length - 3} more` : ''} ${S.level === 'Mask' ? (types.length > 1 ? 'stay here' : 'stays here') : 'sent as written'}`)] : []);
 }, 260);
 let typing = false; const quiet = later(() => { typing = false; void call('typing', { room: S.current, on: false }).catch(() => {}); }, 2500);
 text.oninput = () => {

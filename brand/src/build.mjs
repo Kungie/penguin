@@ -1,5 +1,6 @@
-// node brand/src/build.mjs  →  brand/<id>/{index.html,assets,screens,penguin-<id>.zip}
-import { mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+// node brand/src/build.mjs [--only 01-arch] [--html]  →  brand/<id>/{index.html,assets,screens,penguin-<id>.zip}
+// Arch shows the real app, from brand/shots (see shots.mjs), and is also written to site/: brand.html, brand.css, brand.js and brand/.
+import { cpSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { BRANDS } from './brands.mjs';
@@ -7,13 +8,33 @@ import { flat, clear, svg, mix } from './marks.mjs';
 import { screen, SCREENS } from './screens.mjs';
 import { chrome } from './chrome.mjs';
 import { page } from './page.mjs';
+import { css } from './style.mjs';
 import { badges } from './badges.mjs';
+import { SPECIES } from '../../src/app/web/species.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const skipPng = process.argv.includes('--html');
+const skipPng = process.argv.includes('--html'), at = process.argv.indexOf('--only'), only = at > 0 ? process.argv[at + 1] : '';
 const c = skipPng ? null : await chrome();
 
+/** The page for the website: no inline script or style, so that its security policy can stay strict, and nothing from other servers. */
+function site(dir, html, style, short) {
+  const to = `${root}../site/`, faces = readFileSync(`${to}site.css`, 'utf8').match(/^@font-face.*$/gm).join('\n'), classes = new Map();
+  rmSync(`${to}brand`, { recursive: true, force: true });
+  for (const d of ['assets', 'screens']) cpSync(`${dir}/${d}`, `${to}brand/${d}`, { recursive: true });
+  cpSync(`${dir}/penguin-${short}.zip`, `${to}brand/penguin-${short}.zip`);
+  const [, script] = /<script>\n([\s\S]*?)<\/script>/.exec(html), here = (s) => s.replace(/(["'])((?:assets|screens)\/|penguin-\w+\.zip)/g, '$1brand/$2');
+  const text = '<meta name="description" content="Logo, wordmark, colors, type and screens of Penguin, with the files."><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#0c0c0c"><link rel="apple-touch-icon" href="assets/icon-180.png">';
+  html = here(html.replace(/<script>[\s\S]*<\/script>/, '').replace(/ style="([^"]*)"/g, (_, v) => { if (!v) return ''; if (!classes.has(v)) classes.set(v, `s${classes.size + 1}`); return ` data-s="${classes.get(v)}"`; }))
+    .replace(/<link rel="icon"[^>]*>/, `<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">${text}`)
+    .replace('<meta charset="utf-8">', `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">`)
+    .replace(/<title>.*?<\/title>/, '<title>Brand guidelines - Penguin</title>').replace('</head>', '<script src="brand.js" defer></script></head>');
+  writeFileSync(`${to}brand.html`, html);
+  writeFileSync(`${to}brand.css`, `/* Written by brand/src/build.mjs. Change it there. */\n${faces}\n${style}\n${[...classes].map(([v, c]) => `:root [data-s=${c}]{${v}}`).join('\n')}\n`);
+  writeFileSync(`${to}brand.js`, `// Written by brand/src/build.mjs. Change it there.\n(() => {\n${here(script)}})();\n`);
+}
+
 for (const b of BRANDS) {
+  if (only && b.id !== only) continue;
   const dir = `${root}${b.id}`, A = {};
   if (!skipPng) rmSync(dir, { recursive: true, force: true });
   mkdirSync(`${dir}/assets/badges`, { recursive: true }); mkdirSync(`${dir}/screens`, { recursive: true });
@@ -39,15 +60,23 @@ for (const b of BRANDS) {
   }
   const B = badges(b);
   for (const [n, s] of Object.entries(B)) writeFileSync(`${dir}/assets/badges/${n}.svg`, s);
-  if (c) for (const [k] of SCREENS) writeFileSync(`${dir}/screens/${k}.png`, await c.shot(screen(b, k), 1440, 900, 2));
+  let birds;
+  if (b.shots) {
+    for (const [k] of b.shots) cpSync(`${root}shots/${k}.png`, `${dir}/screens/${k}.png`);
+    cpSync(`${root}shots/icon.png`, `${dir}/assets/app-icon.png`);
+    mkdirSync(`${dir}/assets/penguins`, { recursive: true });
+    birds = Object.entries(SPECIES).map(([id, x]) => [id, { ...x, file: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="currentColor">${x.svg}</svg>` }]);
+    for (const [id, x] of birds) writeFileSync(`${dir}/assets/penguins/${id}.svg`, x.file);
+  } else if (c) for (const [k] of SCREENS) writeFileSync(`${dir}/screens/${k}.png`, await c.shot(screen(b, k), 1440, 900, 2));
   const short = b.id.slice(3);
-  writeFileSync(`${dir}/index.html`, page(b, A, B, BRANDS));
+  writeFileSync(`${dir}/index.html`, page(b, A, B, BRANDS, { birds }));
   rmSync(`${dir}/penguin-${short}.zip`, { force: true });
   execFileSync('zip', ['-qrX', `penguin-${short}.zip`, 'assets', 'screens'], { cwd: dir });
+  if (b.shots) site(dir, page(b, A, B, BRANDS, { birds, site: true }), css(b), short);
   console.log(b.id, Object.keys(A).length, 'assets', Object.keys(B).length, 'badges');
 }
 await c?.close();
-writeFileSync(`${root}../index.html`, `<!doctype html>
+if (!only) writeFileSync(`${root}../index.html`, `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Penguin</title><style>
 *{box-sizing:border-box;margin:0}body{background:#0c0c0c;color:#f1f1f1;min-height:100vh;display:grid;grid-template-columns:repeat(5,1fr);color-scheme:dark}
 a{display:grid;grid-template-rows:1fr auto;padding:32px;border-left:1px solid #232323;color:inherit;transition:background .2s}a:first-child{border:0}a:hover,a:focus-visible{background:#171717;outline:0}

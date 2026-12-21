@@ -10,14 +10,16 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory site
 
 | File | |
 |--|--|
-| `index.html`, `privacy.html` | the two pages |
+| `index.html`, `privacy.html` | written by hand |
+| `brand.html`, `brand.css`, `brand.js`, `brand/` | written by `node brand/src/build.mjs --only 01-arch`; change them in `brand/src/` |
 | `mask.js` | the detectors of `src/membrane/detect.ts`; change both together |
 | `site.js` | the example, the penguins, the rings |
-| `assets/app.png`, `assets/terminal.png` | product screens, 2880 by 1800 |
+| `brand/screens/` | screens of the real app and terminal, 2880 by 1800, also used by `index.html` |
+
+New screens of the app: `node brand/src/shots.mjs`, then the build above. Check the `alt` texts afterwards.
 
 ## Before release
 
-- `assets/app.png` is a real screenshot. Replace `assets/terminal.png` with one too, and check the `alt` texts.
 - Replace "Not released yet" (twice in `index.html`) with the download.
 - Compare the penguins in `index.html` with `src/app/web/species.js`.
 - Add `og:url` and a share image once there is an address.

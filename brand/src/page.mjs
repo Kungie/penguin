@@ -6,7 +6,15 @@ const lin = (v) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.
 const dl = '<svg viewBox="0 0 16 16"><path d="M8 2v8M4.500 7 8 10.500 11.500 7M3 13.500h10"/></svg>';
 const cp = '<svg viewBox="0 0 16 16"><path d="M5.500 5.500h8v8h-8zM10.500 5.500v-3h-8v8h3"/></svg>';
 
-export function page(b, A, B, all) {
+const hexes = (hex) => {
+  const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), [x, y, z] = [r, g, bl].map(lin);
+  const l = Math.cbrt(.4122214708 * x + .5363325363 * y + .0514459929 * z), m = Math.cbrt(.2119034982 * x + .6806995451 * y + .1073969566 * z), n = Math.cbrt(.0883024619 * x + .2817188376 * y + .6299787005 * z);
+  const L = .2104542553 * l + .793617785 * m - .0040720468 * n, a = 1.9779984951 * l - 2.428592205 * m + .4505937099 * n, b = .0259040371 * l + .7827717662 * m - .808675766 * n, C = Math.hypot(a, b);
+  return [['HEX', hex.toUpperCase()], ['RGB', `rgb(${r} ${g} ${bl})`], ['OKLCH', `oklch(${+(L * 100).toFixed(1)}% ${C < .001 ? '0 0' : `${+C.toFixed(3)} ${Math.round((Math.atan2(b, a) * 180 / Math.PI + 360) % 360)}`})`]];
+};
+
+/** `site` gives the version for site/: styles and script in files of their own, and links to the other pages. */
+export function page(b, A, B, all, { birds, site } = {}) {
   const short = b.id.slice(3);
   const L = (i, bg, sh, px) => svg(b.mark, flat(b.mark.two, i, bg, sh), { px });
   const W = (i, bg, sh, px) => svg(b.word, flat(b.word.two, i, bg, sh), { px });
@@ -22,8 +30,7 @@ export function page(b, A, B, all) {
   const tile = (inner, cap, cls = '') => `<figure><div class="tile dark ${cls}">${inner}</div><figcaption class="under">${cap}</figcaption></figure>`;
 
   const swatch = (hex, name, use) => {
-    const c = parseInt(hex.slice(1, 3), 16), ok = `oklch(${+(Math.cbrt(lin(c)) * 100).toFixed(1)}% 0 0)`;
-    return `<div class="sw"><div style="background:${hex}"></div><b>${name}</b><p>${use}</p>${[['HEX', hex.toUpperCase()], ['RGB', `rgb(${c} ${c} ${c})`], ['OKLCH', ok]].map(([n, v]) => `<button data-copy="${v}"><span>${n}</span>${v}</button>`).join('')}</div>`;
+    return `<div class="sw"><div style="background:${hex}"></div><b>${name}</b><p>${use}</p>${hexes(hex).map(([n, v]) => `<button data-copy="${v}"><span>${n}</span>${v}</button>`).join('')}</div>`;
   };
   const colors = (t, [ink, bg, sh]) => `<h3>${t}</h3><div class="g3">${swatch(ink, 'Ink', 'The shape and the letters.')}${swatch(mix(ink, bg, sh), 'Shade', `${b.id === '04-huddle' ? 'The one at the back' : b.id === '05-brood' ? 'The egg' : 'The belly'}. Ink at ${Math.round(sh * 100)}%.`)}${swatch(bg, 'Ground', 'The background it sits on.')}</div>`;
 
@@ -56,17 +63,20 @@ export function page(b, A, B, all) {
 
   const lock = ([i, bg, sh], t) => `<figure><figcaption>${t === 'light' ? 'Light' : 'Dark'}</figcaption><div class="tile ${t}"><div class="lock">${L(i, bg, sh, 60)}<i>×</i><span>Your logo</span></div></div></figure>`;
 
-  const shots = SCREENS.map(([f, n], i) => `<figure class="${i ? '' : 'wide'}"><a class="shot" href="screens/${f}.png" target="_blank"><img src="screens/${f}.png" width="1440" height="900" alt="Penguin harness, ${n.toLowerCase()}"${i ? ' loading="lazy"' : ''}></a><div class="cap"><figcaption>${n}</figcaption><a href="screens/${f}.png" download="penguin-${f}.png">PNG ${dl}</a></div></figure>`).join('');
+  const zoom = (x, y, z = 1.7) => `width:${z * 100}%;transform:translate(${((1 / z - 1) * 100 * x).toFixed(1)}%,${((1 / z - 1) * 100 * y).toFixed(1)}%)`;
+  const shots = (b.shots ?? SCREENS).map(([f, n, part], i) => `<figure class="${part === 'wide' || (!b.shots && !i) ? 'wide' : ''}"><a class="shot${Array.isArray(part) ? ' part' : ''}" href="screens/${f}.png" target="_blank"><img src="screens/${f}.png" width="1440" height="900" alt="Penguin harness, ${n.toLowerCase()}"${i ? ' loading="lazy"' : ''}${Array.isArray(part) ? ` style="${zoom(...part)}"` : ''}></a><div class="cap"><figcaption>${n}</figcaption><a href="screens/${f}.png" download="penguin-${f}.png">PNG ${dl}</a></div></figure>`).join('');
 
   const S = [];
   const sec = (id, title, lead, body) => S.push([id, title, `<section id="${id}"><div class="h"><h2>${title}</h2>${lead ? `<p>${lead}</p>` : ''}</div><div class="b">${body}</div></section>`]);
-  sec('harness', 'Harness', 'The harness as it opens.', `<div class="shots">${shots}</div>`);
+  sec('harness', 'Harness', b.shots ? 'The real app, with nothing made up in it.' : 'The harness as it opens.', `<div class="shots">${shots}</div>`);
   sec('naming', 'Naming', '', `<p class="big">Write Penguin with a capital P. Not PENGUIN, Penguin AI or PenguinCode.</p><p>Lowercase only in code and package names, like <code>penguin</code> or <code>@acme/penguin-plugin</code>.</p>`);
-  sec('logo', 'Logo', b.logoNote, `${pair('logo')}<div class="g2">${asset('Square, light', 'logo-square-light', 'light')}${asset('Square, dark', 'logo-square-dark', 'dark')}</div><h3>Avatars</h3><p>1024px squares that survive a round crop.</p>${pair('avatar')}`);
+  sec('logo', 'Logo', b.logoNote, `${pair('logo')}<div class="g2">${asset('Square, light', 'logo-square-light', 'light')}${asset('Square, dark', 'logo-square-dark', 'dark')}</div><h3>Avatars</h3><p>1024px squares that survive a round crop.</p>${pair('avatar')}${b.shots ? `<h3>App icon</h3><p>The arch stands on the lower edge of the shape macOS gives every app.</p><figure class="icon"><div class="tile light"><img src="assets/app-icon.png" width="1024" height="1024" loading="lazy" alt="The Penguin app icon"></div><div class="dl"><a href="assets/app-icon.png" download="penguin-app-icon.png">PNG ${dl}</a></div></figure>` : ''}`);
   sec('wordmark', 'Wordmark', b.wordNote, pair('wordmark'));
   sec('simple', 'Simple wordmark', 'One color, for print, embroidery and engraving.', pair('wordmark-simple'));
   sec('variants', 'Variants', 'Dark on light, light on dark.', `<h3>Default</h3><p>The shade is transparent, so photos show through.</p><div class="g2 photo">${asset('Logo, dark', 'logo-transparent-dark', 'ph1')}${asset('Logo, light', 'logo-transparent-light', 'ph2')}${asset('Wordmark, dark', 'wordmark-transparent-dark', 'ph1')}${asset('Wordmark, light', 'wordmark-transparent-light', 'ph2')}</div><h3>Simple</h3><p>No shade. For flat colors and one-color print.</p>${pair('logo-simple')}`);
-  sec('colors', 'Colors', 'One ink, one shade. Click a value to copy it.', colors('Light', light) + colors('Dark', dark));
+  sec('colors', 'Colors', 'One ink, one shade. Click a value to copy it.', colors('Light', light) + colors('Dark', dark) + (b.signals ? `<h3>Signals</h3><p>The only hues. They say where data goes, how full, how costly and how hard. Never on the logo, a button or a background, and always with the word next to them.</p><div class="g3 five">${b.signals.map((x) => swatch(...x)).join('')}</div>` : ''));
+  if (b.signals) sec('type', 'Type', 'Two families, both under the SIL Open Font License.', `<figure><p class="spec">Stand-ins leave, data stays</p><figcaption class="under">Outfit 400 and 500. Headings, text and the interface.</figcaption></figure><figure><p class="spec mono">⟦IBAN·1⟧ npm test</p><figcaption class="under">Reddit Mono 400. Commands, files and values.</figcaption></figure><p>Sentence case. No italics, no all caps, no letter-spaced labels.</p>`);
+  if (birds) sec('penguins', 'Penguins', 'The eight agents. Each is the arch with the marking its species is known by.', `<div class="g4">${birds.map(([id, x]) => `<figure><div class="tile dark bird">${x.file}</div><figcaption class="under">${x.name}</figcaption><p>${x.does}</p><div class="dl"><a href="assets/penguins/${id}.svg" download="penguin-${id}.svg">SVG ${dl}</a><button data-svg aria-label="Copy SVG">${cp}</button></div></figure>`).join('')}</div><p class="after">One tone, 18px or larger, never colored. They stand for agents and people. For Penguin itself use the logo.</p>`);
   sec('usage', 'Usage', 'Use the logo or the wordmark, never both side by side.', `<div class="tile dark cons">${grid}</div><h3>Clear space</h3><p>Two units around the logo. A unit is a fifth of its height. Around the wordmark, half its height.</p><div class="tile dark cons w">${wgrid}</div><h3>Whole pixels</h3><p>Scale the height in steps of five, so a unit lands on a whole pixel.</p><table><tr><th>Logo</th><th>Unit</th></tr>${rows}</table><h3>Minimum sizes</h3><div class="g2">${tile(L(...dark, 20), 'Logo, 20px high', 'min')}${tile(W(...dark, minW), `Wordmark, ${minW}px high`, 'min')}</div>`);
   sec('do-not', 'Do not', '', `<div class="g2 dont">${dont}</div>`);
   sec('integrations', 'Integrations', 'For plugins, providers and projects that use Penguin.', `<h3>Works with</h3>${badge('works-with')}<h3>Built with</h3>${badge('built-with')}<h3>Partner lockup</h3><p>Match the heights. Leave two units on each side of the ×.</p><div class="g2">${lock(light, 'light')}${lock(dark, 'dark')}</div><h3>Naming your project</h3><p>Lead with your own name: <code>Acme for Penguin</code> or <code>acme-penguin</code>. Not Penguin Acme.</p>`);
@@ -77,18 +87,18 @@ export function page(b, A, B, all) {
 
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Penguin | Brand guidelines, ${b.name}</title><link rel="icon" href="${fav}">
-${b.fonts}
-<style>${css(b)}</style></head>
+${site ? '<link rel="stylesheet" href="brand.css">' : `${b.fonts}\n<style>${css(b)}</style>`}</head>
 <body class="${short}">
-<header><a class="home" href="#top" aria-label="Penguin">${L(...dark, 28)}</a><nav>${S.map(([i, t]) => `<a href="#${i}">${t}</a>`).join('')}</nav></header>
+<header><a class="home" href="${site ? 'index.html' : '#top'}" aria-label="${site ? 'Penguin, main page' : 'Penguin'}">${L(...dark, 28)}</a><nav>${S.map(([i, t]) => `<a href="#${i}">${t}</a>`).join('')}</nav></header>
 <main id="top">
 <section class="hero"><div class="hl">${L(...dark, 120)}</div><div class="hw">${W(...dark, 120)}</div><h1>Brand guidelines</h1><p>Files and rules for the Penguin name.</p><div class="act"><a class="pri" href="penguin-${short}.zip" download>Download all assets ${dl}</a><button data-rules>Rules for agent ${cp}</button></div></section>
 ${S.map((x) => x[2]).join('\n')}
 </main>
-<footer>${all.map((o) => `<a href="../${o.id}/index.html"${o === b ? ' aria-current="page"' : ''}>${o.name}</a>`).join('')}</footer>
+<footer>${site ? '<a href="index.html">Main page</a><a href="privacy.html">How the mask works</a>' : all.map((o) => `<a href="../${o.id}/index.html"${o === b ? ' aria-current="page"' : ''}>${o.name}</a>`).join('')}</footer>
 <script>
 const RULES=${JSON.stringify(rules)},BADGES=${JSON.stringify(B)};
-const copy=async(el,t)=>{try{await navigator.clipboard.writeText(t);el.classList.add('ok')}catch{el.classList.add('no')}setTimeout(()=>el.classList.remove('ok','no'),1200)};
+const put=async(t)=>{try{await navigator.clipboard.writeText(t)}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();if(!ok)throw 0}};
+const copy=async(el,t)=>{try{await put(t);el.classList.add('ok')}catch{el.classList.add('no')}setTimeout(()=>el.classList.remove('ok','no'),1200)};
 document.addEventListener('click',(e)=>{
   const c=e.target.closest('[data-copy]');if(c)return copy(c,c.dataset.copy);
   const r=e.target.closest('[data-rules]');if(r)return copy(r,RULES);

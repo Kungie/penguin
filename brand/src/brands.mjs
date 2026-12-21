@@ -3,7 +3,11 @@ const G = (q) => `<link rel="preconnect" href="https://fonts.googleapis.com"><li
 const look = {
   '01-arch': { inkL: '#171717', inkD: '#f1f1f1', bg: '#0c0c0c', white: '#f5f5f5', shL: .2, shD: .28, rad: 0, head: "'Outfit'",
     text: "'Outfit', sans-serif", mono: "'Reddit Mono', ui-monospace, monospace", fonts: G('family=Outfit:wght@300;400;500;600&family=Reddit+Mono:wght@300;400;500'),
-    logoNote: 'A penguin from the front: one arch for the back, a smaller one for the belly, a beak.', wordNote: 'Round, even letters. The dot on the i is the beak.' },
+    logoNote: 'A penguin from the front: one arch for the back, a smaller one for the belly, a beak.', wordNote: 'Round, even letters. The dot on the i is the beak.',
+    // The direction that was chosen. It shows the real product, and has the parts that only a product needs.
+    // file, name, and 'wide' or the part to show: [left, top] from 0 to 1, and how much larger. The file is always the whole screen.
+    shots: [['app', 'Mac app', 'wide'], ['mask', 'Mask', [.42, 1]], ['models', 'Models', [.42, 1]], ['agents', 'Agents', [1, .7]], ['commands', 'Commands', [.42, 1]], ['permissions', 'Permissions', [.585, 0, 1.42]], ['profile', 'Profile', [.585, 0, 1.42]], ['max', 'Max effort', 'wide'], ['terminal', 'Terminal', 'wide'], ['terminal-commands', 'Terminal, commands', 'wide']],
+    signals: [['#d18a2c', 'Cloud', 'Sent as written. Also Claude.'], ['#4a8fe0', 'Mask', 'Personal data stays here. Also Gemini.'], ['#2f9e78', 'Local', 'Stays on this machine. Also ChatGPT.'], ['#a06be0', 'Violet', 'Plan mode and high effort.'], ['#e0607e', 'Rose', 'Almost full, or failed.']] },
   '02-beak': { inkL: '#101010', inkD: '#fafafa', bg: '#090909', white: '#ffffff', shL: .22, shD: .3, rad: 6, head: "'Red Hat Display'",
     text: "'Red Hat Text', sans-serif", mono: "'Red Hat Mono', ui-monospace, monospace", fonts: G('family=Red+Hat+Display:wght@500;700&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@400;500'),
     logoNote: 'The letter P, in profile. The bowl is the head, the counter is the eye, the shoulder is the beak.', wordNote: 'Drawn from the same circle as the head. The dot on the i is the eye.' },
