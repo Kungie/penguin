@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent';
 import { HOME } from '../state.ts';
-import { pick } from '../ui/list.ts';
+import { ask } from '../ask.ts';
 
 const TYPE = 'penguin.checkpoint';
 
@@ -89,12 +89,12 @@ export function rewind(pi: ExtensionAPI) {
         tree = undefined;
       }
       if (!rows.length) return ctx.ui.notify('No checkpoints yet', 'info');
-      const point = await pick(ctx, rows, { typed: '/rewind' });
+      const point = await ask(ctx, rows, { typed: '/rewind' });
       if (!point) return;
       if (point.tree && points) {
         const { now, files } = await points.changed(point.tree);
         if (files.length) {
-          const answer = await pick(ctx, [
+          const answer = await ask(ctx, [
             { name: 'Files and chat', note: `${files.length} ${files.length === 1 ? 'file goes' : 'files go'} back`, value: 'both', key: 'f' },
             { name: 'Chat only', note: 'files stay as they are', value: 'chat', key: 'c' },
             { name: 'Cancel', note: '', value: 'no', key: 'n' },

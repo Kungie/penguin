@@ -3,7 +3,7 @@ import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-a
 import { recent, type Entry } from '../ledger.ts';
 import { isLocal } from '../membrane/guard.ts';
 import { LEVELS, state, type Level } from '../state.ts';
-import { pick } from '../ui/list.ts';
+import { ask } from '../ask.ts';
 import { chooseLocal, FAMILIES } from './models.ts';
 
 const NOTE: Record<Level, string> = { Cloud: 'Sent as written', Mask: 'Personal data stays here', Local: 'Nothing leaves this machine' };
@@ -25,7 +25,7 @@ export function privacy(pi: ExtensionAPI) {
     description: 'Cloud, mask or local',
     handler: async (args, ctx) => {
       const named = LEVELS.find((l) => l.toLowerCase() === args.trim().toLowerCase());
-      const level = named ?? (await pick(ctx, LEVELS.map((l) => ({ name: l, note: NOTE[l], value: l })), { typed: '/mask', selected: LEVELS.indexOf(state.level) }));
+      const level = named ?? (await ask(ctx, LEVELS.map((l) => ({ name: l, note: NOTE[l], value: l })), { typed: '/mask', selected: LEVELS.indexOf(state.level) }));
       if (level) await setLevel(pi, ctx, level);
     },
   });
@@ -36,8 +36,8 @@ export function privacy(pi: ExtensionAPI) {
       const entries = recent();
       if (!entries.length) return ctx.ui.notify('Nothing has left this machine', 'info');
       const name = (e: Entry) => FAMILIES.find((f) => f.providers.includes(e.provider))?.name ?? e.provider;
-      const entry = await pick(ctx, entries.map((e) => ({ name: `${when(e.at)}  ${name(e)}`, note: describe(e), value: e })), { typed: '/ledger' });
-      if (entry) await pick(ctx, [{ name: 'Back', value: 0, key: 'b' }], { title: `${when(entry.at)}  ${name(entry)}`, body: `${entry.model}\n${entry.host}\n${describe(entry)}` });
+      const entry = await ask(ctx, entries.map((e) => ({ name: `${when(e.at)}  ${name(e)}`, note: describe(e), value: e })), { typed: '/ledger' });
+      if (entry) await ask(ctx, [{ name: 'Back', value: 0, key: 'b' }], { title: `${when(entry.at)}  ${name(entry)}`, body: `${entry.model}\n${entry.host}\n${describe(entry)}` });
     },
   });
 }

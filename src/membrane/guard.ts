@@ -2,7 +2,9 @@
 // pi's own `before_provider_request` hook is not enough: compaction skips it, and an error in it sends the original.
 import { lazyStream, type AssistantMessage, type Message, type Model } from '@earendil-works/pi-ai';
 import { ModelRuntime } from '@earendil-works/pi-coding-agent';
+import { familyOf } from '../family.ts';
 import { record } from '../ledger.ts';
+import { familyName, get } from '../settings.ts';
 import { state } from '../state.ts';
 import { tally, Vault } from './detect.ts';
 
@@ -23,7 +25,7 @@ export function isLocal(model: AnyModel): boolean {
 }
 
 /** Copies a value with every string changed. Returns the same object if nothing changed. */
-function walk(value: unknown, change: (text: string) => string, opaque?: Set<string>): unknown {
+export function walk(value: unknown, change: (text: string) => string, opaque?: Set<string>): unknown {
   if (typeof value === 'string') return change(value);
   if (typeof value === 'number' && Number.isSafeInteger(value) && value > 1e9) { const s = String(value), c = change(s); return c === s ? value : c; }
   if (!value || typeof value !== 'object') return value;
@@ -45,6 +47,13 @@ function walk(value: unknown, change: (text: string) => string, opaque?: Set<str
 }
 
 const mask = (text: string) => vault.mask(text);
+
+/** Thinking is sealed for the account that made it. For another account it is left out. */
+function unseal(message: any, account: string | undefined) {
+  if (message.role !== 'assistant' || message.account === account) return message;
+  const { responseId, ...rest } = message;
+  return { ...rest, content: message.content.filter((b: any) => b.type !== 'thinking').map(({ textSignature, thoughtSignature, ...b }: any) => b) };
+}
 
 function maskMessage(message: Message): Message {
   if (message.role === 'system') {
@@ -68,13 +77,13 @@ function maskMessage(message: Message): Message {
   return out;
 }
 
-let cache = new WeakMap<object, { version: number; masked: Message }>();
-function maskMessages(messages: readonly Message[]): Message[] {
+const cache = new WeakMap<object, { version: number; account: string | undefined; masked: Message }>();
+function maskMessages(messages: readonly Message[], account?: string): Message[] {
   const once = () => messages.map((m) => {
     const hit = cache.get(m);
-    if (hit?.version === vault.version) return hit.masked;
-    const masked = maskMessage(m);
-    cache.set(m, { version: vault.version, masked });
+    if (hit?.version === vault.version && hit.account === account) return hit.masked;
+    const masked = maskMessage(unseal(m, account));
+    cache.set(m, { version: vault.version, account, masked });
     return masked;
   });
   // A value first seen late in the transcript may also stand earlier in it, so go again until nothing new turns up.
@@ -94,22 +103,32 @@ function restore(message: AssistantMessage) {
   if (message.errorMessage) message.errorMessage = unmask(message.errorMessage);
 }
 
-function restoring(source: any) {
+function restoring(source: any, account?: string) {
+  const own = (message: any) => { restore(message); if (account) message.account = account; };
   return {
     async *[Symbol.asyncIterator]() {
       for await (const event of source) {
         const message = event.message ?? event.error ?? event.partial;
-        if (message) restore(message);
+        if (message) own(message);
         if (event.type === 'text_end') event.content = unmask(event.content);
         if (event.type === 'toolcall_end') event.toolCall.arguments = walk(event.toolCall.arguments, unmask);
         yield event;
       }
     },
-    async result() { const message = await source.result(); restore(message); return message; },
+    async result() { const message = await source.result(); own(message); return message; },
   };
 }
 
+/** Someone else who sends a session's requests from their own machine, with their own account. */
+export type Payer = { who: string; pay(context: any, options: Options): { stream: any; host: string; provider: string; model: string } };
+const payers = new Map<string, Payer>();
+export const paidBy = (session: string, payer: Payer | undefined) => { payer ? payers.set(session, payer) : payers.delete(session); };
+
+export const payerFor = (session: string) => payers.get(session);
+
 function refuse(model: AnyModel): string | undefined {
+  const family = familyOf(model.provider);
+  if (family && family !== 'local' && get(`allow.${family}`) === 'off') return `Not sent: ${familyName(family)} is set to get nothing. Change it in settings, under Models.`;
   if (state.level === 'Local' && !isLocal(model)) return 'Not sent: the level is Local and this model is not on this machine. Use /model or /mask.';
 }
 
@@ -121,12 +140,15 @@ function guardStream(original: (model: AnyModel, context: any, options?: any) =>
       return options.onPayload?.(payload, target);
     } });
     return lazyStream(model, async () => {
-      const why = refuse(model);
+      const payer = typeof options.sessionId === 'string' ? payers.get(options.sessionId) : undefined;
+      const why = payer && state.level !== 'Local' ? undefined : refuse(model);
       if (why) throw new Error(why);
-      const level = state.level, masking = level !== 'Cloud';
+      const family = familyOf(model.provider);
+      const masking = state.level !== 'Cloud' || !!payer || (!!family && family !== 'local' && get(`allow.${family}`) === 'mask');
+      const level = masking ? 'Mask' : 'Cloud';
       const safe = masking
-        ? { ...context, ...(context.systemPrompt && { systemPrompt: mask(context.systemPrompt) }), ...(context.tools && { tools: walk(context.tools, mask, OPAQUE) }), messages: maskMessages(context.messages) }
-        : context;
+        ? { ...context, ...(context.systemPrompt && { systemPrompt: mask(context.systemPrompt) }), ...(context.tools && { tools: walk(context.tools, mask, OPAQUE) }), messages: maskMessages(context.messages, payer?.who) }
+        : { ...context, messages: context.messages.map((m: any) => unseal(m, undefined)) };
       const onPayload = async (payload: unknown, target: AnyModel) => {
         payload = (await options.onPayload?.(payload, target)) ?? payload;
         // Last look, at exactly what goes on the wire.
@@ -136,6 +158,11 @@ function guardStream(original: (model: AnyModel, context: any, options?: any) =>
         record({ at: Date.now(), provider: target.provider, model: target.id, host: hostOf(target), bytes: Buffer.byteLength(text), level, masked: masking ? tally(text) : {} });
         return payload;
       };
+      if (payer) {
+        const text = JSON.stringify(safe), paid = payer.pay(safe, options);
+        record({ at: Date.now(), provider: paid.provider, model: paid.model, host: paid.host, bytes: Buffer.byteLength(text), level, masked: tally(text) });
+        return restoring(paid.stream, payer.who);
+      }
       const inner = original.call(this, model, safe, { ...options, onPayload, [SEEN]: true });
       return masking ? restoring(inner) : inner;
     }, undefined, options.signal);

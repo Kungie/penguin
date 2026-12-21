@@ -1,4 +1,4 @@
-// What the whole of Penguin shares: the privacy level, the mode and where data is kept.
+// What the whole of Penguin shares: the privacy level, each session's mode and where data is kept.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -18,10 +18,17 @@ function savedLevel(): Level {
 
 export const state = {
   level: savedLevel(),
-  mode: 'ask' as Mode,
   setLevel(level: Level) {
     state.level = level;
     mkdirSync(HOME, { recursive: true, mode: 0o700 });
     writeFileSync(FILE, JSON.stringify({ level: level === 'Cloud' ? 'Mask' : level }), { mode: 0o600 });
   },
 };
+
+/** Anything that belongs to one session, found again from the context pi hands to every handler. */
+export type HasSession = { sessionManager: { getSessionId(): string } };
+export const idOf = (ctx: HasSession) => ctx.sessionManager.getSessionId();
+
+const modes = new Map<string, Mode>();
+export const modeOf = (ctx: HasSession): Mode => modes.get(idOf(ctx)) ?? 'ask';
+export const keepMode = (ctx: HasSession, mode: Mode) => { modes.set(idOf(ctx), mode); };

@@ -1,25 +1,32 @@
-// Asks before anything changes. Modes: ask, auto, plan.
+// Asks before anything changes or leaves. What it asks depends on the mode, the rights and the permissions in settings.
 import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
+import { ask, canAsk } from '../ask.ts';
 import { vault } from '../membrane/guard.ts';
-import { HOME, state } from '../state.ts';
-import { pick } from '../ui/list.ts';
+import { get } from '../settings.ts';
+import { HOME, idOf, modeOf, state, type Mode } from '../state.ts';
 
 const READS = new Set(['read', 'grep', 'find', 'ls']);
 const WRITES = new Set(['edit', 'write']);
-export const PLAN_TOOLS = ['read', 'grep', 'find', 'ls'];
+/** Penguin's own tools that touch nothing but Penguin's notes and lists. */
+const OWN = new Set(['steps', 'recall', 'note', 'agent']);
+export const PLAN_TOOLS = ['read', 'grep', 'find', 'ls', 'recall', 'steps', 'agent'];
 
 /** Commands that only look, with no way to write, chain or run something else. */
 const LOOKS = /^(?:pwd|ls(?: -[alh1]+)?(?: (?!-)[\w./-]+)?|git status(?: (?:-s|--short))?|git log --oneline(?: -\d+)?)$/;
+
+/** Sessions that may only look, whatever their mode: agents with viewer rights. */
+const viewers = new Set<string>();
+export const makeViewer = (session: string) => { viewers.add(session); };
 
 function real(path: string): string {
   if (existsSync(path)) return realpathSync(path);
   const up = dirname(path);
   return up === path ? path : join(real(up), basename(path));
 }
-const inside = (path: string, dir: string) => { const r = relative(real(dir), path); return r === '' || (!r.startsWith('..') && !isAbsolute(r)); };
+export const inside = (path: string, dir: string) => { const r = relative(real(dir), path); return r === '' || (!r.startsWith('..') && !isAbsolute(r)); };
 
 export function target(cwd: string, path: unknown) {
   let p = typeof path === 'string' && path ? path : '.';
@@ -28,51 +35,95 @@ export function target(cwd: string, path: unknown) {
   return real(resolve(cwd, p));
 }
 
-export type Verdict = { do: 'allow' } | { do: 'block'; why: string } | { do: 'ask'; title: string; body: string; always?: string; note?: string };
+export type Verdict = { do: 'allow' } | { do: 'block'; why: string } | { do: 'ask'; title: string; body: string; always?: string; note?: string; diff?: boolean };
+const yes: Verdict = { do: 'allow' };
+const no = (why: string): Verdict => ({ do: 'block', why });
 
 /** Decides without asking, so that it can be tested on its own. */
-export function judge(tool: string, input: Record<string, any>, cwd: string, allowed: ReadonlySet<string> = new Set()): Verdict {
-  const command = tool === 'bash' ? String(input.command ?? '') : tool === 'task' && input.action === 'start' ? String(input.command ?? '') : undefined;
-  if (tool === 'task' && command === undefined) return { do: 'allow' };
+export function judge(tool: string, input: Record<string, any>, cwd: string, mode: Mode, allowed: ReadonlySet<string> = new Set(), viewer = false): Verdict {
+  if (OWN.has(tool)) return viewer && tool === 'note' ? no('Viewers write no notes') : yes;
 
-  if (READS.has(tool) || WRITES.has(tool)) {
-    const path = target(cwd, input.path);
-    if (inside(path, HOME)) return { do: 'block', why: "Penguin's own folder holds sign-ins and is closed to tools" };
-    const out = !inside(path, cwd);
-    if (READS.has(tool)) return out && state.mode !== 'auto' && !allowed.has(`read ${path}`) ? { do: 'ask', title: 'Read outside this folder', body: path, always: `read ${path}`, note: 'this path' } : { do: 'allow' };
-    if (state.mode === 'plan') return { do: 'block', why: 'Plan mode: nothing is changed until the plan is approved' };
-    if (state.mode === 'auto' && !out) return { do: 'allow' };
-    if (!out && allowed.has('edits')) return { do: 'allow' };
-    return { do: 'ask', title: `${tool === 'edit' ? 'Edit' : 'Write'}${out ? ' outside this folder' : ''} ${path}`, body: change(tool, input), always: out ? undefined : 'edits', note: 'edits in this folder' };
+  if (READS.has(tool)) {
+    const path = target(cwd, input.path), may = get('may.outside');
+    if (inside(path, HOME)) return no("Penguin's own folder holds sign-ins and is closed to tools");
+    if (inside(path, cwd) || may === 'allow' || allowed.has(`read ${path}`)) return yes;
+    if (may === 'off') return no('Reading outside the folder is off in settings');
+    return mode === 'auto' ? yes : { do: 'ask', title: 'Read outside this folder', body: path, always: `read ${path}`, note: 'this path' };
   }
 
-  if (command !== undefined) {
-    if (state.mode === 'plan') return { do: 'block', why: 'Plan mode: commands wait until the plan is approved' };
+  if (tool === 'task' && input.action !== 'start') return yes;
+  if (viewer) return no('This agent has viewer rights: it reads and reports');
+
+  if (WRITES.has(tool)) {
+    const path = target(cwd, input.path), out = !inside(path, cwd);
+    if (inside(path, HOME)) return no("Penguin's own folder holds sign-ins and is closed to tools");
+    if (mode === 'plan') return no('Plan mode: nothing is changed until the plan is approved');
+    // A hook or a git setting runs code later, without anyone asked. Those always get a question.
+    const runs = /(?:^|\/)\.git\//.test(relative(real(cwd), path));
+    if (!out && !runs && (mode === 'auto' || get('may.edit') === 'allow' || allowed.has('edits'))) return yes;
+    return { do: 'ask', title: `${tool === 'edit' ? 'Edit' : 'Write'}${out ? ' outside this folder' : ''} ${out ? path : relative(real(cwd), path)}`, body: change(tool, input), always: out || runs ? undefined : 'edits', note: 'edits in this folder', diff: true };
+  }
+
+  if (tool === 'bash' || tool === 'task') {
+    const command = String(input.command ?? ''), may = get('may.run');
+    if (mode === 'plan') return no('Plan mode: commands wait until the plan is approved');
+    if (may === 'off') return no('Commands are off in settings');
     const secret = vault.holds(command) || /auth\.json/.test(command) || command.includes(HOME) || /\.penguin\b/.test(command);
-    if (!secret && (state.mode === 'auto' || LOOKS.test(command.trim()) && !/(?:^|[ /])\.\.(?:\/|$)| \//.test(command) || allowed.has(`run ${command}`))) return { do: 'allow' };
+    const looks = LOOKS.test(command.trim()) && !/(?:^|[ /])\.\.(?:\/|$)| \//.test(command);
+    if (!secret && (mode === 'auto' || may === 'allow' || looks || allowed.has(`run ${command}`))) return yes;
     return { do: 'ask', title: secret ? 'Run a command that holds private data' : tool === 'task' ? 'Run in the background' : 'Run', body: command, always: secret ? undefined : `run ${command}`, note: 'this exact command' };
   }
-  return { do: 'ask', title: `Use ${tool}`, body: JSON.stringify(input, null, 2) };
+
+  if (tool === 'fetch') {
+    const url = String(input.url ?? ''), may = get('may.web');
+    let host: string;
+    try { host = new URL(url).host; } catch { return no('That is not an address'); }
+    if (may === 'off') return no('Web pages are off in settings');
+    if (state.level === 'Local' && !/^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])(?::\d+)?$/.test(host)) return no('The level is Local: nothing is fetched from outside');
+    const secret = vault.holds(url) || vault.holds(decode(url));
+    if (!secret && (may === 'allow' || allowed.has(`open ${host}`))) return yes;
+    return { do: 'ask', title: secret ? `Send private data to ${host}` : `Open ${host}`, body: url, always: secret ? undefined : `open ${host}`, note: host };
+  }
+
+  if (tool === 'computer') {
+    if (mode === 'plan') return no('Plan mode: the screen is not used until the plan is approved');
+    if (get('may.computer') !== 'ask') return no('Using the screen is off in settings');
+    return { do: 'ask', title: 'Use the screen', body: [input.action, input.x !== undefined ? `at ${input.x}, ${input.y}` : '', input.text ?? input.key ?? input.app ?? ''].filter(Boolean).join(' ') };
+  }
+
+  const mcp = /^mcp__(.+?)__(.+)$/.exec(tool);
+  const text = JSON.stringify(input, null, 2);
+  if (mcp) {
+    const may = get('may.mcp');
+    if (may === 'off') return no('MCP servers are off in settings');
+    if (mode === 'plan') return no('Plan mode: MCP tools wait until the plan is approved');
+    const secret = vault.holds(text);
+    if (!secret && (may === 'allow' || allowed.has(`use ${tool}`))) return yes;
+    return { do: 'ask', title: secret ? `Send private data to ${mcp[1]}` : `Use ${mcp[2]} from ${mcp[1]}`, body: text, always: secret ? undefined : `use ${tool}`, note: 'this tool' };
+  }
+  if (mode === 'plan') return no('Plan mode: this tool waits until the plan is approved');
+  return { do: 'ask', title: `Use ${tool}`, body: text };
 }
 
+function decode(url: string) { try { return decodeURIComponent(url.replaceAll('+', ' ')); } catch { return url; } }
+
 function change(tool: string, input: Record<string, any>) {
-  if (tool === 'write') return String(input.content ?? '');
-  const edits = Array.isArray(input.edits) ? input.edits : [input];
   const lines = (text: unknown, sign: string) => String(text ?? '').split('\n').map((l) => `${sign} ${l}`);
+  if (tool === 'write') return lines(input.content, '+').join('\n');
+  const edits = Array.isArray(input.edits) ? input.edits : [input];
   return edits.flatMap((e: any) => [...lines(e.oldText, '-'), ...lines(e.newText, '+')]).join('\n');
 }
 
 export function gate(pi: ExtensionAPI) {
   const allowed = new Set<string>();
-  pi.on('session_start', () => allowed.clear());
   pi.on('tool_call', async (event, ctx: ExtensionContext) => {
     try {
-      const verdict = judge(event.toolName, event.input as Record<string, any>, ctx.cwd, allowed);
+      const verdict = judge(event.toolName, event.input as Record<string, any>, ctx.cwd, modeOf(ctx), allowed, viewers.has(idOf(ctx)));
       if (verdict.do === 'allow') return;
       if (verdict.do === 'block') return { block: true, reason: verdict.why };
-      if (!ctx.hasUI) return { block: true, reason: 'This needs a yes from the user, and there is no screen to ask on' };
+      if (!canAsk(ctx)) return { block: true, reason: 'This needs a yes from the user, and there is no screen to ask on' };
       const rows = [{ name: 'Yes', note: 'once', value: 'yes', key: 'y' }, ...(verdict.always ? [{ name: 'Always', note: `${verdict.note}, this session`, value: 'always', key: 'a' }] : []), { name: 'No', note: 'and stop', value: 'no', key: 'n' }];
-      const answer = await pick(ctx, rows, { title: verdict.title, body: verdict.body });
+      const answer = await ask(ctx, rows, { title: verdict.title, body: verdict.body, diff: verdict.diff });
       if (answer === 'always') allowed.add(verdict.always!);
       if (answer === 'yes' || answer === 'always') return;
       ctx.abort();

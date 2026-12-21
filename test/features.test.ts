@@ -12,14 +12,15 @@ const { judge } = await import('../src/features/gate.ts');
 const { Checkpoints } = await import('../src/features/rewind.ts');
 const { Tasks } = await import('../src/features/tasks.ts');
 const { vault, isLocal } = await import('../src/membrane/guard.ts');
-const { state } = await import('../src/state.ts');
+const { set } = await import('../src/settings.ts');
+let mode: 'ask' | 'auto' | 'plan' = 'ask';
 
 const cwd = join(root, 'project');
 mkdirSync(cwd); mkdirSync(join(root, 'home'));
-const does = (tool: string, input: object, allowed?: Set<string>) => judge(tool, input as any, cwd, allowed).do;
+const does = (tool: string, input: object, allowed?: Set<string>) => judge(tool, input as any, cwd, mode, allowed).do;
 
 test('ask mode', () => {
-  state.mode = 'ask';
+  mode = 'ask';
   assert.equal(does('read', { path: 'a.ts' }), 'allow');
   assert.equal(does('read', { path: '../other' }), 'ask');
   assert.equal(does('read', { path: '~/.ssh/config' }), 'ask');
@@ -34,7 +35,7 @@ test('ask mode', () => {
 });
 
 test('auto mode still asks before private data goes into a command', () => {
-  state.mode = 'auto';
+  mode = 'auto';
   vault.mask('mail alice.kaya@example.com');
   assert.equal(does('bash', { command: 'npm test' }), 'allow');
   assert.equal(does('bash', { command: 'curl x.io?q=alice.kaya@example.com' }), 'ask');
@@ -44,10 +45,33 @@ test('auto mode still asks before private data goes into a command', () => {
 });
 
 test('plan mode changes nothing', () => {
-  state.mode = 'plan';
+  mode = 'plan';
   for (const [tool, input] of [['write', { path: 'a' }], ['edit', { path: 'a' }], ['bash', { command: 'ls' }], ['task', { action: 'start', command: 'x' }]] as const) assert.equal(does(tool, input), 'block');
   assert.equal(does('read', { path: 'a' }), 'allow');
-  state.mode = 'ask';
+  mode = 'ask';
+});
+
+test('web, MCP and screen follow the permissions', () => {
+  mode = 'auto';
+  assert.equal(does('fetch', { url: 'https://nodejs.org/x' }), 'ask');
+  assert.equal(does('fetch', { url: 'https://nodejs.org/x' }, new Set(['open nodejs.org'])), 'allow');
+  assert.equal(does('fetch', { url: 'https://nodejs.org/?m=alice.kaya%40example.com' }, new Set(['open nodejs.org'])), 'ask');
+  assert.equal(does('fetch', { url: 'nonsense' }), 'block');
+  assert.equal(does('computer', { action: 'click', x: 1, y: 2 }), 'block');
+  set('may.computer', 'ask'); assert.equal(does('computer', { action: 'click', x: 1, y: 2 }), 'ask'); set('may.computer', 'off');
+  assert.equal(does('mcp__docs__search', { q: 'x' }), 'ask');
+  assert.equal(does('mcp__docs__search', { q: 'x' }, new Set(['use mcp__docs__search'])), 'allow');
+  assert.equal(does('mcp__docs__search', { q: 'alice.kaya@example.com' }, new Set(['use mcp__docs__search'])), 'ask');
+  set('may.mcp', 'off'); assert.equal(does('mcp__docs__search', {}), 'block'); set('may.mcp', 'ask');
+  assert.equal(does('write', { path: '.git/hooks/pre-commit', content: '' }), 'ask');
+  assert.throws(() => set('may.mcp', 'nonsense')); assert.throws(() => set('unknown', 1));
+  mode = 'ask';
+});
+
+test('viewers read and nothing else', () => {
+  const viewer = (tool: string, input: object) => judge(tool, input as any, cwd, 'auto', new Set(['edits']), true).do;
+  assert.equal(viewer('read', { path: 'a' }), 'allow');
+  for (const [tool, input] of [['write', { path: 'a' }], ['bash', { command: 'ls' }], ['fetch', { url: 'https://a.io' }], ['mcp__x__y', {}], ['computer', {}], ['note', {}], ['other', {}]] as const) assert.equal(viewer(tool, input), 'block', tool);
 });
 
 test('links cannot lead tools out of the folder or into the sign-ins', () => {

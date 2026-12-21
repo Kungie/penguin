@@ -2,7 +2,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent';
 import { getShellConfig } from '@earendil-works/pi-coding-agent';
-import { pick } from '../ui/list.ts';
+import { ask } from '../ask.ts';
 import { ago } from './rewind.ts';
 
 type Task = { id: number; command: string; child: ChildProcess; output: string; started: number; code?: number | string };
@@ -68,10 +68,10 @@ export function tasks(pi: ExtensionAPI) {
     description: 'Background work',
     handler: async (_args, ctx: ExtensionCommandContext) => {
       if (!all.list.length) return ctx.ui.notify('Nothing runs in the background', 'info');
-      const task = await pick(ctx, all.list.map((t) => ({ name: t.command, note: `${status(t)}, ${ago(t.started)}`, value: t })), { typed: '/tasks' });
+      const task = await ask(ctx, all.list.map((t) => ({ name: t.command, note: `${status(t)}, ${ago(t.started)}`, value: t })), { typed: '/tasks' });
       if (!task) return;
       const running = task.code === undefined;
-      const answer = await pick(ctx, [{ name: 'Back', value: 'back', key: 'b' }, ...(running ? [{ name: 'Stop', note: 'end this command', value: 'stop', key: 's' }] : [])], { title: task.command, body: task.output.trimEnd().split('\n').slice(-12).join('\n') || 'No output yet' });
+      const answer = await ask(ctx, [{ name: 'Back', value: 'back', key: 'b' }, ...(running ? [{ name: 'Stop', note: 'end this command', value: 'stop', key: 's' }] : [])], { title: task.command, body: task.output.trimEnd().split('\n').slice(-12).join('\n') || 'No output yet' });
       if (answer === 'stop') all.stop(task);
     },
   });

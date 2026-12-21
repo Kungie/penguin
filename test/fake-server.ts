@@ -4,13 +4,14 @@ import type { AddressInfo } from 'node:net';
 
 export type Reply = string | { tool: string; args: object };
 
-export async function fakeServer(reply: (body: any, n: number) => Reply) {
+export async function fakeServer(reply: (body: any, n: number) => Reply, status = 200) {
   const seen: string[] = [];
   const server = createServer((req, res) => {
     let raw = '';
     req.on('data', (d) => { raw += d; });
     req.on('end', () => {
       seen.push(`${req.url}\n${JSON.stringify(req.headers)}\n${raw}`);
+      if (status !== 200) return void res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { message: 'You have reached your usage limit', type: 'insufficient_quota', code: 'insufficient_quota' } }));
       const answer = reply(JSON.parse(raw), seen.length);
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       const send = (delta: object, finish: string | null = null) => res.write(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: 'fake', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);

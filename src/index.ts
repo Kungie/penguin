@@ -2,34 +2,49 @@
 import { homedir } from 'node:os';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { truncateToWidth, visibleWidth } from '@earendil-works/pi-tui';
+import { huddle } from './context/huddle.ts';
+import { rookery } from './context/rookery.ts';
+import { agents } from './features/agents.ts';
+import { computer } from './features/computer.ts';
+import { web } from './features/fetch.ts';
 import { gate } from './features/gate.ts';
+import { runHooks } from './features/hooks.ts';
 import { chooseLogin, chooseModel, label } from './features/models.ts';
-import { notes } from './features/notes.ts';
 import { nextMode, plan } from './features/plan.ts';
 import { privacy, setLevel } from './features/privacy.ts';
+import { relay } from './features/relay.ts';
 import { rewind } from './features/rewind.ts';
 import { search } from './features/search.ts';
+import { steps } from './features/steps.ts';
 import { tasks } from './features/tasks.ts';
+import { together } from './features/together.ts';
 import { install } from './membrane/guard.ts';
-import { LEVELS, state, type Level } from './state.ts';
+import { LEVELS, modeOf, state, type Level } from './state.ts';
 import { Composer } from './ui/composer.ts';
 import { Header } from './ui/header.ts';
 import { useBar } from './ui/list.ts';
 import { dim } from './ui/theme.ts';
+import { usage } from './usage.ts';
 
 const COMMANDS: [string, string][] = [['plan', 'Plan before editing'], ['rewind', 'Back to a checkpoint'], ['compact', 'Fold old turns into notes'], ['model', 'Switch model'], ['mask', 'Cloud, mask or local'], ['tasks', 'Background work'], ['ledger', 'What left this machine'], ['login', 'Sign in with a subscription']];
 /** pi commands that upload the session. */
 const UPLOADS = /^\/(share|bug)(\s|$)/;
 
-export default function penguin(pi: ExtensionAPI) {
+/** What every session has, an agent's too. */
+function base(pi: ExtensionAPI) {
   install();
-  gate(pi); plan(pi); rewind(pi); tasks(pi); privacy(pi); notes(pi); search(pi);
+  gate(pi); runHooks(pi); rookery(pi); huddle(pi); search(pi); web(pi); usage(pi);
 
   pi.on('before_agent_start', (event) => {
     if (state.level !== 'Mask') return;
     (event.systemPromptOptions.sections ??= {}).private_data = 'Private values in this conversation are replaced by stand-ins such as ⟦EMAIL·1⟧, ⟦KEY·2⟧ or ⟦USER·1⟧. Treat each one as the value itself and write it exactly as it is, also inside paths, commands, code and file edits: the real value is put back on this machine before anything runs. Never guess or ask for the real value, and do not invent stand-ins.';
   });
 
+}
+
+export default function penguin(pi: ExtensionAPI) {
+  base(pi);
+  plan(pi); rewind(pi); tasks(pi); privacy(pi); steps(pi); together(pi); computer(pi); relay(pi); agents(pi, base);
   pi.on('session_start', (_event, ctx) => {
     if (ctx.mode === 'tui') screen(pi, ctx);
   });
@@ -37,7 +52,7 @@ export default function penguin(pi: ExtensionAPI) {
 
 function screen(pi: ExtensionAPI, ctx: ExtensionContext) {
   const { ui } = ctx;
-  const bar = () => ({ model: label(ctx.model), mode: state.mode, level: state.level });
+  const bar = () => ({ model: label(ctx.model), mode: modeOf(ctx), level: state.level });
   let composer: Composer | undefined;
   const login = (provider?: string) => composer?.direct?.(provider ? `/login ${provider}` : '/login');
   const say = (error: unknown) => ui.notify(error instanceof Error ? error.message : String(error), 'error');
@@ -88,7 +103,7 @@ function screen(pi: ExtensionAPI, ctx: ExtensionContext) {
     },
     act(id) {
       if (id === 'model') chooseModel(pi, ctx, login).catch(say);
-      else if (id === 'mode') nextMode(pi);
+      else if (id === 'mode') nextMode(pi, ctx);
       else if ((LEVELS as readonly string[]).includes(id)) setLevel(pi, ctx, id as Level).catch(say);
       tui.requestRender();
     },
