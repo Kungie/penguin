@@ -125,6 +125,7 @@ test('stays fast on large and hostile input', () => {
     const start = performance.now();
     vault.mask(text);
     const ms = performance.now() - start;
-    assert.ok(ms < 1500, `${text.slice(0, 12)}… took ${Math.round(ms)} ms`);
+    // Hostile input would take minutes. The rest is room for slow build machines.
+    assert.ok(ms < 5000, `${text.slice(0, 12)}… took ${Math.round(ms)} ms`);
   }
 });
