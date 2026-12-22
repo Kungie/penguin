@@ -110,6 +110,51 @@ test('a message, a question, a change, a rewind', async () => {
   cloud.close();
 });
 
+test('a session gets a name, a pin, a copy and another project', async () => {
+  const cloud = await fakeServer((b, n): Reply => (n === 1 ? { tool: 'write', args: { path: 'a.txt', content: 'x\n' } } : 'Done.')), p = await penguin('shelf', cloud.port);
+  const { meta } = await p.call('new', { cwd: p.cwd }), id = meta.id, other = join(p.home, '..', 'other'); mkdirSync(other);
+  await p.call('model', { room: id, provider: 'fake', id: 'fake' }); await p.call('mode', { room: id, mode: 'auto' });
+  await p.turn(id, 'Write it');
+  await p.call('rename', { room: id, name: 'First' });
+  assert.deepEqual(await p.call('pin', { id, on: true }), [id]);
+  const twin = await p.call('fork', { id });
+  assert.notEqual(twin.meta.id, id); assert.equal(twin.meta.title, 'First copy'); assert.equal(twin.items.length, p.texts(id).length);
+  await assert.rejects(p.call('move', { id, cwd: '/nowhere' }), /not there/);
+  if (process.platform !== 'darwin') { cloud.close(); return; } // the Trash is the Mac's
+  const list = await p.call('move', { id, cwd: other }), moved = list.filter((s: any) => s.id === id);
+  assert.deepEqual(moved.map((s: any) => [s.title, s.cwd]), [['First', other]], 'once, in its new place');
+  await p.call('rename', { room: id, name: 'Second' });
+  assert.equal((await p.call('boot')).sessions.find((s: any) => s.id === id).title, 'Second', 'a closed one can be named too');
+  const back = await p.call('open', { id });
+  assert.equal(back.meta.cwd, other); assert.equal(back.items.length, twin.items.length);
+  const [point] = await p.call('points', { room: id });
+  assert.deepEqual(await p.call('since', { room: id, id: point.id }), [], 'its checkpoints were of the old folder');
+  assert.deepEqual((await p.call('remove', { id })).filter((s: any) => s.id === id), []);
+  assert.deepEqual((await p.call('boot')).pinned, []);
+  cloud.close();
+});
+
+test('an attached file is read without a question, its neighbour is not, and what it holds goes out masked', async () => {
+  const far = join(root, 'elsewhere'); mkdirSync(join(far, 'sub'), { recursive: true });
+  const file = join(far, 'people.txt'), next = join(far, 'other.txt'); writeFileSync(file, `Write to ${EMAIL}\n`); writeFileSync(next, 'x\n'); writeFileSync(join(far, 'sub', 'a.md'), '# A\n');
+  const two = await fakeServer((_b, n): Reply => (n === 1 ? { tool: 'read', args: { path: file } } : n === 2 ? { tool: 'read', args: { path: next } } : 'Done.')), p = await penguin('attach', two.port);
+  const { meta } = await p.call('new', { cwd: p.cwd }), room = meta.id; await p.call('model', { room, provider: 'fake', id: 'fake' });
+  await p.call('send', { room, text: 'Look at this', files: [file] });
+  const ask = await p.until('a question', () => p.metas.get(room)?.ask);
+  assert.match(ask.title + ask.body, /other\.txt/, 'only the one that was not attached is asked about');
+  await p.call('answer', { room, id: ask.id, at: null }); await p.quiet(room);
+  assert.match(two.seen.at(-1)!, /Write to ⟦EMAIL·\d+⟧/); assert.ok(two.seen.every((r) => !r.includes(EMAIL)));
+  const you = p.texts(room).find((i) => i.kind === 'you'); assert.equal(you.text, 'Look at this'); assert.deepEqual(you.files, [file]);
+  await assert.rejects(p.call('send', { room, text: 'x', files: [join(p.home, 'settings.json')] }), /sign-ins/);
+  await assert.rejects(p.call('send', { room, text: 'x', files: [join(p.home, '..')] }), /sign-ins/);
+  await assert.rejects(p.call('peek', { path: join(p.home, 'settings.json') }), /not shown/);
+  assert.deepEqual((await p.call('tree', { dir: far })).map((f: any) => f.name), ['sub', 'other.txt', 'people.txt']);
+  assert.equal((await p.call('peek', { path: join(far, 'sub', 'a.md') })).kind, 'markdown');
+  const kept = await p.call('attach', { name: '../x y.txt', data: Buffer.from('hi').toString('base64') });
+  assert.equal(readFileSync(kept, 'utf8'), 'hi'); assert.ok(kept.startsWith(join(p.home, 'attached')));
+  two.close();
+});
+
 test('agents work apart and with their own rights', async () => {
   const cloud = await fakeServer((b): Reply => {
     const text = all(b);
@@ -347,4 +392,63 @@ test('two Macs of one person: a code pairs them once, sessions open from afar, a
   await soon('forgotten on both', async () => !(await macs(b)).length && !(await macs(a)).length);
   assert.equal(await dial(Buffer.from(keys[0], 'base64url'), { t: 'hello', id: far.id, proof: 'x' }).catch(() => ''), '');
   assert.ok(!hers.seen.join().includes(IBAN));
+});
+
+test('a terminal runs what you type, changes size, says how a command ended and has no key of the window', async () => {
+  const p = await penguin('terminal', 1), { meta } = await p.call('new', { cwd: p.cwd }), room = meta.id;
+  writeFileSync(join(p.cwd, 'package.json'), JSON.stringify({ scripts: { hello: 'echo hello', prehello: 'true' } }));
+  assert.deepEqual((await p.call('actions', { room })).map((a: any) => a.run), ['npm run hello']);
+  const said = async (id: string, what: RegExp) => { for (let i = 0; i < 200; i++) { const { past } = await p.call('termRead', { id }); if (what.test(past)) return past; await new Promise((ok) => setTimeout(ok, 50)); } assert.fail(`never said ${what}: ${JSON.stringify((await p.call('termRead', { id })).past)}`); };
+  const { id } = await p.call('termOpen', { room, run: 'read a; echo "got $a"; stty size; pwd; env; exit 3', cols: 90, rows: 30 });
+  await new Promise((ok) => setTimeout(ok, 700)); await p.call('termSize', { id, cols: 70, rows: 20 }); await new Promise((ok) => setTimeout(ok, 300)); await p.call('termType', { id, data: 'abc\r' });
+  const past = await said(id, /SHLVL|TERM_PROGRAM=penguin/); assert.match(past, /got abc\r\n20 70\r\n/); assert.ok(past.includes(p.cwd.split('/').at(-1)!)); assert.doesNotMatch(past, /PENGUIN_KEY|7770/); assert.ok(!past.includes(p.key));
+  for (let i = 0; i < 100 && (await p.call('terms'))[0]?.code === undefined; i++) await new Promise((ok) => setTimeout(ok, 50));
+  assert.equal((await p.call('terms'))[0].code, 3);
+  const two = await p.call('termOpen', { room, run: 'echo pid $$; sleep 600' }), pid = +/pid (\d+)/.exec(await said(two.id, /pid \d+/))![1]!;
+  await p.call('termShut', { id: two.id }); let alive = true; for (let i = 0; i < 60 && alive; i++) { try { process.kill(pid, 0); await new Promise((ok) => setTimeout(ok, 50)); } catch { alive = false; } }
+  assert.equal(alive, false, 'nothing is left behind'); assert.equal((await p.call('terms')).length, 1);
+});
+
+test('penguin do: starts, writes to and reads sessions, in Ask only, with a key that opens nothing else', async () => {
+  const one = await fakeServer((_b, n) => (n === 1 ? 'Fine.' : `Answer ${n}.`));
+  const p = await penguin('door', one.port);
+  const env = { PATH: process.env.PATH, HOME: process.env.HOME, PENGUIN_HOME: p.home };
+  const run = (...args: string[]) => new Promise<{ code: number; out: string; err: string }>((ok) => { const c = spawn(join(p.home, 'bin', 'penguin'), ['do', ...args], { env, cwd: p.cwd }); let out = '', err = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { err += d; }); c.on('close', (code) => ok({ code: code!, out: out.trim(), err: err.trim() })); });
+  const { meta } = await p.call('new', { cwd: p.cwd }); await p.call('model', { room: meta.id, provider: 'fake', id: 'fake' });
+  await p.call('mode', { room: meta.id, mode: 'auto' });
+  await p.turn(meta.id, 'Hello');
+
+  const made = await run('new', `Write to ${EMAIL}`, '--name', 'Letters', '--wait');
+  assert.equal(made.code, 0, made.err); assert.equal(made.out, 'Answer 2.');
+  assert.ok(!all(one.seen.at(-1)).includes(EMAIL), 'the guard is in front of these too');
+  assert.match(all(one.seen.at(-1)), /penguin do/, 'the agent knows the command');
+  const list = JSON.parse((await run('sessions', '--json')).out), letters = list.find((s: any) => s.title === 'Letters');
+  assert.equal(p.metas.get(letters.id).mode, 'ask');
+  assert.equal((await run('send', 'letters', 'And then?', '--wait')).out, 'Answer 3.');
+  assert.match((await run('read', letters.id.slice(-8), '--last', '1')).out, /agent: Answer 3\./);
+
+  const auto = await run('send', meta.id, 'Do it');
+  assert.equal(auto.code, 1); assert.match(auto.err, /only the window/); assert.equal(one.seen.length, 3);
+  assert.match((await run('schedule', 'Look at the tests', '--name', 'Tests', '--every', 'day', '--at', '09:00')).out, /09:00\s+day\s+Tests/);
+
+  const { token } = JSON.parse(readFileSync(join(p.home, 'door.json'), 'utf8'));
+  const ask = (path: string, headers: object) => fetch(p.origin + path, { method: 'POST', body: JSON.stringify({ room: letters.id, mode: 'auto' }), headers: headers as any }).then((r) => r.status);
+  assert.equal(await ask('/api/mode', { 'x-penguin': token }), 401); assert.equal(await ask('/api/mode', { 'x-penguin-door': token }), 401);
+  assert.equal(await ask('/door/mode', { 'x-penguin-door': token }), 404); assert.equal(await ask('/door/sessions', { 'x-penguin': p.key }), 401);
+  assert.equal(await ask('/door/sessions', { 'x-penguin-door': token, origin: 'https://evil.example' }), 403);
+  assert.equal(statSync(join(p.home, 'door.json')).mode & 0o777, 0o600);
+  one.close();
+});
+
+test('a session on its own branch: writes there, is committed and brought in, and its folder goes with it', async () => {
+  const cloud = await fakeServer((_b, n) => (n === 1 ? { tool: 'write', args: { path: 'b.txt', content: 'from the branch' } } : 'Done.')), p = await penguin('branch', cloud.port);
+  const git = (...args: string[]) => new Promise<string>((ok, no) => { const c = spawn('git', args, { cwd: p.cwd }); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.on('exit', (code) => (code ? no(new Error(args.join(' '))) : ok(out.trim()))); });
+  await git('init', '-b', 'main'); await git('config', 'user.name', 'Ada'); await git('config', 'user.email', 'ada@example.com'); writeFileSync(join(p.cwd, 'a.txt'), 'a'); await git('add', '-A'); await git('commit', '-m', 'First');
+  const { meta } = await p.call('branch', { cwd: p.cwd }); await p.call('model', { room: meta.id, provider: 'fake', id: 'fake' }); await p.call('mode', { room: meta.id, mode: 'auto' });
+  assert.equal((await p.call('boot')).trees[meta.cwd].parent, p.cwd);
+  await p.turn(meta.id, 'Write it');
+  assert.ok(existsSync(join(meta.cwd, 'b.txt')) && !existsSync(join(p.cwd, 'b.txt')));
+  assert.ok((await p.call('commit', { room: meta.id, message: 'Add b' })).done); assert.equal(await p.call('bring', { room: meta.id }), 'main'); assert.ok(existsSync(join(p.cwd, 'b.txt')));
+  await p.call('remove', { id: meta.id }); assert.ok(!existsSync(meta.cwd)); assert.equal(await git('branch', '--format=%(refname:short)'), 'main');
+  cloud.close();
 });

@@ -6,6 +6,7 @@ import { huddle } from './context/huddle.ts';
 import { rookery } from './context/rookery.ts';
 import { agents } from './features/agents.ts';
 import { computer } from './features/computer.ts';
+import { phone } from './features/phone.ts';
 import { web } from './features/fetch.ts';
 import { gate } from './features/gate.ts';
 import { runHooks } from './features/hooks.ts';
@@ -37,15 +38,17 @@ function base(pi: ExtensionAPI) {
   gate(pi); runHooks(pi); rookery(pi); huddle(pi); search(pi); web(pi); usage(pi);
 
   pi.on('before_agent_start', (event) => {
+    const parts = (event.systemPromptOptions.sections ??= {});
+    if (state.door) parts.penguin_command = 'The command `penguin do` works the app you run in: it lists, starts, writes to, waits for and reads other sessions, and schedules tasks. `penguin do help` shows how. Use it when the user asks for work in another session, not on your own.';
     if (state.level !== 'Mask') return;
-    (event.systemPromptOptions.sections ??= {}).private_data = 'Private values in this conversation are replaced by stand-ins such as ⟦EMAIL·n⟧, ⟦KEY·n⟧ or ⟦USER·n⟧, with a number in place of n. Treat each one as the value itself and write it exactly as it is, also inside paths, commands, code and file edits: the real value is put back on this machine before anything runs. Never guess or ask for the real value, and do not invent stand-ins.';
+    parts.private_data = 'Private values in this conversation are replaced by stand-ins such as ⟦EMAIL·n⟧, ⟦KEY·n⟧ or ⟦USER·n⟧, with a number in place of n. Treat each one as the value itself and write it exactly as it is, also inside paths, commands, code and file edits: the real value is put back on this machine before anything runs. Never guess or ask for the real value, and do not invent stand-ins.';
   });
 
 }
 
 export default function penguin(pi: ExtensionAPI) {
   base(pi);
-  plan(pi); rewind(pi); tasks(pi); privacy(pi); steps(pi); show(pi); together(pi); computer(pi); relay(pi); agents(pi, base);
+  plan(pi); rewind(pi); tasks(pi); privacy(pi); steps(pi); show(pi); together(pi); computer(pi); phone(pi); relay(pi); agents(pi, base);
   pi.on('session_start', (_event, ctx) => {
     if (ctx.mode === 'tui') screen(pi, ctx);
   });

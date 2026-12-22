@@ -9,7 +9,7 @@ import { drawDevices, leaveDevices } from './devices.js';
 import { noot } from './sound.js';
 import { link } from './text.js';
 
-const PAGES = { profile: 'Profile', general: 'General', models: 'Models', accounts: 'Accounts', permissions: 'Permissions', agents: 'Agents', hooks: 'Hooks', mcp: 'MCP servers', sharing: 'Sharing', context: 'Context', usage: 'Usage' };
+const PAGES = { profile: 'Profile', general: 'General', models: 'Models', accounts: 'Accounts', permissions: 'Permissions', agents: 'Agents', hooks: 'Hooks', mcp: 'MCP servers', plugins: 'Plugins', sharing: 'Sharing', context: 'Context', usage: 'Usage' };
 let el = null, main = null;
 const save = (key, value) => { S.settings[key] = value; return call('set', { key, value }).catch((e) => { say(e); fillPage(); }); };
 export const setRow = (name, help, control) => h('div.set', h('div', name, help && h('p', help)), control);
@@ -47,6 +47,15 @@ const draw = {
     return [list.map((s) => h('div.set', h('div.grow', s.name, h('p.cut', s.about)), h('div', { style: 'display:flex;gap:18px;align-items:center' }, !s.preset && h('button.link', { onclick: () => store({ name: s.name, remove: true }) }, 'Remove'), toggle(s.on, (on) => store({ name: s.name, on }), s.name)))),
       h('h4', 'New server'), h('div', { style: 'display:flex;gap:8px;margin-top:8px' }, name, to, h('button.btn', { onclick: () => store({ name: name.value.trim(), ...(/^https?:/.test(to.value.trim()) ? { url: to.value.trim() } : { command: to.value.trim() }) }) }, 'Add')),
       h('p.dim', { style: 'margin-top:14px' }, 'A server sees what the agent sends it, with the real values. That is why each one asks first.')];
+  },
+  async plugins() {
+    const list = await call('plugins'), done = (l) => { S.plugins = l; tell('plugins'); return fillPage(); }, run = (what, a) => { notice('Changing', 'mask'); return call(what, a).then((l) => { notice(''); return done(l); }, (e) => { say(e); fillPage(); }); };
+    const from = h('input.field', { placeholder: 'Folder, or https:// git address', spellcheck: 'false', onkeydown(e) { if (e.key === 'Enter') add(); } }), add = () => { if (from.value.trim()) run('pluginAdd', { from: from.value }); };
+    // What it can run is said in full before it is switched on.
+    const brings = (p) => [...p.commands.map((c) => ['Command', `/${c.name}`]), ...p.panels.map((x) => ['Panel', x.name]), ...p.hooks.map((x) => ['Runs', x.run]), ...p.mcp.map((s) => ['Server', s.url ?? [s.command, ...s.args].join(' ')])];
+    return [list.length ? list.map((p) => h('div.set', h('div.grow', p.name, h('p', p.wrong ?? p.about), brings(p).map(([k, v]) => h('p.brings', h('span', k), h('code', v)))), h('div', { style: 'display:flex;gap:18px;align-items:center' }, h('button.link', { onclick: () => run('pluginRemove', { name: p.name }) }, 'Remove'), toggle(p.on, (on) => run('pluginSet', { name: p.name, on }), p.name)))) : h('p.dim', 'None yet'),
+      h('h4', 'New plugin'), h('div', { style: 'display:flex;gap:8px;margin-top:8px' }, from, h('button.btn', { onclick: add }, 'Add')),
+      h('p.dim', { style: 'margin-top:14px' }, 'A new plugin is off. What it runs has your rights on this Mac.')];
   },
   sharing: () => rows('sharing'),
   context: () => [rows('context'), h('p.dim', { style: 'margin-top:22px' }, 'The core of a project is .penguin/rookery/core.md. It is always sent, to every model.')],

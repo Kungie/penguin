@@ -27,7 +27,7 @@ export type Meta = {
 };
 export type Emit = (event: { type: 'meta'; room: string; meta: Meta } | { type: 'items'; room: string; add?: Item[]; live?: Item[]; all?: Item[] } | { type: 'notice'; room?: string; text: string; tone?: string }) => void;
 
-const VERB: Record<string, string> = { read: 'Reading', grep: 'Searching', find: 'Searching', ls: 'Looking around', edit: 'Editing', write: 'Writing', bash: 'Running', task: 'Running', fetch: 'Opening', agent: 'Working with', recall: 'Remembering', note: 'Taking a note', show: 'Explaining', computer: 'Using the screen' };
+const VERB: Record<string, string> = { read: 'Reading', grep: 'Searching', find: 'Searching', ls: 'Looking around', edit: 'Editing', write: 'Writing', bash: 'Running', phone: 'Using the phone', task: 'Running', fetch: 'Opening', agent: 'Working with', recall: 'Remembering', note: 'Taking a note', show: 'Explaining', computer: 'Using the screen' };
 
 export class Room {
   readonly session: AgentSession;

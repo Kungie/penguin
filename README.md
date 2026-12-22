@@ -22,6 +22,8 @@
 - **Mask.** Emails, cards, phone numbers, IDs, keys and hosts become stand-ins before a cloud model sees them, and turn back on your Mac.
 - **Context you can see.** Old turns fold into notes that stay in your project as Markdown.
 - **Together.** Share a session from Mac to Mac, encrypted, on the same network or VPN.
+- **Side by side.** A session on its own Git branch, two sessions next to each other, a terminal, files, a browser and your simulator in one window.
+- **Commit to pull request.** Read the changes, comment on lines, commit, push and open the pull request.
 - **Local models.** Ollama, llama.cpp and LM Studio are found on their own.
 
 ![The composer names what stays on the Mac: email, phone, card](brand/01-arch/screens/mask.png)
@@ -41,6 +43,27 @@ Email addresses, IBANs, national ID numbers of 23 countries, cards, phone number
 It finds patterns, not meaning. Names, street addresses and free text are sent as written. For those, use Local: nothing goes to a cloud model.
 
 Every model call passes one guard in [`src/membrane/`](src/membrane). If the guard cannot run, the request is blocked. The ledger keeps types and counts, never values.
+
+## From the terminal
+
+While the app is open, `penguin do` starts, reads and schedules sessions. The agents in it know the command; in your own terminal it is here:
+
+```bash
+~/.penguin/bin/penguin do help
+```
+
+## Plugins
+
+A plugin is a folder with a `plugin.json`. It can bring commands, panels, hooks and MCP servers. Add one in Settings, Plugins. It stays off until you switch it on.
+
+```json
+{
+  "name": "tides",
+  "about": "Release notes from the last commits",
+  "commands": [{ "name": "notes", "about": "Write release notes", "prompt": "Write release notes from the last ten commits." }],
+  "panels": [{ "name": "Release", "file": "release.html" }]
+}
+```
 
 ## Build
 

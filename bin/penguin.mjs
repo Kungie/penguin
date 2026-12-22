@@ -1,2 +1,3 @@
 #!/usr/bin/env node
-await import('../src/main.ts');
+if (process.argv[2] === 'do') await import('../src/do.ts').then((m) => m.run(process.argv.slice(3))).catch((e) => { process.stderr.write(`${e.message}\n`); process.exitCode = 1; });
+else await import('../src/main.ts');

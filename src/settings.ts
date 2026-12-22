@@ -39,6 +39,7 @@ export const SPEC: Spec[] = [
   { key: 'may.edit', page: 'permissions', group: 'Files', label: 'Change files in the folder', help: 'In ask mode', kind: 'choice', options: ASK, def: 'ask' },
   { key: 'may.run', page: 'permissions', group: 'Computer', label: 'Run commands', help: 'In ask mode', kind: 'choice', options: ASK_OFF, def: 'ask' },
   { key: 'may.computer', page: 'permissions', group: 'Computer', label: 'See and use the screen', help: 'Asks before every step', kind: 'choice', options: c('ask:Ask', 'off:Off'), def: 'off' },
+  { key: 'may.phone', page: 'permissions', group: 'Computer', label: 'Use a phone or simulator', help: 'Asks until you allow it for the session', kind: 'choice', options: c('ask:Ask', 'off:Off'), def: 'ask' },
   { key: 'may.web', page: 'permissions', group: 'Outside', label: 'Open web pages', kind: 'choice', options: ASK_OFF, def: 'ask' },
   { key: 'may.mcp', page: 'permissions', group: 'Outside', label: 'Use MCP servers', kind: 'choice', options: ASK_OFF, def: 'ask' },
 

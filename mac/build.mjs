@@ -36,7 +36,7 @@ try {
   }
 
   const why = 'The agent works in the folder you choose.', x = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const plist = { CFBundleIdentifier: ID, CFBundleName: 'Penguin', CFBundleDisplayName: 'Penguin', CFBundleExecutable: 'Penguin', CFBundleIconFile: 'icon', CFBundlePackageType: 'APPL', CFBundleShortVersionString: version, CFBundleVersion: version, LSMinimumSystemVersion: '14.0', LSApplicationCategoryType: 'public.app-category.developer-tools', ...(release ? {} : { PenguinNode: process.execPath }), NSDesktopFolderUsageDescription: why, NSDocumentsFolderUsageDescription: why, NSDownloadsFolderUsageDescription: why, NSRemovableVolumesUsageDescription: why, NSNetworkVolumesUsageDescription: why, NSLocalNetworkUsageDescription: 'Your other Macs and your friends reach your sessions over the local network.' };
+  const plist = { CFBundleIdentifier: ID, CFBundleName: 'Penguin', CFBundleDisplayName: 'Penguin', CFBundleExecutable: 'Penguin', CFBundleIconFile: 'icon', CFBundlePackageType: 'APPL', CFBundleShortVersionString: version, CFBundleVersion: version, LSMinimumSystemVersion: '14.0', LSApplicationCategoryType: 'public.app-category.developer-tools', ...(release ? {} : { PenguinNode: process.execPath }), NSMicrophoneUsageDescription: 'Penguin writes down what you say. The sound stays on this Mac.', NSSpeechRecognitionUsageDescription: 'Your words are written down on this Mac and sent nowhere.', NSDesktopFolderUsageDescription: why, NSDocumentsFolderUsageDescription: why, NSDownloadsFolderUsageDescription: why, NSRemovableVolumesUsageDescription: why, NSNetworkVolumesUsageDescription: why, NSLocalNetworkUsageDescription: 'Your other Macs and your friends reach your sessions over the local network.' };
   writeFileSync(join(inside, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n${Object.entries(plist).map(([k, v]) => `<key>${k}</key><string>${x(v)}</string>`).join('\n')}\n<key>NSHighResolutionCapable</key><true/>\n<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/><key>NSAllowsArbitraryLoadsInWebContent</key><true/></dict>\n</dict></plist>\n`);
   run('codesign', ['--force', '--sign', '-', join(res, 'penguin-hand')]); run('codesign', ['--force', '--sign', '-', app]); run('codesign', ['--verify', '--strict', app]);
 
@@ -47,10 +47,10 @@ try {
     mkdirSync(disk); renameSync(app, join(disk, 'Penguin.app'));
     image(disk, `${name}.dmg`);
     console.log(run('du', ['-h', `${name}.dmg`, `${name}.zip`]).trim());
-  } else install();
+  } else install(packages.length);
 } finally { rmSync(work, { recursive: true, force: true }); }
 
-function install() {
+function install(packages) {
   mkdirSync(join(homedir(), 'Applications'), { recursive: true });
   if (existsSync(target)) {
     const old = run('/usr/libexec/PlistBuddy', ['-c', 'Print CFBundleIdentifier', join(target, 'Contents/Info.plist')]).trim();
@@ -58,5 +58,5 @@ function install() {
     renameSync(target, join(work, 'old.app'));
   }
   run('ditto', [app, target]);
-  console.log(`${target}  ${run('du', ['-sh', target]).split('\t')[0].trim()}  ${packages.length} packages`);
+  console.log(`${target}  ${run('du', ['-sh', target]).split('\t')[0].trim()}  ${packages} packages`);
 }

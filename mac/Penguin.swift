@@ -1,15 +1,51 @@
 // Penguin's window on the Mac: a web view for the screens, a second one for the browser, and Node behind them.
 import Cocoa
 import WebKit
+import Speech
+import AVFoundation
 
 final class Stage: NSView { override var isFlipped: Bool { true } }
+// A web page never learns where a dropped file is, so the window tells the screens.
+final class Screens: WKWebView {
+  override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+    let files = (sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []).map(\.path)
+    let done = super.performDragOperation(sender)
+    if !files.isEmpty { callAsyncJavaScript("window.penguin?.drop(files)", arguments: ["files": files], in: nil, in: .page) }
+    return done || !files.isEmpty
+  }
+}
+// What you say, written down on this Mac. Sound never leaves it: where the Mac cannot do it alone, there is no dictation.
+final class Ear {
+  let engine = AVAudioEngine(); var request: SFSpeechAudioBufferRecognitionRequest?, task: SFSpeechRecognitionTask?
+  func start(_ say: @escaping (String, Bool) -> Void, _ reply: @escaping (Any?, String?) -> Void) {
+    SFSpeechRecognizer.requestAuthorization { may in AVCaptureDevice.requestAccess(for: .audio) { mic in DispatchQueue.main.async {
+      guard may == .authorized, mic else { return reply(nil, "Allow the microphone and speech recognition for Penguin in System Settings") }
+      guard let r = SFSpeechRecognizer(), r.isAvailable, r.supportsOnDeviceRecognition else { return reply(nil, "This Mac cannot write down your language on its own. Turn on Dictation in System Settings") }
+      self.stop()
+      let q = SFSpeechAudioBufferRecognitionRequest(); q.requiresOnDeviceRecognition = true; q.shouldReportPartialResults = true; q.addsPunctuation = true
+      let input = self.engine.inputNode, format = input.outputFormat(forBus: 0)
+      guard format.sampleRate > 0 else { return reply(nil, "No microphone") }
+      input.installTap(onBus: 0, bufferSize: 1024, format: format) { b, _ in q.append(b) }
+      self.engine.prepare()
+      do { try self.engine.start() } catch { input.removeTap(onBus: 0); return reply(nil, error.localizedDescription) }
+      self.request = q
+      self.task = r.recognitionTask(with: q) { result, error in DispatchQueue.main.async {
+        guard self.request === q || result?.isFinal == true else { return }
+        if let result { say(result.bestTranscription.formattedString, result.isFinal) }
+        if error != nil { self.stop(); say("", true) }
+      } }
+      reply(true, nil)
+    } } }
+  }
+  func stop() { if request != nil { engine.stop(); engine.inputNode.removeTap(onBus: 0); request?.endAudio(); request = nil; task?.finish(); task = nil } }
+}
 
 @main
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
   static func main() { let app = NSApplication.shared, delegate = App(); app.delegate = delegate; app.setActivationPolicy(.regular); withExtendedLifetime(delegate) { app.run() } }
 
   let black = NSColor(srgbRed: 12 / 255, green: 12 / 255, blue: 12 / 255, alpha: 1)
-  var window: NSWindow!, stage = Stage(), screens: WKWebView!, pages: WKWebView?
+  var window: NSWindow!, stage = Stage(), screens: WKWebView!, pages: WKWebView?, ear = Ear(), aiming = false
   var node: Process?, input = Pipe(), origin = "", working = 0, quitting = false, again = false, noot: NSSound?, errors = "", watching: NSKeyValueObservation?
 
   func applicationDidFinishLaunching(_ note: Notification) {
@@ -20,7 +56,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     // With PENGUIN_DEBUG the page can be inspected, and its errors go to the terminal.
     let debug = ProcessInfo.processInfo.environment["PENGUIN_DEBUG"] != nil
     if debug { setup.userContentController.addUserScript(WKUserScript(source: "addEventListener('error', (e) => webkit.messageHandlers.penguin.postMessage({ what: 'log', text: `${e.message} ${e.filename}:${e.lineno}` }), true); addEventListener('unhandledrejection', (e) => webkit.messageHandlers.penguin.postMessage({ what: 'log', text: String(e.reason?.stack ?? e.reason) }))", injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
-    screens = WKWebView(frame: .zero, configuration: setup)
+    screens = Screens(frame: .zero, configuration: setup)
     screens.isInspectable = debug
     screens.navigationDelegate = self; screens.uiDelegate = self
     screens.underPageBackgroundColor = black
@@ -121,6 +157,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
 
   // What the screens ask of the window.
   func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage, replyHandler reply: @escaping (Any?, String?) -> Void) {
+    if message.webView === pages, message.name == "aim", aiming, let m = message.body as? [String: Any] { reply(nil, nil); return aimed(m) }
     guard message.webView === screens, message.frameInfo.isMainFrame, "\(message.frameInfo.securityOrigin.protocol)://\(message.frameInfo.securityOrigin.host):\(message.frameInfo.securityOrigin.port)" == origin, let m = message.body as? [String: Any], let what = m["what"] as? String else { return reply(nil, "No") }
     switch what {
     case "drag": if let e = NSApp.currentEvent, e.type == .leftMouseDown || e.type == .leftMouseDragged { window.performDrag(with: e) }
@@ -134,6 +171,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     case "folder":
       let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.prompt = "Choose"
       return p.beginSheetModal(for: window) { reply($0 == .OK ? p.url?.path : nil, nil) }
+    case "pick":
+      let p = NSOpenPanel(), kind = m["kind"] as? String; p.canChooseDirectories = kind == "folder"; p.canChooseFiles = kind != "folder"; p.allowsMultipleSelection = true; p.prompt = "Attach"
+      if kind == "photos" { p.allowedContentTypes = [.image]; p.directoryURL = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first }
+      return p.beginSheetModal(for: window) { reply($0 == .OK ? p.urls.map(\.path) : [], nil) }
+    case "dictate":
+      if m["on"] as? Bool == true { return ear.start({ [weak self] text, end in self?.screens.callAsyncJavaScript("window.penguin?.heard(text, end)", arguments: ["text": text, "end": end], in: nil, in: .page) }, reply) }
+      ear.stop()
     case "web": web(m)
     default: return reply(nil, "Unknown")
     }
@@ -146,7 +190,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
       guard let s = m["url"] as? String, let url = URL(string: s), ["http", "https"].contains(url.scheme) else { return }
       if pages == nil {
         // A web view of its own, with no way to call the app.
-        let w = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        let c = WKWebViewConfiguration(); c.userContentController.addScriptMessageHandler(self, contentWorld: .world(name: "penguin"), name: "aim")
+        let w = WKWebView(frame: .zero, configuration: c)
         w.navigationDelegate = self; w.uiDelegate = self; w.allowsBackForwardNavigationGestures = true; w.isInspectable = true; w.isHidden = true
         watching = w.observe(\.url) { [weak self] w, _ in guard let u = w.url?.absoluteString, let json = try? String(data: JSONEncoder().encode(u), encoding: .utf8) else { return }; DispatchQueue.main.async { self?.screens.evaluateJavaScript("window.penguin?.web(\(json))") } }
         stage.addSubview(w); pages = w
@@ -157,14 +202,27 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     case "back": pages?.goBack()
     case "forward": pages?.goForward()
     case "reload": pages?.reload()
+    case "aim": if let s = m["script"] as? String { aiming = true; pages?.evaluateJavaScript(s, in: nil, in: .world(name: "penguin")) { _ in }; if let p = pages { window.makeFirstResponder(p) } }
+    case "rest": aiming = false; pages?.evaluateJavaScript("window.penguinAim?.()", in: nil, in: .world(name: "penguin")) { _ in }
     default: break
     }
+  }
+
+  // An element you clicked in the page: what it is, and a picture of it.
+  func aimed(_ m: [String: Any]) {
+    aiming = false; window.makeFirstResponder(screens)
+    let tell = { (all: [String: Any]) in self.screens.callAsyncJavaScript("window.penguin?.aimed(found)", arguments: ["found": all], in: nil, in: .page) }
+    guard m["off"] == nil, let p = pages else { return tell(["off": true]) }
+    let n = { (k: String) in CGFloat((m[k] as? NSNumber)?.doubleValue ?? 0) }, c = WKSnapshotConfiguration(); c.rect = NSRect(x: n("x"), y: n("y"), width: max(1, n("w")), height: max(1, n("h"))).intersection(p.bounds)
+    var all = m.filter { $0.value is String }
+    if c.rect.isEmpty { return tell(all) }
+    p.takeSnapshot(with: c) { image, _ in if let t = image?.tiffRepresentation, let png = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]), png.count < 6_000_000 { all["picture"] = png.base64EncodedString() }; tell(all) }
   }
 
   // The app's own view stays on the app's own pages.
   func webView(_ w: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler decide: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
     guard let url = action.request.url else { return decide(.cancel) }
-    if w === screens { return decide(url.absoluteString.hasPrefix(origin + "/") && !origin.isEmpty ? .allow : .cancel) }
+    if w === screens { return decide((url.absoluteString.hasPrefix(origin + "/") || (action.targetFrame?.isMainFrame == false && url.absoluteString.hasPrefix("blob:" + origin + "/"))) && !origin.isEmpty ? .allow : .cancel) }
     decide(["http", "https", "about", "blob", "data"].contains(url.scheme ?? "") ? .allow : .cancel)
   }
   func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { if w !== screens { w.load(action.request) }; return nil }

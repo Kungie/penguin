@@ -1,6 +1,6 @@
 // The conversation: what you say on the right, what comes back on the left.
-import { $, clock, count, fill, h, raw, sq } from './kit.js';
-import { S, room } from './state.js';
+import { $, base, clock, count, fill, h, line, raw, sq } from './kit.js';
+import { S, room, tell } from './state.js';
 import { still } from './fx.js';
 import { icon, speciesOf } from './species.js';
 import { code, diff, edits, markdown } from './text.js';
@@ -53,7 +53,7 @@ function agent(i) {
 const opened = new Set();
 function draw(i, isLive) {
   switch (i.kind) {
-    case 'you': return h(`div.you.item${i.who ? '.from' : ''}`, i.who && h('small', i.who), i.text, i.images ? h('div.dim', i.images === 1 ? '1 image' : `${i.images} images`) : null);
+    case 'you': return h(`div.you.item${i.who ? '.from' : ''}`, i.who && h('small', i.who), i.text, i.files?.map((f) => h('button.att', { title: f, onclick: () => tell('preview', f) }, line(f.endsWith('/') ? 'folder' : 'file', 14), h('span.cut', base(f.replace(/\/$/, ''))))), i.images ? h('div.dim', i.images === 1 ? '1 image' : `${i.images} images`) : null);
     case 'text': { const el = markdown(i.text); el.classList.add('item'); return el; }
     case 'thinking': return h(`details.think.item${isLive ? '.run' : ''}`, h('summary', isLive ? 'Thinking' : 'Thoughts'), h('div', i.text));
     case 'tool': return call(i);

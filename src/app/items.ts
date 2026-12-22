@@ -1,8 +1,9 @@
 // Turns pi's session entries into what the conversation shows.
 import { unsign } from '../features/together.ts';
+import { unpack } from './look.ts';
 
 export type Item =
-  | { id: string; kind: 'you'; text: string; who?: string; images?: number; at: number }
+  | { id: string; kind: 'you'; text: string; who?: string; images?: number; files?: string[]; at: number }
   | { id: string; kind: 'text' | 'thinking'; text: string }
   | { id: string; kind: 'tool'; tool: string; on: string; input: any; state: 'run' | 'ok' | 'error'; out: string; more?: boolean }
   | { id: string; kind: 'note'; text: string; tone?: 'error' };
@@ -43,7 +44,7 @@ export function entryItems(entry: any, known: (id: string) => Item | undefined):
   if (entry.type === 'custom_message') return entry.display === false ? [] : [{ id: entry.id, kind: 'note', text: textOf(entry.content).split('\n')[0]! }];
   if (entry.type !== 'message') return [];
   const m = entry.message;
-  if (m.role === 'user') { const { who, text } = unsign(textOf(m.content)); return [{ id: entry.id, kind: 'you', text, ...(who && { who }), ...(Array.isArray(m.content) && { images: m.content.filter((b: any) => b.type === 'image').length }), at: m.timestamp }]; }
+  if (m.role === 'user') { const { who, text: whole } = unsign(textOf(m.content)), { text, files } = unpack(whole); return [{ id: entry.id, kind: 'you', text, ...(files && { files }), ...(who && { who }), ...(Array.isArray(m.content) && { images: m.content.filter((b: any) => b.type === 'image').length }), at: m.timestamp }]; }
   if (m.role === 'assistant') return [...blocks(m, entry.id), ...(m.stopReason === 'error' ? [{ id: `${entry.id}.e`, kind: 'note' as const, text: m.errorMessage || 'The model stopped with an error', tone: 'error' as const }] : m.stopReason === 'aborted' ? [{ id: `${entry.id}.e`, kind: 'note' as const, text: 'Stopped' }] : [])];
   if (m.role === 'toolResult') { const item = known(m.toolCallId); return item?.kind === 'tool' ? [result(item, m.content, m.isError, m.details)] : []; }
   if (m.role === 'bashExecution') return [{ id: entry.id, kind: 'tool', tool: 'bash', on: m.command, input: { command: m.command }, state: m.exitCode ? 'error' : 'ok', out: String(m.output ?? '').slice(0, OUT) }];

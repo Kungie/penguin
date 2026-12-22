@@ -1,7 +1,7 @@
 // What the window knows. Screens read it and redraw their part when told.
 export const S = {
   spec: [], settings: {}, level: 'Mask', seen: [], folders: [], last: null, home: '', models: { families: [], local: [], other: [] }, sessions: [], limits: [], tasks: [], devices: { name: '', off: false, macs: [] }, around: new Map(), marks: new Map(), ends: new Map(),
-  rooms: new Map(), current: null, panel: 'mine', open: true, page: null, mine: ['steps', 'context', 'limits', 'changes', 'agents'], width: 340, left: true, near: 248, shut: [],
+  rooms: new Map(), current: null, panel: 'mine', open: true, page: null, mine: ['steps', 'context', 'limits', 'changes', 'agents'], width: 340, left: true, near: 248, shut: [], pinned: [],
 };
 export const room = () => S.rooms.get(S.current);
 export const meta = () => room()?.meta;
@@ -13,8 +13,10 @@ export const tell = (what, data) => { for (const f of told.get(what) ?? []) f(da
 /** Everything a room needs on this side. */
 export function keep(whole) {
   const id = whole.meta?.id ?? whole.visit.id, old = S.rooms.get(id);
-  const r = { draft: old?.draft ?? '', pics: old?.pics ?? [], id, meta: whole.meta ?? whole.visit.meta ?? null, visit: whole.visit, items: new Map(whole.items.map((i) => [i.id, i])), live: whole.live ?? [] };
+  const r = { draft: old?.draft ?? '', pics: old?.pics ?? [], files: old?.files ?? [], id, meta: whole.meta ?? whole.visit.meta ?? null, visit: whole.visit, items: new Map(whole.items.map((i) => [i.id, i])), live: whole.live ?? [] };
   S.rooms.set(id, r);
   return r;
 }
+/** A session on its own branch belongs to the project it came from. */
+export const ofProject = (cwd) => S.trees[cwd]?.parent ?? cwd;
 export const extreme = (m) => !!m && m.effort === 'agentic' && m.mode === 'auto' && S.level === 'Cloud';

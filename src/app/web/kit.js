@@ -35,6 +35,7 @@ const PATHS = {
   notes: 'M3 2h7l3 3v9H3ZM5.500 7.500h5M5.500 10.500h5', usage: 'M3 14V9M8 14V3M13 14V6.500', people: 'M2 14V8.500a3 3 0 0 1 6 0V14M8 14V6a3 3 0 0 1 6 0v8', local: 'M4 4h8v8H4ZM6.500 1.500V4M9.500 1.500V4M6.500 12v2.500M9.500 12v2.500M1.500 6.500H4M1.500 9.500H4M12 6.500h2.500M12 9.500h2.500', ledger: 'M2 3.500h12M2 8h12M2 12.500h7',
   left: 'M2 3h12v10H2ZM6 3v10', mine: 'M2 2h5v5H2ZM9 2h5v8H9ZM2 9h5v5H2ZM9 12h5v2H9Z', clock: 'M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12ZM8 4.500V8l2.500 1.500', rise: 'M4 10l4-4 4 4', fall: 'M4 6l4 4 4-4', grip: 'M3 6h10M3 10h10',
   devices: 'M2 3h9v7H2ZM1 12.500h7M10.500 7H15v7h-4.500Z', pen: 'M3 13l.5-3L11 2.500 13.500 5 6 12.500Z', trash: 'M2.500 4.500h11M6 4.500V2.500h4v2M4 4.500l.5 9h7l.5-9',
+  photo: 'M2 3h12v10H2ZM2 11l3.500-3.500 3 3L10.500 8.500 14 12M10.500 5.500h1v1h-1Z', files: 'M2 3.500h4.500L8 5h6v8H2ZM2 7.500h12', more: 'M3 7.400h1.200v1.200H3ZM7.400 7.400h1.200v1.200H7.400ZM11.800 7.400H13v1.200h-1.200Z', clip: 'M13 7.500 7.800 12.700a3 3 0 0 1-4.300-4.300l5.700-5.600a2 2 0 0 1 2.900 2.900L6.500 11.200a1 1 0 0 1-1.400-1.400L10 5', folder: 'M2 3.500h4.500L8 5h6v8H2Z', file: 'M3.500 2h6L13 5.500V14H3.500ZM9.500 2v3.500H13', terminal: 'M2 3h12v10H2ZM4.500 6 6.500 8l-2 2M8 10.500h3.500', plugins: 'M5 1.500v4M11 1.500v4M3 5.500h10V8a5 5 0 0 1-10 0ZM8 13v2', phone: 'M4.500 1.500h7v13h-7ZM7 12.500h2', mic: 'M6 2.500h4V9H6ZM3.500 7.500V9A2.500 2.500 0 0 0 6 11.500h4A2.500 2.500 0 0 0 12.500 9V7.500M8 11.500v3', aim: 'M8 1.500v4M8 10.500v4M1.500 8h4M10.500 8h4', beside: 'M2 3h5v10H2ZM9 3h5v10H9Z', branch: 'M4.500 5v6M4.500 5a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3ZM4.500 14a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3ZM11.500 6a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3ZM11.500 6v1.500h-7', pin: 'M5 2h6M6 2v5L4 9.500h8L10 7V2M8 9.500V14',
   back: 'M9.500 3.500 5 8l4.500 4.500', next: 'M6.500 3.500 11 8l-4.500 4.500', again: 'M13 8a5 5 0 1 1-1.500-3.500M13 2v3h-3', out: 'M6 3H3v10h10v-3M9 2.500h4.500V7M13 3 7.500 8.500',
 };
 export const line = (name, size = 16) => raw(name === 'stop' ? `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="currentColor"><path d="M4 4h8v8H4Z"/></svg>` : `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="${PATHS[name]}"/></svg>`);
@@ -44,6 +45,8 @@ export const mark = (family, size = 14) => raw(`<svg class="mark" width="${size}
 export const sq = (c) => (c === 'agentic' ? h('i.sq.agentic') : h('i.sq', { c }));
 
 // The server. Its key comes once, in the address, and stays in this window.
+// `?only=` is a second view of the app inside the first one: one session, or one panel of it.
+export const only = new URLSearchParams(location.search).get('only'), onlyPanel = new URLSearchParams(location.search).get('panel');
 if (location.hash.length > 10) { sessionStorage.setItem('key', location.hash.slice(1)); history.replaceState(null, '', '/'); }
 const key = sessionStorage.getItem('key') ?? '';
 export async function call(name, args = {}) {
@@ -72,7 +75,7 @@ export async function listen(on, again) {
 }
 
 // The Mac window, when there is one. It answers with a promise.
-const mac = window.webkit?.messageHandlers?.penguin;
+const mac = window === top ? window.webkit?.messageHandlers?.penguin : undefined;
 export const isMac = !!mac;
 export const native = (what, more = {}) => (mac ? mac.postMessage({ what, ...more }) : Promise.resolve(null));
 

@@ -1,12 +1,17 @@
 // The right side: one utility at a time.
+import { drawFiles } from './files.js';
+import { drawTerminal } from './term.js';
+import { drawPhone } from './phone.js';
+import { drawPlugins, plugged } from './plug.js';
 import { ago, base, bytes, call, cap, clock, count, familyTone, fill, h, isMac, line, money, native, raw, SIGNAL, sq, until } from './kit.js';
-import { meta, on, room, S, tell } from './state.js';
-import { notice, rewind, say, setDraft } from './composer.js';
+import { meta, ofProject, on, room, S, tell } from './state.js';
+import { addPic, focus, notice, rewind, say, setDraft } from './composer.js';
 import { icon, SPECIES, speciesOf } from './species.js';
 import { link } from './text.js';
 import { leftOver, marks, review, sendMarks } from './review.js';
 
-export const PANELS = { mine: 'Overview', context: 'Context', changes: 'Changes', browser: 'Browser', github: 'GitHub', notes: 'Notes', usage: 'Usage', people: 'People and agents', local: 'This machine', ledger: 'Ledger' };
+let opening = false;
+export const PANELS = { mine: 'Overview', context: 'Context', changes: 'Changes', files: 'Files', terminal: 'Terminal', browser: 'Browser', phone: 'Phone', github: 'GitHub', notes: 'Notes', usage: 'Usage', people: 'People and agents', local: 'This machine', ledger: 'Ledger', plugins: 'Plugins' };
 const tabs = h('div.tabs', { role: 'tablist' }, Object.entries(PANELS).map(([id, name]) => h('button.tool', { role: 'tab', title: name, 'aria-label': name, 'data-panel': id, onclick: () => tell('panel', id) }, line(id))));
 /** The line between two columns. Drag it, use the arrow keys, or double-click for the usual width. `way` is 1 where dragging right makes the column wider. */
 export function divider(name, way, now, set, usual) {
@@ -28,7 +33,7 @@ let pane = null, shown = '', turn = 0, poll = 0;
 export function showSide(quiet) {
   const id = S.panel, key = `${id} ${S.current}`;
   if (quiet && !S.open) return;
-  for (const t of tabs.children) { const now = t.dataset.panel === id; t.classList.toggle('on', now); t.setAttribute('aria-selected', now); }
+  for (const t of tabs.children) { const now = t.dataset.panel === id; if (t.dataset.panel === 'phone') t.hidden = !S.phone && !now; if (t.dataset.panel === 'plugins') t.hidden = !plugged().length && !now; t.classList.toggle('on', now); t.setAttribute('aria-selected', now); }
   clearInterval(poll);
   if (shown !== key || !pane) { pane?.remove(); pane = h('div.pane'); shown = key; side.append(pane); }
   if (id !== 'browser') hideWeb();
@@ -129,9 +134,16 @@ const draw = {
     const c = await call('changes', { room: m.id }); if (!live()) return;
     if (!c) return put(nothing('Changes', 'This folder is not a git repository'));
     const plus = c.files.reduce((n, f) => n + f.plus, 0), minus = c.files.reduce((n, f) => n + f.minus, 0), touched = new Map(m.touches.map((t) => [t.file, t.who]));
-    const go = h('button.btn.go', { onclick: () => sendMarks(r, told) }), rest = c.files.length > 0 ? [h('button.btn', { onclick: () => setDraft('Let Emperor review the changes in this folder.') }, 'Review'), h('button.btn', { onclick: () => setDraft('Commit these changes with a clear message.') }, 'Commit')] : [], bar = h('div.btns', go, rest);
+    const go = h('button.btn.go', { onclick: () => sendMarks(r, told) }), rest = c.files.length > 0 ? [h('button.btn', { onclick: () => save(false) }, 'Commit'), h('button.btn', { onclick: () => save(true) }, 'Commit and push'), h('button.btn', { onclick: () => setDraft('Let Emperor review the changes in this folder.') }, 'Review')] : S.trees[m.cwd] ? [h('button.btn', { async onclick() { try { notice(`In ${await call('bring', { room: m.id })} now`, 'local'); } catch (e) { say(e); } } }, `Bring into ${base(ofProject(m.cwd))}`)] : [], bar = h('div.btns', go, rest);
+    const message = h('input.field', { placeholder: 'Message, or empty to let the agent commit', 'aria-label': 'Commit message', value: r.message ?? '', oninput() { r.message = message.value; sure = false; }, onkeydown(e) { if (e.key === 'Enter') void save(false); } }); let sure = false;
+    const save = async (push) => {
+      if (!message.value.trim()) return setDraft(`Commit these changes with a clear message${push ? ' and push' : ''}.`);
+      for (const b of rest) b.disabled = true;
+      try { const a = await call('commit', { room: m.id, message: message.value, push, sure }); if (a.keys) { sure = true; notice(`${a.keys === 1 ? 'A key is' : `${a.keys} keys are`} in these changes. Press again to commit anyway`, 'cloud'); } else { r.message = ''; notice(push ? `${a.done} committed and pushed` : `${a.done} committed`, 'local'); tell('look'); return refresh(); } } catch (e) { say(e); if (/^Committed/.test(e.message)) { r.message = ''; return refresh(); } }
+      for (const b of rest) b.disabled = false;
+    };
     // With comments waiting, sending them is the one thing to do here.
-    const tally = () => { const n = marks(r).length; go.hidden = !n; for (const b of rest) b.hidden = n > 0; go.textContent = n === 1 ? 'Send 1 comment' : `Send ${n} comments`; bar.classList.toggle('stuck', n > 0); };
+    const tally = () => { const n = marks(r).length; go.hidden = !n; for (const b of rest) b.hidden = n > 0; message.hidden = n > 0 || !c.files.length; go.textContent = n === 1 ? 'Send 1 comment' : `Send ${n} comments`; bar.classList.toggle('stuck', n > 0); };
     // Files that changed while a comment was open are read again once it closes.
     const told = (why) => { tally(); if (S.panel === 'changes' && (why === 'sent' || (why && late && !side.querySelector('textarea')))) refresh(); };
     const lines = async (f) => review(await call('diff', { room: m.id, file: f.file }).catch((e) => e.message), f.file, r, told);
@@ -146,8 +158,13 @@ const draw = {
         } }, h('span.cut.grow', h('bdi', base(f.file)), touched.has(f.file) && h('span.dim', `  ${touched.get(f.file)}`)), h('small', f.state === 'changed' ? `+${f.plus} −${f.minus}` : f.state));
         return [row, ready.get(f.file)];
       }),
-      leftOver(r, c.files.map((f) => f.file), told), bar);
+      leftOver(r, c.files.map((f) => f.file), told), h('div.commit', message), bar);
   },
+
+  files: drawFiles,
+  terminal: (put, live) => drawTerminal(put, live, pane, (to) => { tell('panel', 'browser'); go(to); }),
+
+  phone: drawPhone, plugins: (put, live) => drawPlugins(put, live, pane),
 
   browser(put) {
     if (web.parentNode !== pane) { put(); pane.style.cssText = 'padding:0;display:flex;flex-direction:column;overflow:hidden'; pane.append(addressBar, web); }
@@ -159,11 +176,17 @@ const draw = {
     put(h('h2', 'GitHub'), h('p.dim', 'Loading'));
     let g; try { g = await call('pulls', { room: S.current }); } catch (e) { return put(nothing('GitHub', /not installed/.test(e.message) ? 'The gh command is not installed' : /auth|log ?in/i.test(e.message) ? 'Sign in with gh auth login in a terminal' : 'This folder has no GitHub repository')); }
     if (!live()) return;
-    const row = (p, state, tone) => h('div', { style: 'padding:7px 0' }, h('div.cut', link(p.url, p.title)), h('div.dim', { style: 'display:flex;gap:8px;align-items:center;font-size:.93em' }, tone && sq(tone), h('span.cut', state)));
+    const row = (p, state, tone, next) => h('div', { style: 'padding:7px 0' }, h('div.cut', link(p.url, p.title)), h('div.dim', { style: 'display:flex;gap:8px;align-items:center;font-size:.93em' }, tone && sq(tone), h('span.cut.grow', state), next));
+    const act = (words, text) => h('button.link', { onclick: () => setDraft(text) }, words);
+    if (opening) {
+      const title = h('input.field', { value: await call('subject', { room: S.current }), placeholder: 'Title', 'aria-label': 'Title' }), body = h('textarea.note.short', { placeholder: 'What it does', 'aria-label': 'What it does', style: 'margin-top:8px' }), back = () => { opening = false; refresh(); };
+      const send = h('button.btn.go', { async onclick() { send.disabled = true; try { const url = await call('pull', { room: S.current, title: title.value, body: body.value }); notice(`Opened ${url.split('/').slice(-1)[0] ? `#${url.split('/').at(-1)}` : ''}`, 'local'); back(); } catch (e) { say(e); send.disabled = false; } } }, 'Push and open');
+      if (!live()) return; return put(h('h2.crumb', h('button.link', { onclick: back }, 'GitHub'), h('span', 'New pull request')), title, body, h('div.btns', send, h('button.btn', { onclick() { opening = false; setDraft('Open a pull request for this branch.'); refresh(); } }, 'Let the agent')));
+    }
     put(h('h2', 'GitHub'), h('p', link(g.repo.url, g.repo.nameWithOwner)),
-      h('p.dim', 'Pull requests'), g.pulls.length ? g.pulls.map((p) => row(p, `#${p.number}  ${p.branch}  ${[p.state, p.checks && `checks ${p.checks}`].filter(Boolean).join(', ')}`, { failed: 'rose', passed: 'local', running: 'mask' }[p.checks])) : h('p', 'None open'),
-      h('div.gap'), h('p.dim', 'Issues'), g.issues.length ? g.issues.map((p) => row(p, `#${p.number}  ${ago(p.updatedAt ? +new Date(p.updatedAt) : Date.now())}`)) : h('p', 'None open'),
-      h('div.btns', h('button.btn', { onclick: () => setDraft('Open a pull request for this branch.') }, 'New pull request')));
+      h('p.dim', 'Pull requests'), g.pulls.length ? g.pulls.map((p) => row(p, `#${p.number}  ${p.branch}  ${[p.state, p.checks && `checks ${p.checks}`].filter(Boolean).join(', ')}`, { failed: 'rose', passed: 'local', running: 'mask' }[p.checks], p.checks === 'failed' && act('Fix', `The checks of pull request #${p.number} failed. Read them with gh pr checks ${p.number} and gh run view --log-failed, then fix the cause.`))) : h('p', 'None open'),
+      h('div.gap'), h('p.dim', 'Issues'), g.issues.length ? g.issues.map((p) => row(p, `#${p.number}  ${ago(p.updatedAt ? +new Date(p.updatedAt) : Date.now())}`, null, act('Start', `Work on issue #${p.number}. Read it with gh issue view ${p.number} --comments first.`))) : h('p', 'None open'),
+      h('div.btns', h('button.btn', { onclick() { opening = true; refresh(); } }, 'New pull request')));
   },
 
   async notes(put, live) {
@@ -266,7 +289,7 @@ function chart(list, W, H) {
 // The browser. In the Mac app it is a real web view laid over this place; elsewhere it is a frame.
 const address = h('input', { placeholder: 'localhost:3000', spellcheck: 'false', 'aria-label': 'Address', onkeydown(e) { if (e.key === 'Enter') { address.blur(); go(address.value); } } });
 const tool = (name, label, f) => h('button.tool', { title: label, 'aria-label': label, onclick: f }, line(name));
-const addressBar = h('div.addr', { style: 'padding-top:4px' }, isMac && tool('back', 'Back', () => native('web', { do: 'back' })), isMac && tool('next', 'Forward', () => native('web', { do: 'forward' })), tool('again', 'Reload', () => (isMac ? native('web', { do: 'reload' }) : go(address.value))), address, tool('out', 'Open in your browser', () => at && call('outside', { url: at }).catch(say)));
+const addressBar = h('div.addr', { style: 'padding-top:4px' }, isMac && tool('back', 'Back', () => native('web', { do: 'back' })), isMac && tool('next', 'Forward', () => native('web', { do: 'forward' })), tool('again', 'Reload', () => (isMac ? native('web', { do: 'reload' }) : go(address.value))), address, isMac && tool('aim', 'Point at an element', aim), tool('out', 'Open in your browser', () => at && call('outside', { url: at }).catch(say)));
 const web = h('div.web'); let at = '', visible = false;
 export function go(to) {
   to = to.trim(); if (!to) return;
@@ -275,6 +298,19 @@ export function go(to) {
   at = address.value = to;
   if (S.level === 'Local' && !/^http:\/\/(localhost|127\.|\[::1\])/.test(to)) notice('This page is outside. Only models and tools are held back by Local', 'local');
   if (isMac) { void native('web', { do: 'go', url: to }); placeWeb(); } else fill(web, h('iframe', { src: to, sandbox: 'allow-scripts allow-forms allow-same-origin allow-popups', referrerpolicy: 'no-referrer' }));
+}
+/** Point at something on the page. What it is goes to the composer, with a picture where pictures may be sent. */
+let aiming = false;
+async function aim() {
+  if (!at) return notice('Open a page first', 'dim');
+  aiming = !aiming; void native('web', { do: aiming ? 'aim' : 'rest', script: await (await fetch('aim.js')).text() });
+  notice(aiming ? 'Click an element. Escape stops' : '', 'dim');
+}
+export function aimed(f) {
+  aiming = false; notice(''); if (f.off || !room()) return;
+  const old = room().draft.trim();
+  setDraft(`${old ? `${old}\n\n` : ''}\n\nElement on ${f.url}\n${f.selector}\n${f.styles}\n\`\`\`html\n${f.html}\n\`\`\``.replace(/^\n+/, old ? '$&' : '\n\n'), old ? undefined : 0);
+  if (f.picture && S.level !== 'Mask') addPic('image/png', f.picture); focus();
 }
 export function placeWeb() {
   if (!isMac) return;

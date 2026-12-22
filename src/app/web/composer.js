@@ -1,6 +1,6 @@
 // The composer, the list above it, questions, and the status row.
 import { ago, base, call, cap, count, EFFORT, FAMILY, fill, h, later, line, MODE, money, native, isMac, SIGNAL, sq } from './kit.js';
-import { extreme, meta, on, room, S, tell } from './state.js';
+import { extreme, meta, ofProject, on, room, S, tell } from './state.js';
 import { diff } from './text.js';
 import { egg } from './fx.js';
 
@@ -10,12 +10,12 @@ const MODES = { ask: 'Asks before it changes anything', auto: 'Works without ask
 
 const over = h('div'), notices = h('div');
 const text = h('textarea', { rows: 1, spellcheck: 'false', 'aria-label': 'Message' });
-const pics = h('div.pics', { hidden: true }), found = h('span.pickbtn', { style: 'pointer-events:none' });
+const pics = h('div.pics', { hidden: true }), clipBtn = h('button.pickbtn', { title: 'Attach', 'aria-label': 'Attach', onclick: () => toggle('attach', attach) }, line('plus', 14)), found = h('span.pickbtn', { style: 'pointer-events:none' });
 const modelBtn = h('button.pickbtn', { title: 'Model  ⌘J', onclick: () => toggle('model', models) }), modeBtn = h('button.pickbtn', { title: 'Mode  ⇧Tab', onclick: () => toggle('mode', modes) }), effortBtn = h('button.pickbtn', { title: 'Effort  ⌘E', onclick: () => toggle('effort', efforts) });
 const seg = h('div.seg', { role: 'radiogroup', 'aria-label': 'Privacy' }, ['Cloud', 'Mask', 'Local'].map((l) => h('button', { role: 'radio', title: NOTE[l], onclick: () => level(l), 'data-level': l }, sq(SIGNAL[l]), l)));
 const tab = h('button.tab', { tabindex: -1, hidden: true, 'aria-label': 'Use this message', onclick: () => take() }, 'Tab');
 const send = h('button.send', { 'aria-label': 'Send', onclick: () => (busyEmpty() ? stop() : submit()) });
-export const box = h('div.box', pics, text, tab, h('div.under', modelBtn, modeBtn, effortBtn, found, seg, send));
+export const box = h('div.box', pics, text, tab, h('div.under', clipBtn, modelBtn, modeBtn, effortBtn, found, seg, send));
 const folder = h('button.link.cut', { onclick: () => toggle('folder', folders) }), used = h('button.link', { onclick: () => tell('panel', 'context') });
 export const dock = h('div.dock', over, notices, box, h('div.foot2', folder, used));
 
@@ -76,20 +76,21 @@ export function listKeys(e) {
 
 // One line above the composer, gone after five seconds.
 let gone;
-export function notice(words, tone) { if (!words) return; clearTimeout(gone); fill(notices, h('div.notice', { role: 'status' }, tone && sq(tone), h('span', words))); gone = setTimeout(() => notices.replaceChildren(), Math.max(5000, words.length * 70)); }
+export function notice(words, tone) { clearTimeout(gone); if (!words) return notices.replaceChildren(); fill(notices, h('div.notice', { role: 'status' }, tone && sq(tone), h('span', words))); gone = setTimeout(() => notices.replaceChildren(), Math.max(5000, words.length * 70)); }
 export const say = (e) => notice(e.message ?? String(e), 'rose');
 
-const busyEmpty = () => !!meta()?.busy && !text.value.trim() && !room()?.pics.length;
+const busyEmpty = () => !!meta()?.busy && !text.value.trim() && !room()?.pics.length && !room()?.files.length;
 const stop = () => call('stop', { room: S.current }).catch(say);
 async function submit() {
+  if (hearing !== null) void dictate();
   const r = room(), words = text.value.trim();
-  if (!r || (!words && !r.pics.length)) return;
+  if (!r || (!words && !r.pics.length && !r.files.length)) return;
   if (egg(words)) return setDraft('');
-  const command = /^\/(\S+)\s*(.*)$/s.exec(words), hit = command && COMMANDS.find((c) => c.name === `/${command[1]}`);
+  const command = /^\/(\S+)\s*(.*)$/s.exec(words), hit = command && commands().find((c) => c.name === `/${command[1]}`);
   if (hit) { setDraft(''); return void hit.run(command[2].trim()); }
   if (!ready(r)) return;
-  const images = r.pics; setDraft(''); r.pics = []; drawPics();
-  if (!await post(r, words, images)) { if (S.current === r.id && !text.value) setDraft(words); r.pics = images; drawPics(); }
+  const images = r.pics, files = r.files; setDraft(''); r.pics = []; r.files = []; drawPics();
+  if (!await post(r, words, images, files)) { if (S.current === r.id && !text.value) setDraft(words); r.pics = images; r.files = files; drawPics(); }
 }
 /** Whether this session can take a message now. Says why not. */
 export function ready(r) {
@@ -98,9 +99,9 @@ export function ready(r) {
   return true;
 }
 /** Sends a message. False when it did not go out. */
-export async function post(r, words, images = []) {
+export async function post(r, words, images = [], files = []) {
   tell('jump');
-  try { await call('send', { room: r.id, text: words, images: images.map(({ data, mimeType }) => ({ data, mimeType })) }); return true; } catch (e) { say(e); return false; }
+  try { await call('send', { room: r.id, text: words, images: images.map(({ data, mimeType }) => ({ data, mimeType })), files: files.map((f) => f.path) }); return true; } catch (e) { say(e); return false; }
 }
 
 // What you will probably write next, in grey. Rules on this side decide it, no model is asked. Tab takes it.
@@ -127,6 +128,8 @@ function hint() {
 }
 const take = () => { if (!ghost || text.value) return false; setDraft(ghost); return true; };
 
+/** Puts something under what you already wrote, with the cursor above it when there is nothing yet. */
+export function addWords(words) { const old = text.value.trimEnd(); setDraft(old ? `${old}\n\n${words}` : `\n\n${words}`); if (!old) text.setSelectionRange(0, 0); }
 export function setDraft(words, focus = true) { text.value = words; if (room()) room().draft = words; grow(); check(); buttons(); if (focus) { text.focus(); text.setSelectionRange(words.length, words.length); } }
 const grow = () => { text.style.height = 'auto'; text.style.height = `${text.scrollHeight}px`; };
 const check = later(async () => {
@@ -143,7 +146,7 @@ text.oninput = () => {
   typedAt = Date.now(); const r = room(); if (r) r.draft = text.value; grow(); buttons(); check();
   if (r?.visit) { if (!typing) { typing = true; void call('typing', { room: r.id, on: true }).catch(() => {}); } quiet(); }
   const at = text.selectionStart, before = text.value.slice(0, at), file = /(?:^|\s)@([^\s@]*)$/.exec(before);
-  if (/^\/\S*$/.test(text.value)) { const q = text.value.toLowerCase(), rows = COMMANDS.filter((c) => c.name.startsWith(q)); if (rows.length) return openList({ id: 'commands', driven: true, rows: rows.map((c) => ({ ...c, run: () => { setDraft(''); void c.run(''); } })) }); }
+  if (/^\/\S*$/.test(text.value)) { const q = text.value.toLowerCase(), rows = commands().filter((c) => c.name.startsWith(q)); if (rows.length) return openList({ id: 'commands', driven: true, rows: rows.map((c) => ({ ...c, run: () => { setDraft(''); void c.run(''); } })) }); }
   if (file && !r?.visit) return void files(file[1], at);
   if (L?.driven) closeList();
 };
@@ -160,11 +163,48 @@ text.onkeydown = (e) => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void submit(); }
   if (e.key === 'ArrowUp' && !text.value) { const last = [...(room()?.items.values() ?? [])].findLast((i) => i.kind === 'you' && !i.who); if (last) { e.preventDefault(); setDraft(last.text); } }
 };
+const PIC = /^image\/(png|jpeg|gif|webp)$/;
+export function addPic(mimeType, data) { const r = room(); if (!r) return; r.pics.push({ mimeType, url: `data:${mimeType};base64,${data}`, data }); drawPics(); if (S.level === 'Mask') notice('Pictures cannot be masked. They are blocked at the level Mask', 'mask'); }
+const theirs = () => { if (room()?.visit) notice('Files go only to your own sessions', 'dim'); return !!room()?.visit; };
+/** Files and folders by their place on the disk. A picture goes along as a picture, the rest is read by the agent. */
+export async function addFiles(paths) {
+  const r = room(); if (!r || !paths?.length || theirs()) return;
+  for (const path of paths) try {
+    if (/\.(?:png|jpe?g|gif|webp)$/i.test(path)) { const f = await call('peek', { path }); if (f.data && PIC.test(f.type) && f.size < 6e6) { addPic(f.type, f.data); continue; } }
+    if (!r.files.some((f) => f.path === path)) r.files.push({ path });
+  } catch (e) { say(e); }
+  drawPics(); text.focus();
+}
+/** Files without a place on the disk: from the clipboard, or dropped into a browser. */
 export function addImages(list) {
-  for (const f of list) if (/^image\/(png|jpeg|gif|webp)$/.test(f.type) && f.size < 6e6) { const r = new FileReader(); r.onload = () => { room()?.pics.push({ mimeType: f.type, url: r.result, data: r.result.split(',')[1] }); drawPics(); if (S.level === 'Mask') notice('Pictures cannot be masked. They are blocked at the level Mask', 'mask'); }; r.readAsDataURL(f); }
+  for (const f of list) {
+    if (f.size > 25e6) { notice(`${f.name} is larger than 25 MB`, 'rose'); continue; }
+    const r = new FileReader(); r.onerror = () => notice(`${f.name} cannot be read here. Use the plus`, 'rose');
+    r.onload = async () => { const data = r.result.split(',')[1] ?? ''; if (PIC.test(f.type) && f.size < 6e6) addPic(f.type, data); else if (!theirs()) try { await addFiles([await call('attach', { name: f.name, data })]); } catch (e) { say(e); } };
+    r.readAsDataURL(f);
+  }
+}
+// Dictation: what you say comes in where the text ends. Only the Mac app has an ear.
+let hearing = null;
+const micBtn = h('button.pickbtn', { title: 'Dictate  ⇧⌘D', 'aria-label': 'Dictate', hidden: !isMac, onclick: () => dictate() }, line('mic', 14)); clipBtn.after(micBtn);
+export async function dictate() {
+  if (!isMac) return notice('Dictation is in the Mac app', 'dim');
+  if (hearing !== null) { hearing = null; micBtn.classList.remove('live'); return void native('dictate', { on: false }); }
+  hearing = text.value && !/\s$/.test(text.value) ? `${text.value} ` : text.value; micBtn.classList.add('live');
+  try { await native('dictate', { on: true }); } catch (e) { hearing = null; micBtn.classList.remove('live'); say(e); }
+}
+export function heard(words, end) { if (hearing === null) return; if (words) setDraft(hearing + words); if (end) { hearing = null; micBtn.classList.remove('live'); } }
+const pickFiles = async (kind) => { const list = await (isMac ? native('pick', { kind }) : call('pick', { kind })).catch(say); await addFiles(list); };
+export function attach() {
+  openList({ id: 'attach', title: 'Attach', rows: [
+    { name: 'Files', note: 'Read by the agent', icon: line('file', 14), run: () => pickFiles('files') },
+    { name: 'Photos', note: S.level === 'Mask' ? 'Blocked at the level Mask' : 'Seen by the model', icon: line('photo', 14), run: () => pickFiles('photos') },
+    { name: 'Folder', note: 'Everything in it', icon: line('folder', 14), run: () => pickFiles('folder') },
+    { name: 'From this project', note: 'Pick in the list', icon: line('context', 14), run: () => tell('panel', 'files') },
+  ] });
 }
 text.onpaste = (e) => { const list = [...e.clipboardData.files]; if (list.length) { e.preventDefault(); addImages(list); } };
-function drawPics() { const list = room()?.pics ?? []; pics.hidden = !list.length; fill(pics, list.map((p, i) => h('button', { title: 'Remove', onclick() { list.splice(i, 1); drawPics(); } }, h('img', { src: p.url, alt: '' })))); buttons(); }
+function drawPics() { const list = room()?.pics ?? [], files = room()?.files ?? []; pics.hidden = !list.length && !files.length; fill(pics, files.map((f, i) => h('button.att', { title: `Remove ${f.path}`, onclick() { files.splice(i, 1); drawPics(); } }, line('file', 14), h('span.cut', base(f.path)), line('close', 12))), list.map((p, i) => h('button', { title: 'Remove', onclick() { list.splice(i, 1); drawPics(); } }, h('img', { src: p.url, alt: '' })))); buttons(); }
 
 // Lists behind the buttons.
 export function models() {
@@ -184,7 +224,7 @@ export async function level(l) {
   try { const r = await call('level', { level: l, room: S.current }); notice(NOTE[l], SIGNAL[l]); if (r?.none) { notice('No local model runs. Start Ollama, llama.cpp or LM Studio', 'local'); tell('panel', 'local'); } } catch (e) { say(e); }
 }
 export async function chooseFolder() { return isMac ? native('folder') : call('folder'); }
-export function folders() { openList({ id: 'folder', title: 'New session in', rows: [...S.folders.map((f) => ({ name: base(f), note: f.replace(S.home, '~'), run: () => tell('new', f) })), { name: 'Another folder', note: 'Choose', run: async () => { const f = await chooseFolder(); if (f) tell('new', f); } }] }); }
+export function folders() { openList({ id: 'folder', title: 'New session in', rows: [...(meta() && !room().visit ? [{ name: 'Own branch', note: `A copy of ${base(ofProject(meta().cwd))}`, run: () => tell('branch') }] : []), ...S.folders.map((f) => ({ name: base(f), note: f.replace(S.home, '~'), run: () => tell('new', f) })), { name: 'Another folder', note: 'Choose', run: async () => { const f = await chooseFolder(); if (f) tell('new', f); } }] }); }
 export async function rewind() {
   const id = S.current, list = await call('points', { room: id }).catch(() => []);
   openList({ id: 'rewind', title: 'Back to before', empty: 'Nothing to go back to', rows: list.map((p) => ({ name: p.text, note: ago(p.at), async run() {
@@ -198,6 +238,8 @@ export function relays() {
 }
 const compact = () => call('compact', { room: S.current }).catch(say);
 
+/** With the ones plugins bring. Those put their words in the prompt; you read and send them. */
+const commands = () => [...COMMANDS, ...S.plugins.filter((p) => p.on).flatMap((p) => p.commands).map((c) => ({ name: `/${c.name}`, note: c.about, run: (more) => setDraft(more ? `${c.prompt}\n\n${more}` : c.prompt) }))];
 export const COMMANDS = [
   { name: '/plan', note: 'Plan first, change nothing', run: () => mode(meta()?.mode === 'plan' ? 'ask' : 'plan') },
   { name: '/model', note: 'Choose the model', run: models }, { name: '/effort', note: 'How hard it thinks', run: efforts }, { name: '/mode', note: 'Ask, auto or plan', run: modes },
@@ -206,7 +248,7 @@ export const COMMANDS = [
   { name: '/changes', note: 'What changed on disk', run: () => tell('panel', 'changes') }, { name: '/context', note: 'What the model sees', run: () => tell('panel', 'context') }, { name: '/notes', note: 'What the project remembers', run: () => tell('panel', 'notes') },
   { name: '/usage', note: 'Tokens, price and time', run: () => tell('panel', 'usage') }, { name: '/ledger', note: 'What left this machine', run: () => tell('panel', 'ledger') }, { name: '/share', note: 'Work with others', run: () => tell('panel', 'people') }, { name: '/join', note: 'Enter a friend\'s session', run: (code) => tell('join', code) },
   { name: '/limits', note: 'What happens at a limit', run: relays }, { name: '/schedule', note: 'Tasks for later', run: () => tell('page', 'schedule') },
-  { name: '/new', note: 'New session', run: () => tell('new') }, { name: '/login', note: 'Sign in to a model', run: () => tell('page', 'models') }, { name: '/settings', note: 'Everything else', run: () => tell('page', 'general') },
+  { name: '/files', note: 'Files of the folder', run: () => tell('panel', 'files') }, { name: '/terminal', note: 'A shell and the project\'s scripts', run: () => tell('panel', 'terminal') }, { name: '/beside', note: 'Two at a time', run: () => tell('beside') }, { name: '/new', note: 'New session', run: () => tell('new') }, { name: '/branch', note: 'New session on its own branch', run: () => tell('branch') }, { name: '/login', note: 'Sign in to a model', run: () => tell('page', 'models') }, { name: '/settings', note: 'Everything else', run: () => tell('page', 'general') },
 ];
 
 export function buttons() {
@@ -220,7 +262,7 @@ export function buttons() {
   box.classList.toggle('aurora', !!m && !v && m.effort === 'agentic' && !!S.settings.effects);
   tell('extreme', !v && extreme(m) && !!S.settings.effects);
   for (const b of seg.children) { const now = b.dataset.level === S.level; b.classList.toggle('on', now); b.setAttribute('aria-checked', now); }
-  const halt = busyEmpty(); send.replaceChildren(line(halt ? 'stop' : 'up')); send.setAttribute('aria-label', halt ? 'Stop' : 'Send'); send.disabled = !halt && !text.value.trim() && !r?.pics.length;
+  const halt = busyEmpty(); send.replaceChildren(line(halt ? 'stop' : 'up')); send.setAttribute('aria-label', halt ? 'Stop' : 'Send'); send.disabled = !halt && !text.value.trim() && !r?.pics.length && !r?.files.length;
   fill(folder, m ? m.cwd.replace(S.home, '~') : 'Choose a folder');
   hint();
   const c = m?.context; fill(used, c?.percent >= 80 && h('i.sq', { c: 'rose', style: 'display:inline-block;margin-right:8px;transform:translateY(-1px)' }), `${c?.percent ?? 0}%`);

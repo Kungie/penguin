@@ -106,11 +106,11 @@ Code: comment `dim`, string `local`, number `cloud`, keyword `violet`, type `ros
 
 **Work in progress.** The last line of the conversation: a breathing square, what happens now and for how long. It turns `cloud` when Penguin waits for you. No spinner art.
 
-**Cockpit (desktop).** Three columns split by `line`. Left, 248 px, 200 to 420 by dragging its edge, folds away with `⌘B`: one row with the window's buttons, the wordmark and the fold icon; right under it search on `panel`, new session, scheduled tasks, context, devices, projects, and at the very bottom the profile with settings at its right. Middle: a top bar with the title, the step the agent is on and the time left; the conversation; the composer. Right, 340 px, 300 to 560 by dragging its edge, can be closed: one utility at a time out of overview, context, changes, browser, GitHub, notes, usage and people, chosen by a row of icons.
+**Cockpit (desktop).** Three columns split by `line`. Left, 248 px, 200 to 420 by dragging its edge, folds away with `⌘B`: one row with the window's buttons, the wordmark and the fold icon; right under it search on `panel`, new session, scheduled tasks, context, devices, projects, and at the very bottom the profile with settings at its right. Middle: a top bar with the title, the step the agent is on and the time left; the conversation; the composer. Right, 340 px, 300 to 560 by dragging its edge, can be closed: one utility at a time out of overview, context, changes, files, terminal, browser, phone, GitHub, notes, usage, people and plugins, chosen by a row of icons. Under 640 px the left side folds by itself.
 
-**Projects.** A folder is a project and holds its sessions. The heading has a plus for another folder. A project row is a small arrow, the name of the folder and, on hover, a plus for a new session there; a click folds it. Under it a 1 px `line` runs down from the arrow with a short branch to each session, so what belongs together is seen without reading. A folded project keeps the sign of its most urgent session at the right.
+**Projects.** A folder is a project and holds its sessions. The heading has a plus for another folder. A project row is a small arrow, the name of the folder and, on hover, a plus for a new session there; a click folds it. Under it a 1 px `line` runs down from the arrow with a short branch to each session, so what belongs together is seen without reading. A folded project keeps the sign of its most urgent session at the right. Pinned sessions stand above the projects under their own heading. A session on its own branch stays under its project, with the branch in `dim`.
 
-**Session row.** The mark of the provider in its tone, the title, and at the right what it is doing: three small squares taking turns while it works, a breathing `cloud` square when it waits for you, a still `local` one when it finished and you have not looked, a `rose` one when it failed. Nothing when there is nothing to say. The provider marks are the providers' real logos as one flat shape in their tone, 14 px, stored in `src/app/web/logos.js`; never redraw them and never fetch them while the app runs.
+**Session row.** The mark of the provider in its tone, the title, and at the right what it is doing: three small squares taking turns while it works, a breathing `cloud` square when it waits for you, a still `local` one when it finished and you have not looked, a `rose` one when it failed. Nothing when there is nothing to say. The provider marks are the providers' real logos as one flat shape in their tone, 14 px, stored in `src/app/web/logos.js`; never redraw them and never fetch them while the app runs. On hover three dots open the list above the composer: rename, pin, move, fork, own branch, trash. A new name is typed in the row itself. The trash asks once.
 
 **Overview.** The first utility at the right: small versions of the others, split by `line`. You choose which and in what order. A name opens the whole one.
 
@@ -139,6 +139,24 @@ Code: comment `dim`, string `local`, number `cloud`, keyword `violet`, type `ros
 **Effects.** A 1 px line runs over the composer when the mode, the level or agentic effort changes. At agentic the border of the composer turns through all signals (the aurora). Agentic, auto and Cloud together let it snow. All of it can be switched off.
 
 **Things a penguin hides.** Three, never explained in the interface: `noot noot` slides one over the composer, seven clicks on the wordmark hatch an egg, `/march` (or the old cheat code) sends all five along the bottom of the window. They use the species drawings, last under ten seconds, block nothing and reach no model.
+
+**Attachment.** What goes with your message stands inside the composer, above the text, one after the other: a small square picture, or the name of a file or folder on `panel`. A cross on hover takes it away. Dropping something anywhere on the window adds it here. In the conversation the same row sits on your message.
+
+**Files.** The folder as a tree in the right side: an arrow and a name. A file opens in place, as a path you can walk back. Pictures, pages, Markdown and tables are shown as what they are, the rest as code.
+
+**Terminal.** Text on `bg` with no frame. A program's colors become ours: red `rose`, green `local`, yellow `cloud`, blue and cyan `mask`, magenta `violet`, the rest grey. Nothing from it reaches a model until you choose To the prompt, and then it passes the guard.
+
+**Two side by side.** `⌘D` puts a second session or one utility to the right of the conversation, split by one `line` you can drag. The cross in its bar closes it. There are never three.
+
+**Aim.** In the browser, a click on a part of the page picks it: a 1 px `ink` frame follows the pointer, and the part goes to the prompt as an attachment.
+
+**Phone.** A list of simulators and phones, then the screen itself without a drawn device around it. A click is a tap. Under it one field to type and two buttons.
+
+**Dictation.** A microphone in the bar of the composer. While it listens it breathes in `cloud`, because it waits for you, and the words appear in the field. Speech is turned into text on the Mac.
+
+**Commit.** Under the changed files one field for the message, then the buttons. An empty message leaves the words to the agent. When a key is found in the changes, nothing is committed and it is asked once.
+
+**Plugins.** A page in Settings: name, one line, what it brings and runs, a switch. A new one is off. Its panel fills the right side under a path you can walk back, in a box without network or access to the window.
 
 **Notice.** One line above the composer, gone after five seconds.
 

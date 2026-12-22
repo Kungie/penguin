@@ -46,8 +46,9 @@ const SCRIPT = {
   Rockhopper: [[{ tool: 'bash', args: { command: 'npm test 2>&1 | tail -12' } }], [{ tool: 'read', args: { path: 'src/limit.js' } }], [{ hold: 'agents' }, { text: 'All 3 tests pass. One way around it: the key holds the address, so each new address gets five more tries. `src/limit.js:5`' }]],
   Macaroni: [[{ tool: 'read', args: { path: 'README.md' } }], [{ hold: 'agents' }, { tool: 'edit', args: { path: 'README.md', edits: [{ oldText: 'Sign-in for a small booking site.\n', newText: 'Sign-in for a small booking site.\n\n## Limit\n\nFive wrong PINs from one address, then a pause of fifteen minutes.\n' }] } }], [{ text: 'Added a section called Limit to `README.md`, two lines.' }]],
   ask: [[{ think: 'The proxy sets x-forwarded-for.' }, { text: 'Behind the proxy every visitor has the same address. The server has to read the one the proxy passes on.' }, { tool: 'edit', args: { path: 'src/server.js', edits: [{ oldText: "q.get('pin'), req.socket.remoteAddress);", newText: "q.get('pin'), req.headers['x-forwarded-for'] ?? req.socket.remoteAddress);" }] } }], [{ text: 'Done.' }]],
+  greet: [[{ tool: 'read', args: { path: 'src/server.js' } }], [{ tool: 'edit', args: { path: 'src/server.js', edits: [{ oldText: 'end(user?.name);', newText: 'end(user && `Good to see you, ${user.name}.`);' }] } }], [{ tool: 'bash', args: { command: 'npm test 2>&1 | tail -8' } }], [{ text: 'The answer now greets people by name. A wrong PIN still gets an empty 401. Both tests pass.' }]],
 };
-export const SECOND = 'Use the address the proxy passes on';
+export const SECOND = 'Use the address the proxy passes on', THIRD = 'Greet people by name after they sign in';
 
 export async function claude() {
   const turns = new Map(), holds = new Map();
@@ -57,7 +58,7 @@ export async function claude() {
     let raw = ''; req.on('data', (d) => { raw += d; });
     req.on('end', async () => {
       const body = JSON.parse(raw), system = JSON.stringify(body.system ?? ''), first = JSON.stringify(body.messages[0]), past = PAST.find((p) => first.includes(p.asks[0]));
-      const who = /You are (Gentoo|Rockhopper|Macaroni), an agent/.exec(system)?.[1] ?? past?.asks[0] ?? (first.includes('proxy passes on') ? 'ask' : 'main');
+      const who = /You are (Gentoo|Rockhopper|Macaroni), an agent/.exec(system)?.[1] ?? past?.asks[0] ?? (first.includes('proxy passes on') ? 'ask' : first.includes(THIRD) ? 'greet' : 'main');
       // A second look at the same turn, such as a retry, gets the same answer.
       const n = body.messages.filter((m) => m.role === 'assistant').length; turns.set(who, n);
       const script = past?.script ?? SCRIPT[who], blocks = script[Math.min(n, script.length - 1)], tokens = Math.ceil(raw.length / 4), limits = /^claude/.test(body.model); if (limits) used += 0.012;

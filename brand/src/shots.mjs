@@ -11,7 +11,7 @@ import { GOOGLE_MODELS } from '@earendil-works/pi-ai/providers/google.models';
 import { OPENAI_MODELS } from '@earendil-works/pi-ai/providers/openai.models';
 import { named, otherMac } from './mac.mjs';
 import { PAST, second } from './past.mjs';
-import { claude, FIRST, project, SECOND } from './sample.mjs';
+import { claude, FIRST, project, SECOND, THIRD } from './sample.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url)), out = join(root, 'brand/shots'), KEY = 'pictures-of-the-app';
 const home = realpathSync(mkdtempSync(join(tmpdir(), 'penguin-shots-'))), work = join(home, 'harbor'), other = join(home, 'tides'), own = join(home, '.penguin'), profile = join(home, 'chrome');
@@ -22,12 +22,14 @@ const here = ({ id, name, reasoning, input, cost, contextWindow, maxTokens, thin
 writeFileSync(join(own, 'agent', 'models.json'), JSON.stringify({ providers: {
   anthropic: { apiKey: 'none', baseUrl: model.url }, openai: { apiKey: 'none', models: [here(OPENAI_MODELS['gpt-6.2-sol'])] }, google: { apiKey: 'none', models: [here(GOOGLE_MODELS['gemini-pro-latest'])] },
 } }));
-writeFileSync(join(own, 'app.json'), JSON.stringify({ seen: ['setup', 'main', 'files', 'devices', 'context', 'changes', 'browser', 'github', 'notes', 'usage', 'people', 'local', 'ledger', 'settings', 'mine', 'schedule'], folders: [work, other], last: work }));
+writeFileSync(join(own, 'app.json'), JSON.stringify({ seen: ['setup', 'main', 'files', 'devices', 'context', 'changes', 'browser', 'github', 'notes', 'usage', 'people', 'local', 'ledger', 'settings', 'mine', 'schedule', 'terminal', 'phone', 'plugins'], folders: [work, other], last: work }));
 
+// A shell in the pictures says where it is, not whose machine this is.
+writeFileSync(join(home, '.zshrc'), "PROMPT='%1~ %# '\n");
 writeFileSync(join(own, 'settings.json'), JSON.stringify({ name: 'Ada', tone: 'mask', bird: 'emperor', sound: 'off' }));
 
 const until = (child, from, what) => new Promise((ok, no) => { let s = ''; child[from].on('data', (d) => { s += d; const m = what.exec(s); if (m) ok(m[0]); }); child.once('exit', () => no(new Error(s || 'ended'))); });
-const node = spawn(process.execPath, [join(root, 'bin/penguin-app.mjs')], { env: { ...process.env, ...named('Studio'), HOME: home, PENGUIN_HOME: own, PENGUIN_KEY: KEY }, stdio: ['ignore', 'pipe', 'inherit'] });
+const node = spawn(process.execPath, [join(root, 'bin/penguin-app.mjs')], { env: { ...process.env, ...named('Studio'), HOME: home, PENGUIN_HOME: own, PENGUIN_KEY: KEY, SHELL: '/bin/zsh', ZDOTDIR: home }, stdio: ['ignore', 'pipe', 'inherit'] });
 const browser = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--hide-scrollbars', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 try {
   const [url, dev] = await Promise.all([until(node, 'stdout', /http:\S+/), until(browser, 'stderr', /ws:\/\/\S+/)]);
@@ -83,12 +85,13 @@ try {
   await wait('a question', `${state} return !!m.ask`); await panel('mine'); await shot('ask'); await press('Enter', 13); await wait('the end', `${state} return !m.busy`);
   await tell('new'); await pause(900); await shot('app');
   await tell('go', example); await pause(700);
+  await js(`$('.pickbtn[title=Attach]').click()`); await shot('attach'); await press('Escape', 27);
   await write('/'); await shot('commands'); await press('Escape', 27);
   await write('Alice is at alice@example.com and +1 202 555 0147. Card 4242 4242 4242 4242.'); await shot('mask'); await write('');
   // Six models of several providers, as a person with some accounts and Ollama would see them. Names, sizes and prices are those of the catalogue.
   const row = (provider, m) => ({ provider, id: m.id, name: m.name, window: m.contextWindow, in: m.cost.input, out: m.cost.output, local: false });
   const some = { claude: [row('anthropic', ANTHROPIC_MODELS['claude-opus-5-6']), row('anthropic', ANTHROPIC_MODELS['claude-sonnet-5-6'])], chatgpt: [row('openai', OPENAI_MODELS['gpt-6.2-sol'])], gemini: [row('google', GOOGLE_MODELS['gemini-4-argon'])] };
-  await js(`const {S}=await import('/state.js'),some=${JSON.stringify(some)};window.kept=S.models;S.models={families:S.models.families.map((f)=>({...f,models:some[f.id]})),local:[{provider:'local-11434',id:'qwen3:8b',name:'qwen3:8b',local:true}],other:[${JSON.stringify(row('deepseek', DEEPSEEK_MODELS['deepseek-v4-pro']))}]};$('.pickbtn').click()`);
+  await js(`const {S}=await import('/state.js'),some=${JSON.stringify(some)};window.kept=S.models;S.models={families:S.models.families.map((f)=>({...f,models:some[f.id]})),local:[{provider:'local-11434',id:'qwen3:8b',name:'qwen3:8b',local:true}],other:[${JSON.stringify(row('deepseek', DEEPSEEK_MODELS['deepseek-v4-pro']))}]};$('.pickbtn[title^=Model]').click()`);
   await shot('models'); await press('Escape', 27); await js(`(await import('/state.js')).S.models=window.kept`);
   await panel('people'); await shot('agents');
   await js(`$('.search').click()`); await send('Input.insertText', { text: 'cache' }); await pause(600);
@@ -105,7 +108,14 @@ try {
   await tell('page', 'accounts'); await shot('accounts');
   await js(`$('[data-page=permissions]').click()`); await shot('permissions');
   await js(`$('[data-page=profile]').click()`); await shot('profile'); await press('Escape', 27);
-  await panel('context'); const top = await js(`${state} return m.efforts.at(-1)`); room = await id(); await api('effort', { room, effort: top }); await api('mode', { room, mode: 'auto' }); await api('level', { room, level: 'Cloud' }); await pause(1200); await shot('max');
+  // Two side by side: the session, and its terminal with the tests in it.
+  await tell('go', example); await pause(700); await tell('jump'); await js(`penguin.menu('side');penguin.beside({id:'${example}',panel:'terminal'})`); await pause(3000);
+  await js(`[...$('.beside iframe').contentDocument.querySelectorAll('.pane .file')].find((b)=>b.textContent.startsWith('npm test')||b.textContent.startsWith('test')).click()`); await pause(3000); await shot('beside');
+  await js(`penguin.beside(null);penguin.menu('side')`); await pause(400);
+  // A session on a branch of its own, ready to commit.
+  await tell('branch'); await wait('the branch', `return (await import('/state.js')).S.current!=='${example}'`); await pause(900); room = await id(); await api('mode', { room, mode: 'auto' }); await say(THIRD);
+  await wait('the greeting', `${state} return !m.busy&&S.rooms.get(S.current).items.size>4`); await panel('changes'); await pause(900); await js(`$('.pane .file')?.click();$('.commit input').focus()`); await send('Input.insertText', { text: 'Greet people by name' }); await shot('branch');
+  await tell('go', example); await pause(700); await panel('context'); const top = await js(`${state} return m.efforts.at(-1)`); room = await id(); await api('effort', { room, effort: top }); await api('mode', { room, mode: 'auto' }); await api('level', { room, level: 'Cloud' }); await pause(1200); await shot('max');
   ws.close();
 } finally {
   const gone = [node, browser].map((p) => new Promise((ok) => (p.exitCode === null ? p.once('exit', ok) : ok())));

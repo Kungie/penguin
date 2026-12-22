@@ -17,6 +17,8 @@ function savedLevel(): Level {
 }
 
 export const state = {
+  /** The window is open and `penguin do …` works. */
+  door: false,
   level: savedLevel(),
   setLevel(level: Level) {
     state.level = level;

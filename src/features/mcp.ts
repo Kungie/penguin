@@ -26,13 +26,14 @@ export function servers(): Server[] {
     ...Object.entries(own).filter(([n]) => !PRESETS.some((p) => p.name === n)).map(([name, s]) => ({ name, url: s.url, command: s.command, args: s.args, on: s.enabled !== false, about: s.description ?? s.url ?? [s.command, ...(s.args ?? [])].join(' ') })),
   ];
 }
-export function saveServer(s: { name: string; on?: boolean; url?: string; command?: string; remove?: boolean }) {
+export function saveServer(s: { name: string; on?: boolean; url?: string; command?: string; args?: string[]; remove?: boolean }) {
   if (!/^[\w-]{1,40}$/.test(s.name ?? '')) throw new Error('A name of letters, digits, _ and -');
   const own = load(), preset = PRESETS.find((p) => p.name === s.name), old = own[s.name];
   if (s.remove) delete own[s.name];
   else if (old) own[s.name] = { ...old, enabled: s.on !== false };
   else if (preset) own[s.name] = { ...(preset.url ? { url: preset.url } : { command: preset.command, args: preset.args }), description: preset.about, enabled: s.on !== false };
   else if (s.url) { if (!/^https?:\/\//.test(s.url)) throw new Error('An address starts with https://'); own[s.name] = { url: s.url, enabled: true }; }
+  else if (s.command && s.args) own[s.name] = { command: s.command, args: s.args, enabled: true };
   else if (s.command) { const [command, ...args] = s.command.trim().split(/\s+/); own[s.name] = { command, args, enabled: true }; }
   else throw new Error('A server needs an address or a command');
   let whole: any = {};

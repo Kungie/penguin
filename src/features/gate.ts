@@ -39,12 +39,16 @@ export type Verdict = { do: 'allow' } | { do: 'block'; why: string } | { do: 'as
 const yes: Verdict = { do: 'allow' };
 const no = (why: string): Verdict => ({ do: 'block', why });
 
+/** Files and folders you attached to a session: those may be read there. */
+export const given = new Map<string, Set<string>>();
+
 /** Decides without asking, so that it can be tested on its own. */
-export function judge(tool: string, input: Record<string, any>, cwd: string, mode: Mode, allowed: ReadonlySet<string> = new Set(), viewer = false): Verdict {
+export function judge(tool: string, input: Record<string, any>, cwd: string, mode: Mode, allowed: ReadonlySet<string> = new Set(), viewer = false, theirs: ReadonlySet<string> = new Set()): Verdict {
   if (OWN.has(tool)) return viewer && tool === 'note' ? no('Viewers write no notes') : yes;
 
   if (READS.has(tool)) {
     const path = target(cwd, input.path), may = get('may.outside');
+    if ([...theirs].some((g) => inside(path, real(g)))) return yes;
     if (inside(path, HOME)) return no("Penguin's own folder holds sign-ins and is closed to tools");
     if (inside(path, cwd) || may === 'allow' || allowed.has(`read ${path}`)) return yes;
     if (may === 'off') return no('Reading outside the folder is off in settings');
@@ -91,6 +95,16 @@ export function judge(tool: string, input: Record<string, any>, cwd: string, mod
     return { do: 'ask', title: 'Use the screen', body: [input.action, input.x !== undefined ? `at ${input.x}, ${input.y}` : '', input.text ?? input.key ?? input.app ?? ''].filter(Boolean).join(' ') };
   }
 
+  if (tool === 'phone') {
+    if (input.action === 'list') return yes;
+    if (mode === 'plan') return no('Plan mode: the phone is not used until the plan is approved');
+    if (get('may.phone') === 'off') return no('Using a phone is off in settings');
+    const words = String(input.text ?? ''), secret = vault.holds(words);
+    if (input.action === 'open' && state.level === 'Local' && /^https?:/i.test(words) && !/^https?:\/\/(?:localhost|127\.\d+\.\d+\.\d+|10\.0\.2\.2)(?:[:/]|$)/i.test(words)) return no('The level is Local: nothing is opened from outside');
+    if (!secret && allowed.has('phone')) return yes;
+    return { do: 'ask', title: secret ? 'Give private data to the phone' : 'Use the phone', body: [input.action, input.x !== undefined ? `at ${input.x}, ${input.y}` : '', input.text ?? '', input.phone ? `on ${input.phone}` : ''].filter(Boolean).join(' '), always: secret ? undefined : 'phone', note: 'the phone' };
+  }
+
   const mcp = /^mcp__(.+?)__(.+)$/.exec(tool);
   const text = JSON.stringify(input, null, 2);
   if (mcp) {
@@ -118,7 +132,7 @@ export function gate(pi: ExtensionAPI) {
   const allowed = new Set<string>();
   pi.on('tool_call', async (event, ctx: ExtensionContext) => {
     try {
-      const verdict = judge(event.toolName, event.input as Record<string, any>, ctx.cwd, modeOf(ctx), allowed, viewers.has(idOf(ctx)));
+      const verdict = judge(event.toolName, event.input as Record<string, any>, ctx.cwd, modeOf(ctx), allowed, viewers.has(idOf(ctx)), given.get(idOf(ctx)));
       if (verdict.do === 'allow') return;
       if (verdict.do === 'block') return { block: true, reason: verdict.why };
       if (!canAsk(ctx)) return { block: true, reason: 'This needs a yes from the user, and there is no screen to ask on' };

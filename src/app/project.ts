@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const run = (bin: string, args: string[], cwd: string, ms = 15_000) => new Promise<string>((ok, no) => execFile(bin, args, { cwd, timeout: ms, maxBuffer: 16 << 20, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GH_PROMPT_DISABLED: '1', NO_COLOR: '1' } }, (e: any, out, err) => (e && !(bin === 'git' && args.includes('--no-index') && e.code === 1) ? no(new Error(e.code === 'ENOENT' ? `${bin} is not installed` : err.trim().split('\n')[0] || e.message)) : ok(out))));
+export const run = (bin: string, args: string[], cwd: string, ms = 15_000, env: object = {}) => new Promise<string>((ok, no) => execFile(bin, args, { cwd, timeout: ms, maxBuffer: 16 << 20, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GH_PROMPT_DISABLED: '1', NO_COLOR: '1', ...env } }, (e: any, out, err) => (e && !(bin === 'git' && args.includes('--no-index') && e.code === 1) ? no(new Error(e.code === 'ENOENT' ? `${bin} is not installed` : /^(?:fatal|error): .+/m.exec(err)?.[0].replace(/^\w+: /, '') || err.trim().split('\n')[0] || e.message)) : ok(out))));
 
 export type Changed = { file: string; state: 'new' | 'changed' | 'deleted' | 'renamed'; plus: number; minus: number };
 export async function changes(cwd: string): Promise<{ branch: string; files: Changed[] } | null> {
