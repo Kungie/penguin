@@ -1,9 +1,10 @@
 // Builds Penguin.app and puts it into ~/Applications. Nothing is downloaded.
 // With --release it installs nothing and writes dist/Penguin-<arch>.dmg (for people) and .zip (for updates), with the Node that runs this script inside.
 import { execFileSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
+import { image } from './disk.mjs';
 
 const root = new URL('..', import.meta.url).pathname, { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const run = (bin, args, o = {}) => execFileSync(bin, args, { cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 64 << 20, ...o });
@@ -41,12 +42,8 @@ try {
     const dist = join(root, 'dist'), name = join(dist, `Penguin-${process.arch}`), disk = join(work, 'disk');
     mkdirSync(dist, { recursive: true }); for (const e of ['dmg', 'zip']) rmSync(`${name}.${e}`, { force: true });
     run('ditto', ['-c', '-k', '--keepParent', app, `${name}.zip`]);
-    mkdirSync(disk); renameSync(app, join(disk, 'Penguin.app')); symlinkSync('/Applications', join(disk, 'Applications'));
-    // On build machines the disk is sometimes still busy with the last write.
-    for (let left = 4; ; left--) {
-      try { run('hdiutil', ['create', '-ov', '-volname', 'Penguin', '-srcfolder', disk, '-format', 'ULMO', `${name}.dmg`]); break; }
-      catch (e) { if (!left) throw e; run('sleep', ['10']); }
-    }
+    mkdirSync(disk); renameSync(app, join(disk, 'Penguin.app'));
+    image(disk, `${name}.dmg`);
     console.log(run('du', ['-h', `${name}.dmg`, `${name}.zip`]).trim());
   } else install();
 } finally { rmSync(work, { recursive: true, force: true }); }

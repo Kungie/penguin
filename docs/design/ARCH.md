@@ -142,6 +142,10 @@ Code: comment `dim`, string `local`, number `cloud`, keyword `violet`, type `ros
 
 **Notice.** One line above the composer, gone after five seconds.
 
+**Disk image.** The window that opens after the download, 680 by 400. On `bg`: “Drag Penguin to Applications” and one `dim` note at the top left, then a floor in `dim` on which the two icons stand, Penguin at the left, the Applications folder inside the arch of the logo drawn as in the greeting. A 1 px line with the beak as its tip leads from one to the other. The floor is a middle grey because Finder writes the names of the icons in black or in white. `mac/disk.mjs` holds the places, `brand/src/disk.mjs` draws the picture.
+
+**Footer (site).** One row of links, and under it the wordmark across the full width of the text, the last thing on the page.
+
 ## 8. Words
 
 - Say what it does: "Back to a checkpoint", not "Time travel".

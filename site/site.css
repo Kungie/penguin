@@ -187,11 +187,10 @@ h3 { margin: 0; font-size: 20px; font-weight: 500; line-height: 1.2; letter-spac
 .ends section { margin-top: 0; }
 .ends .beside { display: grid; gap: 16px; margin-top: 24px; }
 #brand p a + a, footer a + a { margin-left: 24px; }
-.mark { display: block; margin-top: 36px; }
-.mark img { width: 200px; }
 
 footer { display: flex; flex-wrap: wrap; gap: 8px 40px; margin-top: var(--gap); padding-block: 0 56px; }
-footer p:last-child:not(:first-child) { margin-left: auto; }
+footer p + p { margin-left: auto; }
+footer img { width: 100%; margin-top: clamp(40px, 6vw, 88px); }
 
 /* How the mask works */
 .top { padding-top: clamp(32px, 4vw, 56px); }
@@ -248,7 +247,7 @@ td + td { color: var(--dim); padding-right: 0; }
   td:nth-child(2) { width: auto; }
   td + td { grid-column: 2; }
   footer { display: grid; }
-  footer p:last-child:not(:first-child) { margin-left: 0; }
+  footer p + p { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
