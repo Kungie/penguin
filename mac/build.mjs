@@ -42,7 +42,11 @@ try {
     mkdirSync(dist, { recursive: true }); for (const e of ['dmg', 'zip']) rmSync(`${name}.${e}`, { force: true });
     run('ditto', ['-c', '-k', '--keepParent', app, `${name}.zip`]);
     mkdirSync(disk); renameSync(app, join(disk, 'Penguin.app')); symlinkSync('/Applications', join(disk, 'Applications'));
-    run('hdiutil', ['create', '-quiet', '-volname', 'Penguin', '-srcfolder', disk, '-format', 'ULMO', `${name}.dmg`]);
+    // On build machines the disk is sometimes still busy with the last write.
+    for (let left = 4; ; left--) {
+      try { run('hdiutil', ['create', '-ov', '-volname', 'Penguin', '-srcfolder', disk, '-format', 'ULMO', `${name}.dmg`]); break; }
+      catch (e) { if (!left) throw e; run('sleep', ['10']); }
+    }
     console.log(run('du', ['-h', `${name}.dmg`, `${name}.zip`]).trim());
   } else install();
 } finally { rmSync(work, { recursive: true, force: true }); }
