@@ -5,7 +5,7 @@ import { diff } from './text.js';
 import { egg } from './fx.js';
 
 const NOTE = { Cloud: 'Sent as written', Mask: 'Personal data stays here', Local: 'Nothing leaves this machine' };
-const THINKS = { off: 'No thinking', minimal: 'A glance', low: 'Quick', medium: 'Balanced', high: 'Careful', xhigh: 'Very careful', max: 'Everything it has' };
+const THINKS = { off: 'No thinking', minimal: 'A glance', low: 'Quick', medium: 'Balanced', high: 'Careful', xhigh: 'Very careful', max: 'Everything it has', agentic: 'Works through agents' };
 const MODES = { ask: 'Asks before it changes anything', auto: 'Works without asking', plan: 'Plans first, changes nothing' };
 
 const over = h('div'), notices = h('div');
@@ -13,8 +13,9 @@ const text = h('textarea', { rows: 1, spellcheck: 'false', 'aria-label': 'Messag
 const pics = h('div.pics', { hidden: true }), found = h('span.pickbtn', { style: 'pointer-events:none' });
 const modelBtn = h('button.pickbtn', { title: 'Model  ⌘J', onclick: () => toggle('model', models) }), modeBtn = h('button.pickbtn', { title: 'Mode  ⇧Tab', onclick: () => toggle('mode', modes) }), effortBtn = h('button.pickbtn', { title: 'Effort  ⌘E', onclick: () => toggle('effort', efforts) });
 const seg = h('div.seg', { role: 'radiogroup', 'aria-label': 'Privacy' }, ['Cloud', 'Mask', 'Local'].map((l) => h('button', { role: 'radio', title: NOTE[l], onclick: () => level(l), 'data-level': l }, sq(SIGNAL[l]), l)));
+const tab = h('button.tab', { tabindex: -1, hidden: true, 'aria-label': 'Use this message', onclick: () => take() }, 'Tab');
 const send = h('button.send', { 'aria-label': 'Send', onclick: () => (busyEmpty() ? stop() : submit()) });
-export const box = h('div.box', pics, text, h('div.under', modelBtn, modeBtn, effortBtn, found, seg, send));
+export const box = h('div.box', pics, text, tab, h('div.under', modelBtn, modeBtn, effortBtn, found, seg, send));
 const folder = h('button.link.cut', { onclick: () => toggle('folder', folders) }), used = h('button.link', { onclick: () => tell('panel', 'context') });
 export const dock = h('div.dock', over, notices, box, h('div.foot2', folder, used));
 
@@ -86,12 +87,45 @@ async function submit() {
   if (egg(words)) return setDraft('');
   const command = /^\/(\S+)\s*(.*)$/s.exec(words), hit = command && COMMANDS.find((c) => c.name === `/${command[1]}`);
   if (hit) { setDraft(''); return void hit.run(command[2].trim()); }
-  if (!r.visit && !r.meta?.model) { notice('Choose a model first', 'rose'); return models(); }
-  if (r.visit && r.visit.role !== 'editor') return notice('You are a viewer in this session', 'dim');
+  if (!ready(r)) return;
   const images = r.pics; setDraft(''); r.pics = []; drawPics();
-  tell('jump');
-  try { await call('send', { room: r.id, text: words, images: images.map(({ data, mimeType }) => ({ data, mimeType })) }); } catch (e) { if (S.current === r.id && !text.value) setDraft(words); r.pics = images; drawPics(); say(e); }
+  if (!await post(r, words, images)) { if (S.current === r.id && !text.value) setDraft(words); r.pics = images; drawPics(); }
 }
+/** Whether this session can take a message now. Says why not. */
+export function ready(r) {
+  if (!r.visit && !r.meta?.model) { notice('Choose a model first', 'rose'); models(); return false; }
+  if (r.visit && r.visit.role !== 'editor') { notice('You are a viewer in this session', 'dim'); return false; }
+  return true;
+}
+/** Sends a message. False when it did not go out. */
+export async function post(r, words, images = []) {
+  tell('jump');
+  try { await call('send', { room: r.id, text: words, images: images.map(({ data, mimeType }) => ({ data, mimeType })) }); return true; } catch (e) { say(e); return false; }
+}
+
+// What you will probably write next, in grey. Rules on this side decide it, no model is asked. Tab takes it.
+const TESTS = /(?:^|[\s/&;])(?:test|tests|vitest|jest|pytest|rspec|phpunit|check)\b/i;
+function guess() {
+  const r = room(), m = r?.meta; if (!m || r.visit) return '';
+  const all = [...r.items.values()], from = all.findLastIndex((i) => i.kind === 'you' && !i.who), run = all.slice(from + 1), a = S.around.get(m.cwd);
+  if (from < 0) return !a ? '' : a.changed ? `Review the ${a.changed === 1 ? 'change' : `${a.changed} changes`} in this folder` : a.core ? '' : 'Look around and write down how this project works';
+  const last = run.at(-1), said = run.findLast((i) => i.kind === 'text')?.text.trim() ?? '';
+  if (last?.kind === 'note' && last.tone === 'error') return 'Try again';
+  if (/\?$/.test(said)) return 'Yes, go ahead';
+  if (m.mode === 'plan') return '';
+  const edit = run.findLastIndex((i) => i.kind === 'tool' && /^(edit|write)$/.test(i.tool) && i.state === 'ok'), test = run.findLastIndex((i) => i.kind === 'tool' && (i.tool === 'bash' ? TESTS.test(i.on) : i.tool === 'agent' && i.input.who === 'rockhopper'));
+  if (test > edit && run[test].state === 'error') return 'Find out why it fails and fix it';
+  if (edit >= 0) return test > edit ? 'Commit these changes' : 'Run the tests';
+  return '';
+}
+let ghost = '';
+function hint() {
+  const r = room(), m = r?.meta, v = r?.visit;
+  ghost = m?.busy || m?.ask ? '' : guess();
+  text.placeholder = ghost || (v ? (v.role === 'editor' ? 'Write to everyone here' : 'You read along') : m?.ask ? 'Or say what to do instead' : m?.busy ? 'Add something while it works' : '/ for commands, @ for files');
+  tab.hidden = !ghost || !!text.value;
+}
+const take = () => { if (!ghost || text.value) return false; setDraft(ghost); return true; };
 
 export function setDraft(words, focus = true) { text.value = words; if (room()) room().draft = words; grow(); check(); buttons(); if (focus) { text.focus(); text.setSelectionRange(words.length, words.length); } }
 const grow = () => { text.style.height = 'auto'; text.style.height = `${text.scrollHeight}px`; };
@@ -122,6 +156,7 @@ async function files(q, at) {
 }
 text.onkeydown = (e) => {
   if (e.isComposing) return;
+  if (e.key === 'Tab' && !e.shiftKey && take()) return e.preventDefault();
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void submit(); }
   if (e.key === 'ArrowUp' && !text.value) { const last = [...(room()?.items.values() ?? [])].findLast((i) => i.kind === 'you' && !i.who); if (last) { e.preventDefault(); setDraft(last.text); } }
 };
@@ -133,6 +168,7 @@ function drawPics() { const list = room()?.pics ?? []; pics.hidden = !list.lengt
 
 // Lists behind the buttons.
 export function models() {
+  if (room()?.visit?.mac) return notice('Its own Mac chooses the model', 'dim');
   const set = (m) => () => call('model', { room: S.current, provider: m.provider, id: m.id }).catch(say), now = room()?.visit ? null : meta()?.model;
   const rowOf = (m, tone) => ({ name: m.name, also: m.provider, sq: now?.id === m.id && now.provider === m.provider ? 'ink' : tone, note: m.local ? 'This machine' : [m.window && `${count(m.window)} context`, m.in && `${money(m.in)} in, ${money(m.out)} out`].filter(Boolean).join('   '), run: set(m) });
   const { families, local, other } = S.models, rows = [];
@@ -156,6 +192,10 @@ export async function rewind() {
     openList({ id: 'rewind2', title: p.text, rows: [...(changed.length ? [{ name: 'Conversation and files', note: `${changed.length} ${changed.length === 1 ? 'file goes' : 'files go'} back`, run: go(true) }] : []), { name: 'Conversation', note: 'files stay as they are', run: go(false) }, { name: 'Cancel' }] });
   } })) });
 }
+export function relays() {
+  const now = meta()?.relay ?? null, all = { ask: ['Ask', 'Before another account goes on'], auto: ['Switch on its own', 'The next account goes on at once'], off: ['Stop', 'Wait until the limit is over'] };
+  openList({ id: 'relay', title: 'When an account reaches its limit in this session', at: [null, ...Object.keys(all)].indexOf(now), rows: [{ name: 'As in settings', note: all[S.settings.relay][0], how: null }, ...Object.entries(all).map(([how, [name, note]]) => ({ name, note, how }))].map((r) => ({ ...r, sq: r.how === now ? 'ink' : 'line', run: () => call('relay', { room: S.current, how: r.how }).catch(say) })).concat({ name: 'Order and limits', note: 'Settings', run: () => tell('page', 'accounts') }) });
+}
 const compact = () => call('compact', { room: S.current }).catch(say);
 
 export const COMMANDS = [
@@ -165,25 +205,28 @@ export const COMMANDS = [
   { name: '/rewind', note: 'Back to a checkpoint', run: rewind }, { name: '/compact', note: 'Fold older turns', run: compact }, { name: '/tasks', note: 'Background work', run: () => call('tasks', { room: S.current }).catch(say) },
   { name: '/changes', note: 'What changed on disk', run: () => tell('panel', 'changes') }, { name: '/context', note: 'What the model sees', run: () => tell('panel', 'context') }, { name: '/notes', note: 'What the project remembers', run: () => tell('panel', 'notes') },
   { name: '/usage', note: 'Tokens, price and time', run: () => tell('panel', 'usage') }, { name: '/ledger', note: 'What left this machine', run: () => tell('panel', 'ledger') }, { name: '/share', note: 'Work with others', run: () => tell('panel', 'people') }, { name: '/join', note: 'Enter a friend\'s session', run: (code) => tell('join', code) },
+  { name: '/limits', note: 'What happens at a limit', run: relays }, { name: '/schedule', note: 'Tasks for later', run: () => tell('page', 'schedule') },
   { name: '/new', note: 'New session', run: () => tell('new') }, { name: '/login', note: 'Sign in to a model', run: () => tell('page', 'models') }, { name: '/settings', note: 'Everything else', run: () => tell('page', 'general') },
 ];
 
 export function buttons() {
   const r = room(), m = r?.meta, v = r?.visit;
-  fill(modelBtn, v ? v.pays || 'Your model' : m?.model?.label ?? 'Choose a model');
+  fill(modelBtn, v && !v.mac ? v.pays || 'Your model' : m?.model?.label ?? 'Choose a model');
   modeBtn.hidden = effortBtn.hidden = !m || !!v; effortBtn.hidden ||= (m?.efforts.length ?? 0) < 2;
   if (m && !v) {
     fill(modeBtn, m.mode !== 'ask' && sq(MODE[m.mode]), cap(m.mode));
-    fill(effortBtn, !/^(off|minimal|max)$/.test(m.effort) && sq(EFFORT[m.effort]), h(`span.effort${m.effort === 'max' && S.settings.effects ? '.max' : ''}`, cap(m.effort)));
+    fill(effortBtn, !/^(off|minimal|agentic)$/.test(m.effort) && sq(EFFORT[m.effort]), h(`span.effort${m.effort === 'agentic' && S.settings.effects ? '.agentic' : ''}`, cap(m.effort)));
   }
-  box.classList.toggle('aurora', !!m && !v && m.effort === 'max' && m.efforts.includes('max') && !!S.settings.effects);
+  box.classList.toggle('aurora', !!m && !v && m.effort === 'agentic' && !!S.settings.effects);
   tell('extreme', !v && extreme(m) && !!S.settings.effects);
   for (const b of seg.children) { const now = b.dataset.level === S.level; b.classList.toggle('on', now); b.setAttribute('aria-checked', now); }
   const halt = busyEmpty(); send.replaceChildren(line(halt ? 'stop' : 'up')); send.setAttribute('aria-label', halt ? 'Stop' : 'Send'); send.disabled = !halt && !text.value.trim() && !r?.pics.length;
   fill(folder, m ? m.cwd.replace(S.home, '~') : 'Choose a folder');
+  hint();
   const c = m?.context; fill(used, c?.percent >= 80 && h('i.sq', { c: 'rose', style: 'display:inline-block;margin-right:8px;transform:translateY(-1px)' }), `${c?.percent ?? 0}%`);
 }
 export function showDock() { L = null; const r = room(); text.value = r?.draft ?? ''; grow(); drawPics(); draw(); fill(found); check(); text.focus(); }
 export const focus = () => text.focus();
+on('around', () => hint());
 on('meta', () => { buttons(); if (!L || meta()?.ask) draw(); });
 on('level settings models', () => { buttons(); check(); if (L?.id === 'model') models(); });

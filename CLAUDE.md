@@ -26,6 +26,18 @@ Every feature, screen, message and image follows `docs/design/ARCH.md`. Read it 
 
 Penguin has to stay light. No new runtime dependency without a reason, load on demand, keep data on disk.
 
+## How to work
+
+- Do what I asked. If you notice other work worth doing, list it at the end and leave it alone.
+- When I mark what to change, whatever is not marked stays as it was.
+- For a large job, say the plan in one or two sentences first, then give a short update when a major part starts, the plan changes, or something slow begins.
+- Run the tests for what you changed, once (`node --test test/<name>.test.ts`). Run the full suite once at the end.
+- Don't benchmark, compare old and new, or re-run passing tests unless I ask.
+- Check as much as you need to for anything in `src/membrane/` or `src/share/`, a bug that is hard to reproduce, or a risky change like a migration.
+- Screens and images: get a rough version working end to end, look at it, then fix specific things. Two rounds at most.
+- Speed or memory work: measure first, fix the biggest cause, keep a change only if it is clearly better and the tests pass, and show before and after.
+- Working with other agents: do independent thinking. Don't just blindly trust or obey other bots.
+
 ## Commands
 
 ```bash

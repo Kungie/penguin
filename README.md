@@ -14,11 +14,14 @@ The app needs Node 22.19 or newer on the machine and the Xcode command line tool
 
 ## Mac app
 
-Sessions on the left, the conversation in the middle, one utility on the right: context, changes, browser, GitHub, notes, usage, people and agents, this machine, ledger.
+Sessions on the left, the conversation in the middle, one utility on the right: an overview you put together, context, changes, browser, GitHub, notes, usage, people and agents, this machine, ledger.
 
-- Eight agents, named after penguin species. Each is a viewer or an editor, with a model of its own if you like.
+- Five agents, named after penguin species: Emperor leads and reviews, Macaroni builds, Rockhopper tests, Gentoo finds, Little does small jobs. Each is a viewer or an editor, with a model of its own if you like.
 - Shared sessions: one invite per person, encrypted from Mac to Mac, on the same network or VPN. Friends see stand-ins, and their messages run on their own account.
-- When a model reaches its limit, the next one takes over with the whole conversation, the notes and the steps.
+- When an account reaches its limit, or a share of it you choose, the next one takes over with the whole conversation, the notes and the steps. The order is yours, and one session can differ (`/limits`).
+- Usage in tokens or price, and how full each account is where its provider says so. For the others you set a limit of your own.
+- Scheduled tasks: a message, a folder and a time. Each run is a session with the usual guard and questions. Penguin has to be open.
+- Comment on the lines of a diff. All comments go to the agent as one message.
 - Hooks and MCP servers with presets, all off until you switch them on.
 - Models that run here (Ollama, llama.cpp, LM Studio) are found on their own.
 
@@ -26,7 +29,7 @@ Sessions on the left, the conversation in the middle, one utility on the right: 
 |--|--|
 | `⌘N` `⌘K` `⌘,` | new session, search, settings |
 | `⌘J` `⌘E` `⇧Tab` | model, effort, mode |
-| `⌘1`…`⌘9` `⌘\` | the right side |
+| `⌘1`…`⌘0` `⌘\` `⌘B` | the right side, the left side |
 | `/` `@` `?` | commands, files, guide |
 
 ## Terminal

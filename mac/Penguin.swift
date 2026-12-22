@@ -10,7 +10,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
 
   let black = NSColor(srgbRed: 12 / 255, green: 12 / 255, blue: 12 / 255, alpha: 1)
   var window: NSWindow!, stage = Stage(), screens: WKWebView!, pages: WKWebView?
-  var node: Process?, input = Pipe(), origin = "", working = 0, quitting = false, errors = "", watching: NSKeyValueObservation?
+  var node: Process?, input = Pipe(), origin = "", working = 0, quitting = false, noot: NSSound?, errors = "", watching: NSKeyValueObservation?
 
   func applicationDidFinishLaunching(_ note: Notification) {
     NSApp.appearance = NSAppearance(named: .darkAqua)
@@ -31,6 +31,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     window.titlebarAppearsTransparent = true; window.titleVisibility = .hidden; window.title = "Penguin"
     window.backgroundColor = black; window.minSize = NSSize(width: 820, height: 560); window.isReleasedWhenClosed = false; window.delegate = self
     window.tabbingMode = .disallowed
+    // An empty toolbar makes the title bar as high as the first row of the screens, so that the three buttons stand in it.
+    bar(true)
     stage.wantsLayer = true; stage.frame = window.contentLayoutRect
     window.contentView = stage
     screens.frame = stage.bounds; screens.autoresizingMask = [.width, .height]; stage.addSubview(screens)
@@ -40,6 +42,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     // Stays behind everything and does what the script says.
     window.setFrameAutosaveName(""); window.setFrame(NSRect(x: 100, y: 60, width: 1440, height: 900), display: true); window.orderBack(nil)
     Timer.scheduledTimer(withTimeInterval: 4, repeats: false) { _ in self.screens.callAsyncJavaScript(ProcessInfo.processInfo.environment["PENGUIN_SCRIPT"] ?? "", arguments: [:], in: nil, in: .page) { r in
+      let frame = self.window.contentView!.superview!, high = frame.bounds.height
+      for k in [NSWindow.ButtonType.closeButton, .zoomButton] { if let b = self.window.standardWindowButton(k) { let f = b.convert(b.bounds, to: nil); print("button", f.minX, f.maxX, "middle", high - f.midY) } }
+      for x in [120.0, 190, 400] { print("under the pointer at", x, frame.hitTest(NSPoint(x: x, y: high - 26)).map { String(describing: type(of: $0)) } ?? "nothing") }
       print(r); fflush(stdout)
       for (view, name) in [(self.screens, "screens"), (self.pages, "pages")] { view?.takeSnapshot(with: nil) { image, _ in if let t = image?.tiffRepresentation, let png = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) { try? png.write(to: URL(fileURLWithPath: NSTemporaryDirectory() + "penguin-\(name).png")) } } }
     } }
@@ -105,6 +110,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
   func windowShouldClose(_ sender: NSWindow) -> Bool { if working > 0 { sender.orderOut(nil); return false }; NSApp.terminate(nil); return false }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool { window.makeKeyAndOrderFront(nil); return true }
   func windowDidBecomeKey(_ notification: Notification) { NSApp.dockTile.badgeLabel = nil }
+  func bar(_ on: Bool) { window.toolbar = on ? NSToolbar() : nil; window.toolbarStyle = .unified; window.titlebarSeparatorStyle = .none }
+  // In full screen the three buttons are gone, and the toolbar would be a grey band.
+  func windowWillEnterFullScreen(_ n: Notification) { bar(false); screens.evaluateJavaScript("window.penguin?.full(true)") }
+  func windowDidExitFullScreen(_ n: Notification) { bar(true); screens.evaluateJavaScript("window.penguin?.full(false)") }
   func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
   // What the screens ask of the window.
@@ -116,6 +125,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     case "copy": NSPasteboard.general.clearContents(); NSPasteboard.general.setString(m["text"] as? String ?? "", forType: .string)
     case "log": FileHandle.standardError.write(Data("\(m["text"] as? String ?? "")\n".utf8))
     case "busy": working = m["count"] as? Int ?? 0
+    case "sound": if let s = m["data"] as? String, s.count < 200_000, let d = Data(base64Encoded: s), let sound = NSSound(data: d) { noot?.stop(); sound.volume = 0.5; noot = sound; sound.play() }
     case "attention": if !NSApp.isActive || !window.isKeyWindow { NSApp.requestUserAttention(.informationalRequest); NSApp.dockTile.badgeLabel = "1" }
     case "folder":
       let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.prompt = "Choose"

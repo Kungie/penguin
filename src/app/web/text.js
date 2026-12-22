@@ -1,5 +1,6 @@
 // Markdown to elements. What a model writes is text and never becomes HTML.
-import { call, h } from './kit.js';
+import { call, h, isMac, native } from './kit.js';
+import { parse } from './marks.js';
 
 const web = (url) => { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.href : null; } catch { return null; } };
 export const link = (url, text = url) => { const to = web(url); return to ? h('a', { href: to, title: to, onclick(e) { e.preventDefault(); void call('outside', { url: to }).catch(() => {}); } }, text) : text; };
@@ -32,7 +33,7 @@ export function markdown(text) {
     if (fence) {
       const body = []; i++;
       while (i < lines.length && !lines[i].trim().startsWith(fence[1])) body.push(lines[i++]);
-      i++; root.append(h('pre', body.join('\n'))); continue;
+      i++; root.append(code(body.join('\n'))); continue;
     }
     const head = /^(#{1,6})\s+(.*)$/.exec(l);
     if (head) { root.append(h(`h${Math.min(3, head[1].length)}`, inline(head[2].replace(/\s#+$/, '')))); i++; continue; }
@@ -65,18 +66,15 @@ export function markdown(text) {
   return root;
 }
 
-/** Lines with - and + in front, or a git diff. */
-export function diff(text) {
-  const el = h('div.diff');
-  let head = true;
-  for (const l of text.split('\n')) {
-    if (/^(diff --git|index |--- |\+\+\+ |new file|deleted file|similarity|rename |old mode|new mode)/.test(l) && head) continue;
-    if (l.startsWith('@@')) { head = false; el.append(h('div.at', l.replace(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@ ?(.*)$/, 'line $1  $2'))); continue; }
-    if (l.startsWith('diff --git')) { head = true; continue; }
-    el.append(h(l.startsWith('+') ? 'div.add' : 'div', l || ' '));
-  }
-  return el;
+const copy = (words) => (isMac ? native('copy', { text: words }) : navigator.clipboard.writeText(words));
+/** Code in the font that colors it. */
+export function code(words) {
+  const b = h('button.link.copy', { onclick() { void copy(words); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1200); } }, 'Copy');
+  return h('div.code', h('pre', words), b);
 }
+
+/** Lines with - and + in front, or a git diff. One child for each line that `parse` gives. */
+export const diff = (text) => h('div.diff', parse(text).map((l) => (l.at ? h('div.at', l.text) : h(l.sign ? `div.${l.sign === '+' ? 'add' : 'cut2'}` : 'div', { 'data-sign': l.sign }, l.text || ' '))));
 /** The changed part of an edit, without the lines both sides share at the ends. */
 export function edits(list) {
   return list.map(({ oldText = '', newText = '' }) => {

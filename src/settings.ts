@@ -4,32 +4,35 @@ import { join } from 'node:path';
 import { HOME } from './state.ts';
 
 type Choice = { value: string; label: string };
-export type Spec = { key: string; page: string; group?: string; label: string; help?: string; kind: 'choice' | 'switch' | 'text' | 'number'; options?: Choice[]; def: string | boolean | number; min?: number; max?: number };
+export type Spec = { key: string; page: string; group?: string; label: string; help?: string; kind: 'choice' | 'switch' | 'text' | 'number' | 'order'; options?: Choice[]; def: string | boolean | number; min?: number; max?: number };
 
 const c = (...pairs: string[]): Choice[] => pairs.map((p) => { const [value, label] = p.split(':'); return { value: value!, label: label ?? value! }; });
 const ASK = c('ask:Ask', 'allow:Allow'), ASK_OFF = c('ask:Ask', 'allow:Allow', 'off:Off');
 export const FAMILY_IDS = ['claude', 'chatgpt', 'gemini', 'local'] as const;
-export const BIRDS = ['emperor', 'adelie', 'gentoo', 'chinstrap', 'rockhopper', 'macaroni', 'king', 'little'] as const;
+export const BIRDS = ['emperor', 'little', 'gentoo', 'rockhopper', 'macaroni'] as const;
 export type Bird = (typeof BIRDS)[number];
-const EDITORS = new Set(['emperor', 'adelie', 'rockhopper', 'macaroni']);
-const names: Record<string, string> = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', local: 'Local', emperor: 'Emperor', adelie: 'Adélie', gentoo: 'Gentoo', chinstrap: 'Chinstrap', rockhopper: 'Rockhopper', macaroni: 'Macaroni', king: 'King', little: 'Little' };
+const EDITORS = new Set(['emperor', 'rockhopper', 'macaroni']);
+/** Every account that can answer, in the order in which they take over. A provider with a plan and a key is two accounts. */
+export const ACCOUNTS: Record<string, string> = { anthropic: 'Claude', 'openai-codex': 'ChatGPT plan', openai: 'OpenAI key', 'google-ai-ultra': 'Gemini plan', google: 'Gemini key', local: 'This machine' };
+const names: Record<string, string> = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', local: 'Local', emperor: 'Emperor', little: 'Little', gentoo: 'Gentoo', rockhopper: 'Rockhopper', macaroni: 'Macaroni' };
 
 export const SPEC: Spec[] = [
   { key: 'name', page: 'profile', label: 'Name', help: 'Shown to people in a shared session', kind: 'text', def: 'Me' },
   { key: 'bird', page: 'profile', label: 'Penguin', kind: 'choice', options: BIRDS.map((b) => ({ value: b, label: names[b]! })), def: 'emperor' },
+  { key: 'tone', page: 'profile', label: 'Color', kind: 'choice', options: c('ink:White', 'cloud:Amber', 'mask:Blue', 'local:Green', 'violet:Violet', 'rose:Rose'), def: 'ink' },
 
   { key: 'startMode', page: 'general', label: 'New sessions start in', kind: 'choice', options: c('ask:Ask', 'auto:Auto', 'plan:Plan'), def: 'ask' },
-  { key: 'sound', page: 'general', label: 'Sound when done', help: 'Only when the window is in the background', kind: 'switch', def: false },
+  { key: 'sound', page: 'general', label: 'Sound', help: 'Two noots when it is done, one when it waits for you', kind: 'choice', options: c('on:Always', 'back:In the background', 'off:Never'), def: 'on' },
   { key: 'motion', page: 'general', label: 'Reduce motion', kind: 'switch', def: false },
-  { key: 'effects', page: 'general', label: 'Effects at the extremes', help: 'Aurora at max effort, snow when everything is at its limit', kind: 'switch', def: true },
+  { key: 'effects', page: 'general', label: 'Effects at the extremes', help: 'Aurora at agentic effort, snow when everything is at its limit', kind: 'switch', def: true },
   { key: 'textSize', page: 'general', label: 'Text size', kind: 'choice', options: c('13:Small', '14:Normal', '16:Large'), def: '14' },
 
   ...FAMILY_IDS.slice(0, 3).map((f): Spec => ({ key: `allow.${f}`, page: 'models', group: 'What each provider may get', label: names[f]!, kind: 'choice', options: c('off:Nothing', 'mask:Masked only', 'cloud:Masked or as written'), def: 'cloud' })),
-  { key: 'relay', page: 'models', group: 'When a limit is reached', label: 'Switch to the next model', help: 'The conversation, notes and steps go along', kind: 'choice', options: c('ask:Ask', 'auto:On its own', 'off:Stop'), def: 'ask' },
-  { key: 'relay.first', page: 'models', group: 'When a limit is reached', label: 'First', kind: 'choice', options: FAMILY_IDS.map((f) => ({ value: f, label: names[f]! })), def: 'claude' },
-  { key: 'relay.second', page: 'models', group: 'When a limit is reached', label: 'Then', kind: 'choice', options: FAMILY_IDS.map((f) => ({ value: f, label: names[f]! })), def: 'chatgpt' },
-  { key: 'relay.third', page: 'models', group: 'When a limit is reached', label: 'Then', kind: 'choice', options: FAMILY_IDS.map((f) => ({ value: f, label: names[f]! })), def: 'gemini' },
-  { key: 'relay.last', page: 'models', group: 'When a limit is reached', label: 'Last', kind: 'choice', options: FAMILY_IDS.map((f) => ({ value: f, label: names[f]! })), def: 'local' },
+  { key: 'relay', page: 'accounts', label: 'When an account reaches its limit', help: 'The conversation, notes and steps go along', kind: 'choice', options: c('ask:Ask', 'auto:Switch on its own', 'off:Stop'), def: 'ask' },
+  { key: 'relay.at', page: 'accounts', label: 'Switch at', help: 'Before the limit, so that no answer is cut off. Needs an account that tells how much is used', kind: 'choice', options: c('100:The limit', '95:95%', '90:90%', '80:80%'), def: '100' },
+  { key: 'relay.back', page: 'accounts', label: 'Go back when the limit is over', help: 'Before your next message', kind: 'switch', def: false },
+  { key: 'relay.order', page: 'accounts', label: 'Order', kind: 'order', options: Object.entries(ACCOUNTS).map(([value, label]) => ({ value, label })), def: Object.keys(ACCOUNTS).join() },
+  ...FAMILY_IDS.slice(0, 3).map((f): Spec => ({ key: `budget.${f}`, page: 'accounts', group: 'Your own limit for seven days, in million tokens', label: names[f]!, help: '0 is none', kind: 'number', def: 0, min: 0, max: 100_000 })),
 
   { key: 'may.outside', page: 'permissions', group: 'Files', label: 'Read outside the folder', kind: 'choice', options: ASK_OFF, def: 'ask' },
   { key: 'may.edit', page: 'permissions', group: 'Files', label: 'Change files in the folder', help: 'In ask mode', kind: 'choice', options: ASK, def: 'ask' },
@@ -41,6 +44,7 @@ export const SPEC: Spec[] = [
   ...BIRDS.flatMap((b): Spec[] => [
     { key: `agent.${b}`, page: 'agents', group: names[b]!, label: 'Rights', kind: 'choice', options: c('viewer:Viewer', 'editor:Editor', 'off:Off'), def: EDITORS.has(b) ? 'editor' : 'viewer' },
     { key: `agent.${b}.model`, page: 'agents', group: names[b]!, label: 'Model', kind: 'choice', options: [{ value: 'same', label: 'Same as the session' }, ...FAMILY_IDS.map((f) => ({ value: f, label: names[f]! }))], def: 'same' },
+    { key: `agent.${b}.effort`, page: 'agents', group: names[b]!, label: 'Effort', help: 'The nearest one the model has', kind: 'choice', options: c('same:Same effort', 'low:Low', 'medium:Medium', 'high:High', 'xhigh:Xhigh', 'max:Max'), def: 'same' },
   ]),
 
   { key: 'share.role', page: 'sharing', label: 'New people join as', kind: 'choice', options: c('viewer:Viewer', 'editor:Editor'), def: 'viewer' },
@@ -48,18 +52,31 @@ export const SPEC: Spec[] = [
   { key: 'share.backup', page: 'sharing', label: 'When a friend\'s limit is reached', kind: 'choice', options: c('ask:Ask me', 'host:Use my account', 'stop:Stop'), def: 'ask' },
   { key: 'share.real', page: 'sharing', label: 'Friends see personal data', help: 'Off: they see stand-ins, like the model does', kind: 'switch', def: false },
 
+  { key: 'huddle.view', page: 'context', label: 'Context is drawn as', kind: 'choice', options: c('arches:Arches', 'bar:Bar'), def: 'arches' },
   { key: 'huddle.fold', page: 'context', label: 'Fold old tool output from', help: 'Share of the context in use. Folded output can be read again', kind: 'number', def: 35, min: 5, max: 90 },
   { key: 'huddle.near', page: 'context', label: 'Turns kept word for word', kind: 'number', def: 6, min: 2, max: 50 },
+
+  { key: 'usage.unit', page: 'usage', label: 'Show', kind: 'choice', options: c('tokens:Tokens', 'price:Price'), def: 'tokens' },
 ];
 
 const FILE = join(HOME, 'settings.json');
 const byKey = new Map(SPEC.map((s) => [s.key, s]));
 let values: Record<string, unknown> = {};
 try { values = JSON.parse(readFileSync(FILE, 'utf8')) ?? {}; } catch { /* first start */ }
+// The order used to be four families in four settings.
+if (values['relay.first'] && !values['relay.order']) {
+  const of: Record<string, string[]> = { claude: ['anthropic'], chatgpt: ['openai-codex', 'openai'], gemini: ['google-ai-ultra', 'google'], local: ['local'] };
+  const old = ['relay.first', 'relay.second', 'relay.third', 'relay.last'].flatMap((k) => of[String(values[k])] ?? []);
+  values['relay.order'] = [...new Set([...old, ...Object.keys(ACCOUNTS)])].join();
+}
+
+/** An order names every account once. A minus in front leaves one out. */
+export const orderOf = (v: string) => v.split(',').map((x) => ({ id: x.replace(/^-/, ''), on: !x.startsWith('-') }));
 
 function fits(spec: Spec, v: unknown) {
   if (spec.kind === 'switch') return typeof v === 'boolean';
   if (spec.kind === 'number') return typeof v === 'number' && Number.isFinite(v) && v >= spec.min! && v <= spec.max!;
+  if (spec.kind === 'order') return typeof v === 'string' && orderOf(v).map((x) => x.id).sort().join() === spec.options!.map((o) => o.value).sort().join();
   if (spec.kind === 'choice') return spec.options!.some((o) => o.value === v);
   return typeof v === 'string' && /^[^\x00-\x1f]{1,40}$/.test(v);
 }

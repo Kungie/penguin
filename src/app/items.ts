@@ -18,10 +18,11 @@ function subject(tool: string, a: any = {}) {
 }
 export function toolItem(call: any): Extract<Item, { kind: 'tool' }> {
   const a = call.arguments ?? {};
-  const input = call.name === 'edit' ? { edits: (Array.isArray(a.edits) ? a.edits : [a]).map((e: any) => ({ oldText: cut(e.oldText, OUT), newText: cut(e.newText, OUT) })) } : call.name === 'write' ? { content: cut(a.content, OUT) } : call.name === 'agent' ? { who: a.who, task: cut(a.task, 1000) } : call.name === 'bash' ? { command: cut(a.command, OUT) } : {};
+  const input = call.name === 'edit' ? { edits: (Array.isArray(a.edits) ? a.edits : [a]).map((e: any) => ({ oldText: cut(e.oldText, OUT), newText: cut(e.newText, OUT) })) } : call.name === 'write' ? { content: cut(a.content, OUT) } : call.name === 'agent' ? { who: a.who, task: cut(a.task, 1000) } : call.name === 'bash' ? { command: cut(a.command, OUT) } : call.name === 'show' ? { title: cut(a.title, 200), why: cut(a.why, 1000) } : {};
   return { id: call.id, kind: 'tool', tool: call.name, on: subject(call.name, a), input, state: 'run', out: '' };
 }
-export function result(item: Extract<Item, { kind: 'tool' }>, content: any, error: boolean): Item {
+export function result(item: Extract<Item, { kind: 'tool' }>, content: any, error: boolean, details?: any): Item {
+  if (item.tool === 'show' && !error && typeof details?.code === 'string') return { ...item, state: 'ok', input: { ...item.input, from: details.from, code: cut(details.code, OUT * 2) } };
   const text = textOf(content);
   return { ...item, state: error ? 'error' : 'ok', out: text.slice(0, OUT), ...(text.length > OUT && { more: true }) };
 }
@@ -44,7 +45,7 @@ export function entryItems(entry: any, known: (id: string) => Item | undefined):
   const m = entry.message;
   if (m.role === 'user') { const { who, text } = unsign(textOf(m.content)); return [{ id: entry.id, kind: 'you', text, ...(who && { who }), ...(Array.isArray(m.content) && { images: m.content.filter((b: any) => b.type === 'image').length }), at: m.timestamp }]; }
   if (m.role === 'assistant') return [...blocks(m, entry.id), ...(m.stopReason === 'error' ? [{ id: `${entry.id}.e`, kind: 'note' as const, text: m.errorMessage || 'The model stopped with an error', tone: 'error' as const }] : m.stopReason === 'aborted' ? [{ id: `${entry.id}.e`, kind: 'note' as const, text: 'Stopped' }] : [])];
-  if (m.role === 'toolResult') { const item = known(m.toolCallId); return item?.kind === 'tool' ? [result(item, m.content, m.isError)] : []; }
+  if (m.role === 'toolResult') { const item = known(m.toolCallId); return item?.kind === 'tool' ? [result(item, m.content, m.isError, m.details)] : []; }
   if (m.role === 'bashExecution') return [{ id: entry.id, kind: 'tool', tool: 'bash', on: m.command, input: { command: m.command }, state: m.exitCode ? 'error' : 'ok', out: String(m.output ?? '').slice(0, OUT) }];
   return [];
 }

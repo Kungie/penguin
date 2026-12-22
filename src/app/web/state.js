@@ -1,7 +1,7 @@
 // What the window knows. Screens read it and redraw their part when told.
 export const S = {
-  spec: [], settings: {}, level: 'Mask', seen: [], folders: [], last: null, home: '', models: { families: [], local: [], other: [] }, sessions: [],
-  rooms: new Map(), current: null, panel: 'context', open: true, page: null,
+  spec: [], settings: {}, level: 'Mask', seen: [], folders: [], last: null, home: '', models: { families: [], local: [], other: [] }, sessions: [], limits: [], tasks: [], devices: { name: '', off: false, macs: [] }, around: new Map(), marks: new Map(), ends: new Map(),
+  rooms: new Map(), current: null, panel: 'mine', open: true, page: null, mine: ['steps', 'context', 'limits', 'changes', 'agents'], width: 340, left: true, near: 248, shut: [],
 };
 export const room = () => S.rooms.get(S.current);
 export const meta = () => room()?.meta;
@@ -17,4 +17,4 @@ export function keep(whole) {
   S.rooms.set(id, r);
   return r;
 }
-export const extreme = (m) => !!m && m.effort === 'max' && m.mode === 'auto' && S.level === 'Cloud';
+export const extreme = (m) => !!m && m.effort === 'agentic' && m.mode === 'auto' && S.level === 'Cloud';

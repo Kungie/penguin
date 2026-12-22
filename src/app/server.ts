@@ -4,31 +4,38 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
-import { extname, join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import { ModelRuntime, SessionManager } from '@earendil-works/pi-coding-agent';
 import { list as notesOf, readNote, saveNote } from '../context/rookery.ts';
 import { familyOf, PREFERRED, PROVIDERS, type Family } from '../family.ts';
 import { onAgents } from '../features/agents.ts';
 import { hooks, saveHooks } from '../features/hooks.ts';
-import { rests } from '../features/relay.ts';
 import { saveServer, servers } from '../features/mcp.ts';
+import { setRelay } from '../features/relay.ts';
 import { onSteps } from '../features/steps.ts';
 import { onTouch } from '../features/together.ts';
 import { recent } from '../ledger.ts';
+import { onLimits, rests, restsUntil, windowsOf } from '../limits.ts';
 import { discover, look, machine } from '../local.ts';
 import { tally, Vault } from '../membrane/detect.ts';
 import { isLocal } from '../membrane/guard.ts';
-import { all, get, set, SPEC } from '../settings.ts';
+import { ACCOUNTS, all, get, orderOf, set, SPEC } from '../settings.ts';
+import { Devices } from '../share/devices.ts';
 import { Guest } from '../share/guest.ts';
 import * as share from '../share/host.ts';
 import { HOME, LEVELS, MODES, state, type Level, type Mode } from '../state.ts';
-import { summary } from '../usage.ts';
+import { budget, summary } from '../usage.ts';
+import { lastProvider, look as search, type Place } from './find.ts';
+import { papers, readPaper, removePaper, trash, writePaper } from './papers.ts';
 import * as project from './project.ts';
 import { agentDir, Room } from './room.ts';
+import { Schedule } from './schedule.ts';
 
 const WEB = new URL('./web/', import.meta.url);
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
 const KEEP_OPEN = 4;
+/** What the overview on the right can hold. */
+const WIDGETS = ['steps', 'context', 'limits', 'usage', 'changes', 'agents', 'people', 'notes', 'schedule', 'local', 'ledger'];
 
 export async function serve(port = 0) {
   const key = process.env.PENGUIN_KEY || randomBytes(24).toString('base64url');
@@ -38,15 +45,18 @@ export async function serve(port = 0) {
 
   const windows = new Set<ServerResponse>(), rooms = new Map<string, Room>(), visits = new Map<string, Guest>();
   const send = (event: object) => { const data = `${JSON.stringify(event)}\n`; for (const w of windows) w.write(data); };
-  const wasBusy = new Set<string>();
+  const wasBusy = new Set<string>(), stale = new Set<string>();
+  /** The files that go with every request changed: rooms read them again, a busy one when it is done. */
+  const reread = async () => { for (const r of rooms.values()) if (r.busy) stale.add(r.id); else await r.session.reload().catch(() => {}); };
   const emit = (event: any) => {
     const room = rooms.get(event.room);
     if (event.type === 'meta' && room) {
       event = { ...event, meta: { ...event.meta, people: share.people(room), waits: share.waits(room) } };
-      if (wasBusy.has(room.id) && !event.meta.busy) { wasBusy.delete(room.id); setTimeout(() => { if (!room.busy) share.nextWaiting(room); }, 50); }
+      if (wasBusy.has(room.id) && !event.meta.busy) { wasBusy.delete(room.id); tellLimits(); setTimeout(async () => { if (room.busy) return; if (stale.delete(room.id)) await room.session.reload().catch(() => {}); if (!room.busy) share.nextWaiting(room); }, 50); }
       if (event.meta.busy) wasBusy.add(room.id);
     }
     send(event);
+    if (event.type === 'meta') devices.touch();
     if (room && event.type !== 'notice') share.pass(room, event);
   };
   share.onPeople((room) => { room.touch(); share.tellPeople(room); });
@@ -68,9 +78,23 @@ export async function serve(port = 0) {
     };
   }
 
+  /** Every account in the order in which they take over, with what is used of it. */
+  async function limits() {
+    const list = usable(), said = new Set<string>();
+    return Promise.all(orderOf(get('relay.order')).map(async ({ id, on }) => {
+      const family = familyOf(id), ready = list.some((m) => (id === 'local' ? isLocal(m) : m.provider === id)), own = ready && family && !said.has(family);
+      if (own) said.add(family);
+      return { id, on, name: ACCOUNTS[id], family, ready, plan: ready && id !== 'local' && runtime.isUsingOAuth(id), rest: restsUntil(id), windows: windowsOf(id), budget: own ? await budget(family) ?? null : null };
+    }));
+  }
+  let telling: NodeJS.Timeout | undefined;
+  const tellLimits = () => { telling ??= setTimeout(() => { telling = undefined; void limits().then((l) => send({ type: 'limits', limits: l })); }, 200); };
+  onLimits.add(tellLimits);
+
   const need = (id: unknown): Room => { const r = rooms.get(String(id)); if (!r) throw new Error('That session is not open'); r.used = Date.now(); return r; };
   const whole = (r: Room) => ({ meta: { ...r.meta(), people: share.people(r), waits: share.waits(r) }, items: [...r.items.values()], live: r.live });
   const dir = (cwd: unknown) => { const d = String(cwd ?? ''); if (!d.startsWith('/') || !existsSync(d) || !statSync(d).isDirectory()) throw new Error('That folder is not there'); return d; };
+  const at = (a: any) => rooms.get(String(a.room))?.cwd ?? dir(a.cwd);
   const where = (a: any) => { const r = rooms.get(String(a.room)); if (r) return r.cwd; throw new Error('That session is not open'); };
 
   async function openRoom(at: { cwd: string; file?: string }) {
@@ -82,6 +106,15 @@ export async function serve(port = 0) {
     while (idle.length && rooms.size > KEEP_OPEN) { const r = idle.shift()!; rooms.delete(r.id); await r.close(); send({ type: 'closed', room: r.id }); }
     return room;
   }
+
+  const schedule = new Schedule(async (t, opened) => {
+    const room = await openRoom({ cwd: dir(t.cwd) });
+    room.session.setSessionName(t.name); room.mode(t.mode);
+    send({ type: 'room', ...whole(room) }); opened(room.id);
+    await room.send(t.prompt);
+    const last: any = room.session.messages.findLast((m) => m.role === 'assistant');
+    if (last?.stopReason === 'error' || last?.stopReason === 'aborted') throw new Error(last.errorMessage || 'Stopped');
+  }, () => send({ type: 'schedule', tasks: schedule.list }));
 
   // Sign-in: pi does it, the window shows its questions.
   let signing: { stop: AbortController; answer?: (v: string) => void; refuse?: (e: Error) => void } | undefined;
@@ -108,7 +141,7 @@ export async function serve(port = 0) {
   const openOutside = (url: string) => { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) throw new Error('Only web addresses'); execFile('/usr/bin/open', [u.href], () => {}); };
 
   const STATE = join(HOME, 'app.json');
-  let kept: { seen: string[]; last?: string; folders: string[]; model?: { provider: string; id: string } } = { seen: [], folders: [] };
+  let kept: { seen: string[]; last?: string; folders: string[]; model?: { provider: string; id: string }; layout?: { mine: string[]; width: number; left: boolean; near: number; shut: string[] } } = { seen: [], folders: [] };
   try { kept = { ...kept, ...JSON.parse(readFileSync(STATE, 'utf8')) }; } catch { /* first start */ }
   chosen = kept.model;
   const keep = (o: Partial<typeof kept>) => { kept = { ...kept, ...o }; mkdirSync(HOME, { recursive: true, mode: 0o700 }); writeFileSync(STATE, JSON.stringify(kept), { mode: 0o600 }); };
@@ -118,12 +151,21 @@ export async function serve(port = 0) {
   async function sessions() {
     const list = await SessionManager.listAll();
     known = new Map(list.map((s) => [s.id, { file: s.path, cwd: s.cwd }]));
-    return list.filter((s) => s.messageCount && s.cwd).sort((a, b) => +b.modified - +a.modified).slice(0, 300).map((s) => ({ id: s.id, title: s.name ?? s.firstMessage.replace(/^From [^\n]*:\n/, '').split('\n')[0]!.slice(0, 60), cwd: s.cwd, at: +s.modified }));
+    places = list.filter((s) => s.messageCount && s.cwd).sort((a, b) => +b.modified - +a.modified).map((s) => ({ id: s.id, title: titleOf(s), cwd: s.cwd, at: +s.modified, file: s.path }));
+    return Promise.all(places.slice(0, 300).map(async ({ file, ...s }) => {
+      // Who answered last is at the end of the file; it is read again only when the file changed.
+      const old = payers.get(s.id), by = old?.at === s.at ? old.by : await lastProvider(file).then((p) => (p ? familyOf(p) : undefined)); payers.set(s.id, { at: s.at, by });
+      return { ...s, by };
+    }));
   }
+  const titleOf = (s: { name?: string; firstMessage: string }) => s.name ?? s.firstMessage.replace(/^From [^\n]*:\n/, '').split('\n')[0]!.slice(0, 60);
+  let places: Place[] = [], hunt = 0; const payers = new Map<string, { at: number; by?: Family }>();
 
   const calls: Record<string, (a: any) => unknown> = {
-    async boot() { return { spec: SPEC, settings: all(), level: state.level, seen: kept.seen, folders: kept.folders.filter(existsSync), last: kept.last && existsSync(kept.last) ? kept.last : null, home: homedir(), models: models(), sessions: await sessions(), rooms: [...rooms.values()].map(whole), visits: [...visits.values()].map((g) => ({ visit: g.visit, items: [...g.items.values()], live: g.live })) }; },
+    async boot() { return { spec: SPEC, settings: all(), level: state.level, seen: kept.seen, folders: kept.folders.filter(existsSync), last: kept.last && existsSync(kept.last) ? kept.last : null, home: homedir(), models: models(), limits: await limits(), tasks: schedule.list, devices: devices.list(), layout: kept.layout ?? null, sessions: await sessions(), rooms: [...rooms.values()].map(whole), visits: [...visits.values()].map((g) => ({ visit: g.visit, items: [...g.items.values()], live: g.live })) }; },
     sessions,
+    // A new search ends the one before it.
+    search(a) { const mine = ++hunt; return search(String(a.q ?? '').slice(0, 200), places, () => mine === hunt); },
     async new(a) { const cwd = dir(a.cwd); remember(cwd); return whole(await openRoom({ cwd })); },
     async open(a) {
       const open = rooms.get(a.id); if (open) { open.used = Date.now(); return whole(open); }
@@ -135,8 +177,7 @@ export async function serve(port = 0) {
       if (!known.has(a.id)) await sessions();
       const s = known.get(a.id), r = rooms.get(a.id);
       if (r) { share.revokeAll(r); rooms.delete(r.id); await r.close(); }
-      const script = ['-e', 'on run a', '-e', 'tell application "Finder" to delete (POSIX file (item 1 of a) as alias)', '-e', 'end run'];
-      if (s && existsSync(s.file)) await new Promise<void>((ok, no) => execFile(existsSync('/usr/bin/trash') ? '/usr/bin/trash' : '/usr/bin/osascript', [...(existsSync('/usr/bin/trash') ? [] : script), s.file], (e) => (e ? no(new Error('It could not be moved to the Trash')) : ok())));
+      if (s && existsSync(s.file)) await trash(s.file);
       return sessions();
     },
     rename(a) { const r = need(a.room); r.session.setSessionName(String(a.name).trim().slice(0, 80)); r.touch(); },
@@ -153,6 +194,8 @@ export async function serve(port = 0) {
     async level(a) {
       if (!LEVELS.includes(a.level)) throw new Error('No such level');
       state.setLevel(a.level as Level); send({ type: 'level', level: state.level });
+      if (a.level === 'Local') leaveMac();
+      await devices.sync(); send({ type: 'devices', devices: devices.list() });
       const r = rooms.get(a.room);
       if (a.level !== 'Local' || !r || (r.session.model && isLocal(r.session.model))) return;
       await discover(runtime);
@@ -167,20 +210,49 @@ export async function serve(port = 0) {
     login(a) { void login(String(a.provider), a.kind === 'key' ? 'api_key' : 'oauth'); },
     loginAnswer(a) { signing?.answer?.(String(a.value ?? '')); }, loginStop() { signing?.stop.abort(); signing?.refuse?.(new Error('Stopped')); signing = undefined; },
     async logout(a) { await runtime.logout(String(a.provider)); await runtime.refresh({ allowNetwork: false }); send({ type: 'models', models: models() }); for (const r of rooms.values()) r.touch(); },
-    set(a) { set(String(a.key), a.value); send({ type: 'settings', settings: all() }); send({ type: 'models', models: models() }); for (const r of rooms.values()) if (share.shared(r)) { r.touch(); share.tellPeople(r); } },
+    set(a) { set(String(a.key), a.value); send({ type: 'settings', settings: all() }); send({ type: 'models', models: models() }); tellLimits(); for (const r of rooms.values()) if (share.shared(r)) { r.touch(); share.tellPeople(r); } },
+    limits, relay(a) { const r = need(a.room); if (![null, 'ask', 'auto', 'off'].includes(a.how)) throw new Error('No such choice'); setRelay(r.session.sessionManager, a.how ?? undefined); r.touch(); },
+    layout(a) { keep({ layout: { mine: [...new Set<string>(a.mine)].filter((w) => WIDGETS.includes(w)), width: Math.round(Math.max(300, Math.min(560, Number(a.width) || 340))), left: a.left !== false, near: Math.round(Math.max(200, Math.min(420, Number(a.near) || 248))), shut: (Array.isArray(a.shut) ? a.shut : []).filter((f: unknown) => typeof f === 'string').slice(-60) } }); },
+    schedule: () => schedule.list, scheduleSave(a) { return schedule.save({ ...a, cwd: dir(a.cwd) }); }, scheduleRemove: (a) => schedule.remove(a.id), scheduleRun: (a) => schedule.run(a.id),
+    async around(a) { const cwd = where(a), c = await project.changes(cwd).catch(() => null); return { branch: c?.branch ?? '', changed: c?.files.length ?? 0, core: !!readNote(cwd, 'core.md')?.trim() }; },
     seen(a) { keep({ seen: a.reset ? [] : [...new Set([...kept.seen, String(a.id).slice(0, 40)])] }); },
     usage: (a) => summary(a.days === 7 ? 7 : 30, a.room ? String(a.room) : undefined), ledger: () => recent(300),
     async local() { const found = await discover(runtime); send({ type: 'models', models: models() }); return { servers: found, machine: await machine() }; }, async watch() { return { servers: await look(), machine: await machine() }; },
     notes: (a) => notesOf(where(a)), note: (a) => readNote(where(a), String(a.file)) ?? '', saveNote(a) { saveNote(where(a), String(a.title), String(a.text)); return notesOf(where(a)); },
+    papers(a) { const cwd = at(a), r = rooms.get(String(a.room)); return { cwd, list: papers(cwd, agentDir), now: r?.session.systemPrompt ?? '' }; },
+    paper: (a) => readPaper(at(a), agentDir, String(a.path)),
+    async savePaper(a) { const when = writePaper(at(a), agentDir, String(a.path), String(a.text ?? ''), Number(a.at) || 0); await reread(); return { at: when }; },
+    async removePaper(a) { await removePaper(at(a), agentDir, String(a.path)); await reread(); },
     changes: (a) => project.changes(where(a)), diff: (a) => project.diff(where(a), String(a.file)), pulls: (a) => project.pulls(where(a)), files: (a) => project.files(where(a), String(a.query ?? '').slice(0, 200)),
     hooks: () => hooks(), saveHooks(a) { saveHooks(a.hooks); return hooks(); },
     mcp: () => servers(), async saveMcp(a) { saveServer(a); for (const r of rooms.values()) if (!r.busy) await r.session.reload().catch(() => {}); return servers(); },
     invite: (a) => share.invite(need(a.room), a.role === 'editor' ? 'editor' : 'viewer'), revoke(a) { share.revoke(String(a.id)); }, role(a) { share.setRole(String(a.id), a.role === 'editor' ? 'editor' : 'viewer'); },
     async join(a) { const g = new Guest(String(a.code), runtime, mine as any, send); if (visits.has(g.id)) throw new Error('You are already there'); visits.set(g.id, g); try { await g.join(); } catch (e) { visits.delete(g.id); throw e; } return { id: g.id }; },
+    devices() { void devices.sync(); return devices.list(); }, deviceCode: () => devices.code(), async devicePair(a) { await devices.pair(String(a.code ?? '').slice(0, 4000)); return devices.list(); }, deviceRemove(a) { devices.remove(String(a.id)); return devices.list(); },
+    async deviceOpen(a) {
+      const id = String(a.id), mac = devices.list().macs.find((m) => m.id === id);
+      const g = new Guest(await devices.open(id, String(a.session)), runtime, mine as any, send, { id, name: mac?.name ?? 'Mac' });
+      if (visits.get(g.id)?.visit.here) return { id: g.id };
+      visits.get(g.id)?.leave(); visits.set(g.id, g);
+      try { await g.join(); } catch (e) { visits.delete(g.id); throw e; }
+      return { id: g.id };
+    },
     leave(a) { visits.get(a.room)?.leave(); visits.delete(a.room); send({ type: 'closed', room: a.room }); }, typing(a) { visits.get(a.room)?.typing(a.on === true); },
     outside(a) { openOutside(String(a.url)); },
     folder: () => new Promise((ok) => execFile('/usr/bin/osascript', ['-e', 'POSIX path of (choose folder with prompt "Open a folder in Penguin")'], (e, out) => ok(e ? null : out.trim().replace(/\/$/, '')))),
   };
+
+  /** This Mac's sessions as your other Macs see them: the newest first, with what each is doing. */
+  async function far() {
+    await sessions();
+    const now = (r?: Room) => { const m = r?.meta(); return m?.ask ? 'asks' as const : m?.busy ? 'busy' as const : '' as const; };
+    const fresh = [...rooms.values()].filter((r) => r.items.size && !places.some((p) => p.id === r.id)).map((r) => ({ id: r.id, title: r.meta().title, cwd: r.cwd, at: r.used }));
+    return [...fresh, ...places].slice(0, 40).map((p) => ({ id: p.id, title: p.title, folder: basename(p.cwd), at: p.at, now: now(rooms.get(p.id)) }));
+  }
+  const open = async (id: string) => { await calls.open!({ id }); return need(id); };
+  const leaveMac = (id?: string) => { for (const [room, g] of visits) if (g.visit.mac && (!id || g.visit.mac.id === id)) { g.leave(); visits.delete(room); send({ type: 'closed', room }); } };
+  const devices = new Devices({ sessions: far, open, tell: () => send({ type: 'devices', devices: devices.list() }), gone: leaveMac });
+  void devices.sync().catch(() => {});
 
   let origin = '';
   const allowed = (given: unknown) => typeof given === 'string' && given.length === key.length && timingSafeEqual(Buffer.from(given), Buffer.from(key));
@@ -210,6 +282,6 @@ export async function serve(port = 0) {
   origin = `http://127.0.0.1:${(server.address() as any).port}`;
   return {
     url: `${origin}/#${key}`, origin, key, rooms,
-    async close() { share.revokeAll(); for (const g of visits.values()) g.leave(); for (const r of rooms.values()) await r.close().catch(() => {}); for (const w of windows) w.end(); server.closeAllConnections(); server.close(); },
+    async close() { devices.close(); schedule.close(); onLimits.delete(tellLimits); clearTimeout(telling); share.revokeAll(); for (const g of visits.values()) g.leave(); for (const r of rooms.values()) await r.close().catch(() => {}); for (const w of windows) w.end(); server.closeAllConnections(); server.close(); },
   };
 }

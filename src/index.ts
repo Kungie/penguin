@@ -15,6 +15,7 @@ import { privacy, setLevel } from './features/privacy.ts';
 import { relay } from './features/relay.ts';
 import { rewind } from './features/rewind.ts';
 import { search } from './features/search.ts';
+import { show } from './features/show.ts';
 import { steps } from './features/steps.ts';
 import { tasks } from './features/tasks.ts';
 import { together } from './features/together.ts';
@@ -44,7 +45,7 @@ function base(pi: ExtensionAPI) {
 
 export default function penguin(pi: ExtensionAPI) {
   base(pi);
-  plan(pi); rewind(pi); tasks(pi); privacy(pi); steps(pi); together(pi); computer(pi); relay(pi); agents(pi, base);
+  plan(pi); rewind(pi); tasks(pi); privacy(pi); steps(pi); show(pi); together(pi); computer(pi); relay(pi); agents(pi, base);
   pi.on('session_start', (_event, ctx) => {
     if (ctx.mode === 'tui') screen(pi, ctx);
   });

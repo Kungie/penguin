@@ -31,7 +31,7 @@ export function sweep(tone) {
   el.animate([{ transform: 'scaleX(0)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: 0.55 }, { transform: 'scaleX(1)', opacity: 0 }], { duration: 900, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => el.remove();
 }
 
-const bird = (id, size, css) => { const el = raw(icon(id, size)); el.style.cssText = `position:absolute;color:var(--ink);pointer-events:none;z-index:4;${css}`; return el; };
+const bird = (id, size, css, tone = 'ink') => { const el = raw(icon(id, size)); el.style.cssText = `position:absolute;color:var(--${tone});pointer-events:none;z-index:4;${css}`; return el; };
 
 /** 1. "noot noot": a penguin crosses the composer on its belly. */
 function slide() {
@@ -41,7 +41,7 @@ function slide() {
   const w = box.clientWidth;
   el.animate([{ transform: 'translate(-10px,0)' }, { transform: `translate(${w * 0.12}px,0) rotate(-6deg)`, offset: 0.14 }, { transform: `translate(${w * 0.2}px,9px) rotate(90deg)`, offset: 0.24, easing: 'cubic-bezier(.1,.7,.4,1)' }, { transform: `translate(${w - 62}px,9px) rotate(90deg)`, offset: 0.78 }, { transform: `translate(${w - 50}px,0) rotate(0deg)`, offset: 0.88 }, { transform: `translate(${w - 40}px,0)`, opacity: 1, offset: 0.96 }, { transform: `translate(${w - 40}px,0)`, opacity: 0 }], { duration: 3000 }).onfinish = () => el.remove();
 }
-/** 2. The march: all eight species, one behind the other, along the bottom of the window. */
+/** 2. The march: all five species, one behind the other, along the bottom of the window. */
 export function march() {
   if ($('.march')) return;
   const el = h('div.march', { style: 'position:fixed;left:0;bottom:0;display:flex;gap:26px;align-items:flex-end;z-index:31;pointer-events:none;color:var(--ink)' });
@@ -56,9 +56,9 @@ export function peck(brand) {
   clicks = Date.now() - last < 900 ? clicks + 1 : 1; last = Date.now();
   if (clicks < 7 || egging) return;
   clicks = 0; egging = true;
-  const nest = h('div', { style: `position:absolute;${brand.className === 'brand' ? 'right:22px;bottom:26px' : 'left:calc(100% + 28px);bottom:14px'};width:30px;height:36px;z-index:4;pointer-events:none` }), egg = raw('<svg width="30" height="36" viewBox="0 0 30 36" fill="currentColor"><g class="top"><path d="M15 2C8 2 3 12 3 20l5-3 4 4 4-4 4 4 4-4 3 3C27 12 22 2 15 2Z"/></g><path d="M3 21c0 8 5 13 12 13s12-5 12-13l-3-3-4 4-4-4-4 4-4-4Z"/></svg>');
+  const nest = h('div', { style: `position:absolute;left:calc(100% + 40px);bottom:-9px;width:30px;height:36px;z-index:4;pointer-events:none` }), egg = raw('<svg width="30" height="36" viewBox="0 0 30 36" fill="currentColor"><g class="top"><path d="M15 2C8 2 3 12 3 20l5-3 4 4 4-4 4 4 4-4 3 3C27 12 22 2 15 2Z"/></g><path d="M3 21c0 8 5 13 12 13s12-5 12-13l-3-3-4 4-4-4-4 4-4-4Z"/></svg>');
   nest.append(egg); brand.append(nest);
-  const chick = bird('little', 26, 'left:2px;bottom:0'), done = () => { nest.remove(); egging = false; };
+  const chick = bird('little', 26, 'left:2px;bottom:0', 'mask'), done = () => { nest.remove(); egging = false; };
   if (still()) { egg.replaceWith(chick); return setTimeout(done, 2500); }
   egg.animate([0, -8, 8, -8, 8, 0].map((d) => ({ transform: `rotate(${d}deg)` })), { duration: 500, iterations: 3 }).onfinish = () => {
     egg.querySelector('.top').animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(3px,-9px) rotate(24deg)', opacity: 0 }], { duration: 420, fill: 'forwards' });

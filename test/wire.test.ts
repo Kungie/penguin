@@ -5,7 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { fakeServer, models } from './fake-server.ts';
+import { PREFERRED } from '../src/family.ts';
+import { fakeClaude, fakeServer, models } from './fake-server.ts';
 
 const BIN = new URL('../bin/penguin.mjs', import.meta.url).pathname;
 const IBAN = 'TR33 0006 1005 1978 6457 8413 26', EMAIL = 'alice.kaya@example.com', TCKN = '10000000146', HOST = 'db-prod-2.internal', PASSWORD = 'kestrel-blue-42';
@@ -127,4 +128,53 @@ test('without a screen, changes are refused', async () => {
   assert.ok(!existsSync(join(at.cwd, 'made')));
   assert.match(server.seen[1]!, /needs a yes/);
   assert.match(server.seen[2]!, /closed to tools/);
+});
+
+test('Claude keeps its thinking in an ordinary talk', async () => {
+  const server = await fakeClaude((_body, n) => (n === 1 ? { tool: 'read', args: { path: 'a.txt' } } : 'Fine.'), 1000);
+  const at = setup(server.port);
+  writeFileSync(join(at.home, 'agent', 'models.json'), JSON.stringify({ providers: { anthropic: { baseUrl: `http://0.0.0.0:${server.port}`, apiKey: 'test' } } }));
+  writeFileSync(join(at.cwd, 'a.txt'), `mail ${EMAIL}\n`);
+  let turn = 0;
+  const { err } = await run(['--provider', 'anthropic', '--model', PREFERRED.anthropic!, '--mode', 'rpc'], at, (send, line, end) => {
+    if (line.type === 'agent_settled') { if (++turn < 4) send({ type: 'prompt', message: `Pay ${IBAN}, part ${turn}` }); else end(); }
+  }, { type: 'prompt', message: 'Read a.txt' });
+  server.close();
+  assert.deepEqual(server.statuses, [200, 200, 200, 200, 200], err);
+  assert.equal(server.dropped(), 0);
+  clean(server.seen.map((b) => JSON.stringify(b)));
+});
+
+test('Claude keeps answering after a value earlier in the talk gets its stand-in', async () => {
+  const server = await fakeClaude(() => 'Fine.', 1000);
+  const at = setup(server.port);
+  writeFileSync(join(at.home, 'agent', 'models.json'), JSON.stringify({ providers: { anthropic: { baseUrl: `http://0.0.0.0:${server.port}`, apiKey: 'test' } } }));
+  // The word is nothing special until the third turn says what it is.
+  const turns = [`Look at ${PASSWORD}`, `Write to ${EMAIL}`, `password = "${PASSWORD}"`, 'And now?'];
+  let turn = 0;
+  const { err } = await run(['--provider', 'anthropic', '--model', PREFERRED.anthropic!, '--mode', 'rpc'], at, (send, line, end) => {
+    if (line.type === 'agent_settled') { if (++turn < turns.length) send({ type: 'prompt', message: turns[turn]! }); else end(); }
+  }, { type: 'prompt', message: turns[0]! });
+  server.close();
+  assert.deepEqual(server.statuses.filter((s) => s !== 200), [], err);
+  assert.equal(server.seen.length, turns.length, err);
+  assert.equal(server.seen[0].model, PREFERRED.anthropic);
+  assert.ok(server.dropped() > 0, 'the history really changed');
+  clean(server.seen.slice(2).map((b) => JSON.stringify(b)));
+});
+
+test('Claude keeps answering after old tool output is folded', async () => {
+  const server = await fakeClaude((_body, n) => (n === 1 ? { tool: 'read', args: { path: 'long.txt' } } : 'Fine.'), 500_000);
+  const at = setup(server.port);
+  writeFileSync(join(at.home, 'agent', 'models.json'), JSON.stringify({ providers: { anthropic: { baseUrl: `http://0.0.0.0:${server.port}`, apiKey: 'test' } } }));
+  writeFileSync(join(at.home, 'settings.json'), JSON.stringify({ 'huddle.near': 2 }));
+  writeFileSync(join(at.cwd, 'long.txt'), 'line of text\n'.repeat(400));
+  let turn = 0;
+  const { err } = await run(['--provider', 'anthropic', '--model', PREFERRED.anthropic!, '--mode', 'rpc'], at, (send, line, end) => {
+    if (line.type === 'agent_settled') { if (++turn < 9) send({ type: 'prompt', message: `Turn ${turn}` }); else end(); }
+  }, { type: 'prompt', message: 'Read long.txt' });
+  server.close();
+  assert.deepEqual(server.statuses.filter((s) => s !== 200), [], err);
+  assert.match(JSON.stringify(server.seen.at(-1)), /characters folded/, 'the output really was folded');
+  assert.ok(server.dropped() > 0, 'the history really changed');
 });

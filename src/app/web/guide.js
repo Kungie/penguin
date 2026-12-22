@@ -5,13 +5,17 @@ import { chooseFolder, notice } from './composer.js';
 import { accounts, birds } from './pages.js';
 
 const TOURS = {
-  main: [['.box', 'Write here', 'Return sends, Shift Return starts a new line. / opens every command and @ finds a file.'], ['.seg', 'Where your words go', 'Mask swaps personal data for stand-ins before anything leaves this Mac. Cloud sends it as written. Local sends nothing.'], ['.rooms', 'Sessions', 'One for each piece of work, sorted by folder. A light means it works or waits for you.'], ['.tabs', 'The other half', 'Context, changes, a browser, GitHub, notes, usage, people, this machine and the ledger.'], ['.left .foot', 'You', 'Your penguin, and the settings next to it.']],
-  context: [['.arches', 'What the model sees', 'Penguins stand in rings against the cold, and so does the context. Rules and notes are the core and never move. Older turns stand outside and are folded first.']],
-  changes: [['.pane', 'Changes', 'What is different from the last commit. A click opens the lines.']],
+  main: [['.box', 'Write here', 'Return sends, Shift Return starts a new line. / opens every command and @ finds a file.'], ['.seg', 'Where your words go', 'Mask swaps personal data for stand-ins before anything leaves this Mac. Cloud sends it as written. Local sends nothing.'], ['.rooms', 'Projects', 'Every folder is a project with its sessions under it. Click one to fold it. A light means a session works or waits for you.'], ['.tabs', 'The other half', 'The first one is yours to put together. Behind it: context, changes, a browser, GitHub, notes, usage, people, this machine and the ledger.'], ['.left .foot', 'You', 'Your penguin, and the settings next to it.']],
+  mine: [['.pane', 'Overview', 'Small versions of the other panels. Edit chooses them and their order, and the left edge makes it wider.']],
+  files: [['.papers', 'Context', 'The files that go with every request, yours and the project\'s. Change them here.']],
+  schedule: [['.page main', 'Scheduled', 'A message, a folder and a time. Penguin runs it in a session of its own, for as long as it is open.']],
+  devices: [['.page main', 'Devices', 'Your Macs, each with its sessions. A code pairs them once, then they talk to each other directly and encrypted.']],
+  context: [['.arches, .meter.big', 'What the model sees', 'Penguins stand in rings against the cold, and so does the context. Rules and notes are the core and never move. Older turns stand outside and are folded first.']],
+  changes: [['.pane', 'Changes', 'What is different from the last commit. A click opens the lines, a click on a line lets you comment. All comments go out as one message.']],
   browser: [['.addr', 'Browser', 'Look at what you build, next to the agent that builds it.']],
   github: [['.pane', 'GitHub', 'Open pull requests with their checks, and issues. It uses your own gh sign-in.']],
   notes: [['.pane', 'Notes', 'What the project remembers, as plain Markdown. Every model gets the core, so you can change models without starting over.']],
-  usage: [['.pane', 'Usage', 'Tokens, price and speed by model. Point at a day to see it.']],
+  usage: [['.pane', 'Usage', 'How full each account is, then tokens or price by model. Point at a day to see it.']],
   people: [['.pane', 'People and agents', 'An invite is for one person and can be taken back. A viewer reads, an editor also writes. What an editor asks for runs on their own account.']],
   local: [['.pane', 'This machine', 'Models that run here, and how much memory is left for them.']],
   ledger: [['.pane', 'Ledger', 'One line for every request that left this Mac. It holds types and counts, never the values.']],
@@ -20,7 +24,7 @@ const TOURS = {
 let open = null;
 export const guiding = () => !!open;
 const see = (id) => { if (!S.seen.includes(id)) { S.seen.push(id); void call('seen', { id }).catch(() => {}); } };
-const here = () => (S.page ? 'settings' : S.open && S.seen.includes('main') ? S.panel : 'main');
+const here = () => (['schedule', 'files', 'devices'].includes(S.page) ? S.page : S.page ? 'settings' : S.open && S.seen.includes('main') ? S.panel : 'main');
 
 /** Shows the guide for what is on screen, if it was not seen yet or if you ask for it. */
 export function guide(again) {

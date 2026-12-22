@@ -4,18 +4,15 @@ import { answerFor, ask } from '../ask.ts';
 import { familyOf, PREFERRED, PROVIDERS, type Family } from '../family.ts';
 import { payerFor, paidBy } from '../membrane/guard.ts';
 import { BIRDS, familyName, get, type Bird } from '../settings.ts';
-import { idOf, keepMode, modeOf } from '../state.ts';
+import { agentic, idOf, keepMode, modeOf } from '../state.ts';
 import { makeViewer } from './gate.ts';
 
 const JOB: Record<Bird, string> = {
-  emperor: 'You lead. Break the task into parts, settle what is unclear from the code, and give back a clear plan with an order.',
-  adelie: 'You write code. Make the smallest change that does the task well, in the style of the code around it.',
-  gentoo: 'You find things. Search widely and quickly, and answer with paths, line numbers and short quotes. Do not suggest changes.',
-  chinstrap: 'You look for security problems: injection, missing checks, leaked secrets and personal data, unsafe defaults. For each one give the file and line, how it can be used, and the fix. Leave out what you cannot support.',
-  rockhopper: 'You test. Run the tests, find out why something fails, and prove the cause before you change anything.',
-  macaroni: 'You shape what people see: layout, wording, states, contrast, keyboard use. Follow the design rules of the project.',
-  king: 'You review a change before it lands. Read the diff and the code around it. Report only real problems, the worst first, with file and line.',
-  little: 'You do one small job fast and answer in a few lines.',
+  emperor: 'You lead and review. Break a task into parts, settle what is unclear from the code, and give back a plan with an order. When you are asked to review, read the change and the code around it and report only real problems, the worst first, with file and line. Leave the changes to the others.',
+  little: 'You do one small job fast and answer in a few lines: a name, a summary, a message for a commit, a short answer.',
+  gentoo: 'You find things. Search widely and quickly, in the code and on the web, and answer with paths, line numbers, links and short quotes. Do not suggest changes.',
+  rockhopper: 'You test and guard. Run the tests, find out why something fails and prove the cause before you change anything. Look for security problems too: injection, missing checks, leaked secrets and personal data, unsafe defaults. Leave out what you cannot support.',
+  macaroni: 'You build. Write the code, the screens and the words, with the smallest change that does the task well, in the style and by the design rules of the project.',
 };
 export type Run = { id: number; bird: Bird; task: string; state: 'works' | 'done' | 'failed'; now: string; at: number; ms: number; out: number; cost: number };
 export const agentsOf = new Map<string, Run[]>();
@@ -34,6 +31,19 @@ export function modelOf(ctx: ExtensionContext, family: Family) {
 export function agents(pi: ExtensionAPI, parts: (pi: ExtensionAPI) => void) {
   const working = new Set<{ abort(): Promise<void> }>();
   pi.on('session_shutdown', () => { for (const s of working) void s.abort(); });
+  // Agentic effort belongs to the session, so it is kept in it.
+  const load = (ctx: ExtensionContext) => {
+    const last: any = ctx.sessionManager.getBranch().findLast((e: any) => e.type === 'custom' && e.customType === 'penguin.agentic');
+    last?.data ? agentic.add(idOf(ctx)) : agentic.delete(idOf(ctx));
+  };
+  pi.on('session_start', (_event, ctx) => load(ctx));
+  pi.on('session_tree', (_event, ctx) => load(ctx));
+  pi.on('model_select', (_event, ctx) => { if (agentic.has(idOf(ctx))) pi.setThinkingLevel('max'); });
+  pi.on('before_agent_start', (event, ctx) => {
+    if (!agentic.has(idOf(ctx))) return;
+    const ready = BIRDS.filter((b) => get(`agent.${b}`) !== 'off');
+    if (ready.length) (event.systemPromptOptions.sections ??= {}).agentic = `Agentic effort is on. For anything larger than a small change you lead and the agents work: ${ready.join(', ')}. Split the task into parts that do not touch the same files, start the independent ones together, up to four at once, and give each everything it needs. Read what comes back with your own eyes and check it against the code before you build on it. Have finished work tested and reviewed by an agent that did not write it. Do small things yourself.`;
+  });
   const open = BIRDS.map((b) => `${b}: ${JOB[b].split('. ')[0]}`).join('\n');
   pi.registerTool({
     name: 'agent', label: 'agent',
@@ -44,7 +54,7 @@ export function agents(pi: ExtensionAPI, parts: (pi: ExtensionAPI) => void) {
       const bird = p.who as Bird, rights = get(`agent.${bird}`), name = familyName(bird), parent = idOf(ctx);
       if (!BIRDS.includes(bird) || rights === 'off') throw new Error(`${name} is off in settings`);
       if (working.size >= AT_ONCE) throw new Error('Four agents are already working');
-      const wanted = get(`agent.${bird}.model`), model = wanted === 'same' ? ctx.model : modelOf(ctx, wanted as Family);
+      const effort = get(`agent.${bird}.effort`), wanted = get(`agent.${bird}.model`), model = wanted === 'same' ? ctx.model : modelOf(ctx, wanted as Family);
       if (!model) throw new Error(`${name} has no model: ${familyName(wanted)} is not ready`);
 
       const run: Run = { id: next++, bird, task: String(p.task), state: 'works', now: 'Reading the task', at: Date.now(), ms: 0, out: 0, cost: 0 };
@@ -55,7 +65,7 @@ export function agents(pi: ExtensionAPI, parts: (pi: ExtensionAPI) => void) {
       const settingsManager = SettingsManager.inMemory({ cacheWarming: 'off', enableAnalytics: false } as any, { projectTrusted: false });
       const loader = new DefaultResourceLoader({ cwd: ctx.cwd, agentDir: getAgentDir(), settingsManager, noExtensions: true, noThemes: true, noPromptTemplates: true, noSkills: true, extensionFactories: [{ name: 'penguin', factory: parts, hidden: true }], appendSystemPrompt: [`You are ${name}, an agent in Penguin. ${JOB[bird]}${rights === 'viewer' ? ' You can read, not change.' : ''} End with a short report for the one who sent you: what you found or did, and what is left.`] });
       await loader.reload();
-      const { session } = await createAgentSession({ cwd: ctx.cwd, agentDir: getAgentDir(), modelRuntime: (ctx.modelRegistry as any).runtime, model, thinkingLevel: pi.getThinkingLevel(), resourceLoader: loader, settingsManager, sessionManager: SessionManager.inMemory(ctx.cwd) });
+      const { session } = await createAgentSession({ cwd: ctx.cwd, agentDir: getAgentDir(), modelRuntime: (ctx.modelRegistry as any).runtime, model, thinkingLevel: (effort === 'same' ? pi.getThinkingLevel() : effort) as any, resourceLoader: loader, settingsManager, sessionManager: SessionManager.inMemory(ctx.cwd) });
       const own = { sessionManager: session.sessionManager }, id = idOf(own);
       if (rights === 'viewer') makeViewer(id);
       keepMode(own, modeOf(ctx));

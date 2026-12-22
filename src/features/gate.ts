@@ -11,8 +11,8 @@ import { HOME, idOf, modeOf, state, type Mode } from '../state.ts';
 const READS = new Set(['read', 'grep', 'find', 'ls']);
 const WRITES = new Set(['edit', 'write']);
 /** Penguin's own tools that touch nothing but Penguin's notes and lists. */
-const OWN = new Set(['steps', 'recall', 'note', 'agent']);
-export const PLAN_TOOLS = ['read', 'grep', 'find', 'ls', 'recall', 'steps', 'agent'];
+const OWN = new Set(['steps', 'recall', 'note', 'agent', 'show']);
+export const PLAN_TOOLS = ['read', 'grep', 'find', 'ls', 'recall', 'steps', 'agent', 'show'];
 
 /** Commands that only look, with no way to write, chain or run something else. */
 const LOOKS = /^(?:pwd|ls(?: -[alh1]+)?(?: (?!-)[\w./-]+)?|git status(?: (?:-s|--short))?|git log --oneline(?: -\d+)?)$/;

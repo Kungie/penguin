@@ -1,9 +1,10 @@
 // The app's server, driven the way its window drives it, and two Penguins sharing a session.
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
+import { connect } from 'node:tls';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fakeServer, models, type Reply } from './fake-server.ts';
@@ -125,6 +126,44 @@ test('agents work apart and with their own rights', async () => {
   cloud.close();
 });
 
+test('agentic effort asks for agents, and each agent thinks as much as its setting says', async () => {
+  const cloud = await fakeServer((b): Reply => (all(b).includes('You are Gentoo') ? 'Found.' : last(b).role === 'tool' || !all(b).includes('Agentic effort is on') ? 'Done.' : { tool: 'agent', args: { who: 'gentoo', task: `Ask ${EMAIL}` } }));
+  const p = await penguin('agentic', cloud.port, { 'agent.gentoo.effort': 'low', 'agent.little': 'off' }, { deep: { baseUrl: `http://0.0.0.0:${cloud.port}/v1`, apiKey: 'x', models: [{ id: 'deep', name: 'Deep', api: 'openai-completions', contextWindow: 200000, maxTokens: 1000, input: ['text'], reasoning: true }] } });
+  const { meta } = await p.call('new', { cwd: p.cwd }), room = meta.id;
+  await p.call('model', { room, provider: 'deep', id: 'deep' });
+  await p.call('effort', { room, effort: 'medium' });
+  await p.call('send', { room, text: 'plain' }); await pause(150); await p.quiet(room);
+  assert.equal(cloud.seen.length, 1); assert.doesNotMatch(cloud.seen[0]!, /Agentic effort is on/);
+  await p.call('effort', { room, effort: 'agentic' });
+  await p.until('agentic', () => p.metas.get(room).effort === 'agentic');
+  assert.equal(p.metas.get(room).efforts.at(-1), 'agentic');
+  await p.call('send', { room, text: `go, ${EMAIL}` }); await pause(200); await p.quiet(room);
+  const body = (s: string) => JSON.parse(s.slice(s.indexOf('\n{"', s.indexOf('\n') + 1) + 1)), [, lead, agent] = cloud.seen.map(body);
+  assert.match(all(lead), /Agentic effort is on/); assert.doesNotMatch(all(lead), /the agents work: [^.]*little/, 'an agent that is off is not named');
+  assert.equal(lead.reasoning_effort, 'high', 'the most this model has');
+  assert.match(all(agent), /You are Gentoo/); assert.equal(agent.reasoning_effort, 'low');
+  assert.ok(!cloud.seen.join().includes(EMAIL), 'the task of an agent is masked too');
+  await p.call('effort', { room, effort: 'low' });
+  await p.until('low', () => p.metas.get(room).effort === 'low');
+  await p.call('send', { room, text: 'and now' }); await pause(150); await p.quiet(room);
+  assert.equal(body(cloud.seen.at(-1)!).reasoning_effort, 'low');
+  cloud.close();
+});
+
+test('a key place comes with its reason and the lines of the file, and the code stays here', async () => {
+  const place = { title: 'One owner', why: 'Two could write at once', path: 'a.ts', from: 2, to: 3 }, tries = [place, { ...place, path: 'a.css' }, { ...place, path: '../home/settings.json', from: 1 }, { ...place, to: 90 }];
+  const cloud = await fakeServer((_b, n): Reply => (tries[n - 1] ? { tool: 'show', args: tries[n - 1]! } : 'Done.')), p = await penguin('show', cloud.port);
+  writeFileSync(join(p.cwd, 'a.ts'), 'one\ntwo private lines\nthree\nfour\n'); writeFileSync(join(p.cwd, 'a.css'), 'a\nb\nc\n');
+  const { meta } = await p.call('new', { cwd: p.cwd }), room = meta.id;
+  await p.call('model', { room, provider: 'fake', id: 'fake' });
+  await p.call('send', { room, text: 'go' }); await pause(200); await p.quiet(room);
+  const [good, ...bad] = p.texts(room).filter((i) => i.tool === 'show');
+  assert.deepEqual(good.input, { title: 'One owner', why: 'Two could write at once', from: 2, code: 'two private lines\nthree' });
+  assert.deepEqual(bad.map((i) => i.state), ['error', 'error', 'error']);
+  assert.ok(!cloud.seen.join().includes('two private lines'), 'the model gets no copy of what it showed');
+  cloud.close();
+});
+
 test('another model takes over at the limit, with everything that was said', async () => {
   const cloud = await fakeServer(() => 'Taking over.'), empty = await fakeServer(() => 'x', 429);
   const p = await penguin('relay', cloud.port, { relay: 'auto', 'relay.first': 'claude', 'relay.second': 'chatgpt' }, { anthropic: { baseUrl: `http://0.0.0.0:${empty.port}`, apiKey: 'x', models: [{ id: 'first', name: 'First', api: 'openai-completions', contextWindow: 200000, maxTokens: 1000, input: ['text'], reasoning: false }] }, openai: { baseUrl: `http://0.0.0.0:${cloud.port}/v1`, apiKey: 'x', models: [{ id: 'second', name: 'Second', api: 'openai-completions', contextWindow: 200000, maxTokens: 1000, input: ['text'], reasoning: false }] } });
@@ -136,6 +175,62 @@ test('another model takes over at the limit, with everything that was said', asy
   assert.ok(p.texts(room).some((i) => i.kind === 'note' && /takes over/.test(i.text)));
   assert.match(cloud.seen.at(-1)!, /Remember ⟦IBAN·1⟧/); assert.ok(!cloud.seen.at(-1)!.includes(IBAN));
   cloud.close(); empty.close();
+});
+
+test('before the limit: a full account hands over, unless the session says no', async () => {
+  const soon = String(Math.floor(Date.now() / 1000) + 7200);
+  const full = await fakeServer(() => 'Nearly out.', 200, { 'anthropic-ratelimit-unified-5h-utilization': '0.93', 'anthropic-ratelimit-unified-5h-reset': soon }), next = await fakeServer(() => 'Fresh.');
+  const one = (port: number, id: string) => ({ baseUrl: `http://0.0.0.0:${port}/v1`, apiKey: 'x', models: [{ id, name: id, api: 'openai-completions', contextWindow: 200000, maxTokens: 1000, input: ['text'], reasoning: false }] });
+  const p = await penguin('early', 1, { relay: 'auto', 'relay.at': '90', 'relay.order': 'anthropic,-openai-codex,openai,google-ai-ultra,google,-local' }, { anthropic: one(full.port, 'first'), openai: one(next.port, 'second') });
+  const { meta } = await p.call('new', { cwd: p.cwd }), room = meta.id;
+  await p.call('model', { room, provider: 'anthropic', id: 'first' });
+  await p.call('relay', { room, how: 'off' });
+  await p.call('send', { room, text: 'one' }); await pause(200); await p.quiet(room);
+  assert.equal(p.metas.get(room).model.provider, 'anthropic', 'this session stays');
+  const claude = (await p.call('limits')).find((l: any) => l.id === 'anthropic');
+  assert.equal(claude.windows[0].name, '5 hours'); assert.equal(Math.round(claude.windows[0].used * 100), 93);
+  await p.call('relay', { room, how: null });
+  await p.call('send', { room, text: 'two' });
+  await p.until('the change', () => p.metas.get(room).model.provider === 'openai');
+  assert.equal(next.seen.length, 0, 'nothing is asked again');
+  await p.call('send', { room, text: 'three' }); await p.until('the answer', () => next.seen.length === 1);
+  await assert.rejects(p.call('set', { key: 'relay.order', value: 'anthropic' }), /not a value/);
+  full.close(); next.close();
+});
+
+test('a scheduled task runs in a session of its own, behind the same guard', async () => {
+  const cloud = await fakeServer((b): Reply => (last(b).role === 'tool' ? 'Written.' : { tool: 'write', args: { path: 'late.txt', content: 'x' } }));
+  const p = await penguin('later', cloud.port);
+  await p.call('model', { provider: 'fake', id: 'fake' });
+  const task = { name: 'Report', prompt: `Write to ${EMAIL}`, cwd: p.cwd, every: 'day', at: '09:00', mode: 'ask', on: true, late: false };
+  await assert.rejects(p.call('scheduleSave', { ...task, at: '25:00' }), /time/);
+  await assert.rejects(p.call('scheduleSave', { ...task, cwd: '/nowhere' }), /not there/);
+  const [saved] = await p.call('scheduleSave', task);
+  assert.ok(saved.next > Date.now() && saved.next <= Date.now() + 25 * 3600e3);
+  await p.call('scheduleRun', { id: saved.id });
+  const ask = await p.until('a question', () => [...p.metas.values()].find((m) => m.ask));
+  assert.equal(ask.title, 'Report'); assert.ok(!existsSync(join(p.cwd, 'late.txt')), 'ask mode waits for you');
+  await p.call('answer', { room: ask.id, id: ask.ask.id, at: 0 });
+  for (let i = 0; i < 100 && (await p.call('schedule'))[0].last.state === 'runs'; i++) await pause(50);
+  const [{ last: end }] = await p.call('schedule');
+  assert.equal(end.state, 'done'); assert.equal(end.session, ask.id);
+  assert.ok(cloud.seen.length >= 2 && cloud.seen.every((r) => !r.includes(EMAIL)), 'personal data stays here');
+  assert.deepEqual(await p.call('scheduleRemove', { id: saved.id }), []);
+  assert.equal((await p.call('usage')).tokens.today, cloud.seen.length * 15, 'tokens are counted');
+  cloud.close();
+});
+
+test('when a task is due, and what the headers of a provider say', async () => {
+  process.env.PENGUIN_HOME = join(root, 'unit');
+  const { nextOf } = await import('../src/app/schedule.ts'), { read } = await import('../src/limits.ts');
+  const at = (...a: [number, number, number, number, number]) => +new Date(...a), of = (t: object, from: number) => nextOf({ every: 'day', at: '09:00', day: 1, date: '', ...t } as any, from);
+  const friday = at(2027, 0, 1, 10, 30);
+  assert.equal(of({}, friday), at(2027, 0, 2, 9, 0)); assert.equal(of({ every: 'weekdays' }, friday), at(2027, 0, 4, 9, 0));
+  assert.equal(of({ every: 'week', day: 5 }, friday), at(2027, 0, 8, 9, 0)); assert.equal(of({ every: 'hour', at: '00:15' }, friday), at(2027, 0, 1, 11, 15));
+  assert.equal(of({ every: 'once', date: '2027-01-01' }, friday), 0); assert.equal(of({ every: 'once', date: '2027-01-01', at: '11:00' }, friday), at(2027, 0, 1, 11, 0));
+  assert.deepEqual(read({ 'X-Codex-Primary-Used-Percent': '40', 'x-codex-primary-window-minutes': '300', 'x-codex-primary-reset-after-seconds': '60' }, 0), [{ name: '5 hours', used: 0.4, reset: 60_000, long: true }]);
+  assert.deepEqual(read({ 'x-ratelimit-limit-tokens': '100', 'x-ratelimit-remaining-tokens': '25', 'x-ratelimit-reset-tokens': '1m30s' }, 0), [{ name: 'This minute', used: 0.75, reset: 90_000, long: false }]);
+  assert.deepEqual(read({ 'content-type': 'text/plain' }), []);
 });
 
 test('two people, one session, each on their own account', async () => {
@@ -183,4 +278,73 @@ test('two people, one session, each on their own account', async () => {
   await b.call('leave', { room: visit });
   await assert.rejects(b.call('join', { code }), /reach|taken/);
   hers.close(); his.close();
+});
+
+test('two Macs of one person: a code pairs them once, sessions open from afar, and nothing goes out raw', async (t) => {
+  const say = (who: string): ((b: any) => Reply) => (b) => (/^write/.test(String(last(b).content?.[0]?.text ?? last(b).content)) ? { tool: 'write', args: { path: 'far.txt', content: 'far' } } : `From the ${who}: ${/⟦IBAN·1⟧/.test(all(b)) ? '⟦IBAN·1⟧' : 'nothing'}`);
+  const hers = await fakeServer(say('desk')), his = await fakeServer(say('laptop'));
+  t.after(() => { hers.close(); his.close(); });
+  const a = await penguin('Desk', hers.port); let b = await penguin('Laptop', his.port);
+  const { meta } = await a.call('new', { cwd: a.cwd }), room = meta.id;
+  await a.call('model', { room, provider: 'fake', id: 'fake' });
+  await a.call('send', { room, text: `Pay ${IBAN}` }); await pause(100); await a.quiet(room);
+
+  const macs = async (p: typeof a) => (await p.call('devices')).macs, soon = async (what: string, ok: () => Promise<any>) => { for (let i = 0; i < 120; i++) { const v = await ok(); if (v) return v; await pause(50); } throw new Error(`waited for ${what}`); };
+  await assert.rejects(b.call('devicePair', { code: await a.call('invite', { room: (await a.call('new', { cwd: a.cwd })).meta.id, role: 'viewer' }) }), /not a code/, 'an invite is no key to a Mac');
+  const code = await a.call('deviceCode');
+  await assert.rejects(b.call('join', { code }), /not an invite/);
+  await assert.rejects(a.call('devicePair', { code }), /other Mac/);
+  await b.call('devicePair', { code });
+  await assert.rejects(b.call('devicePair', { code }), /reach|used/, 'a code works once');
+  const far = await soon('the sessions', async () => (await macs(b)).find((m: any) => m.here && m.sessions.length)), back = await soon('the way back', async () => (await macs(a)).find((m: any) => m.here));
+  assert.equal(far.id, back.id);
+  assert.match(far.sessions[0].title, /Pay ⟦IBAN·1⟧/, 'titles are masked too');
+
+  // The lasting key is on both disks for the owner only, is not the one in the code, and never goes to a window.
+  const files = [a, b].map((p) => join(p.home, 'devices.json')), keys = files.map((f) => JSON.parse(readFileSync(f, 'utf8')).macs[0].key);
+  assert.equal(keys[0], keys[1]); assert.ok(!Buffer.from(code.slice(12), 'base64url').toString().includes(keys[0]));
+  for (const f of files) assert.equal(statSync(f).mode & 0o777, 0o600);
+  for (const p of [a, b]) assert.ok(!JSON.stringify([await p.call('boot'), await p.call('devices'), await p.call('ledger')]).includes(keys[0]));
+
+  // Without the key there is no line, and a stranger's name gets no proof.
+  const { port } = JSON.parse(readFileSync(files[0]!, 'utf8'));
+  const dial = (key: Buffer, first?: object) => new Promise<string>((ok) => { let got = ''; const s = connect({ host: '127.0.0.1', port, ciphers: 'ECDHE-PSK-CHACHA20-POLY1305', minVersion: 'TLSv1.2', maxVersion: 'TLSv1.2', rejectUnauthorized: false, checkServerIdentity: () => undefined, pskCallback: () => ({ psk: key, identity: far.id }) } as any, () => { if (first) s.write(`${JSON.stringify(first)}\n`); }); s.on('data', (d) => { got += d; }); s.on('error', () => {}); s.on('close', () => ok(got)); });
+  assert.equal(await dial(Buffer.alloc(32)), '');
+  assert.equal(await dial(Buffer.from(keys[0], 'base64url'), { t: 'hello', id: far.id, proof: 'x'.repeat(43) }), '');
+  assert.equal(await dial(Buffer.from(keys[0], 'base64url'), { t: 'open', n: 1, session: room }), '');
+
+  const { id: visit } = await b.call('deviceOpen', { id: far.id, session: room });
+  await b.until('the room', () => b.texts(visit).length >= 2 && b.metas.get(visit));
+  assert.ok(!JSON.stringify([b.texts(visit), b.metas.get(visit)]).includes('TR33'));
+  assert.equal((await b.call('deviceOpen', { id: far.id, session: room })).id, visit, 'the same session is open once');
+  await b.call('send', { room: visit, text: 'Which account?' });
+  await a.until('an answer', () => a.texts(room).filter((i) => /From the desk/.test(i.text ?? '')).length === 2);
+  assert.equal(his.seen.length, 0, 'the session keeps the accounts of its own Mac');
+  assert.ok(!hers.seen.join().includes(IBAN) && !/From (?:Desk|Laptop):/.test(hers.seen.at(-1)!), 'you are one person on both');
+
+  // A change still waits for a yes on the Mac where it happens.
+  await a.quiet(room); await b.call('send', { room: visit, text: 'write it' });
+  await a.until('a question', () => a.metas.get(room).ask);
+  await soon('the sign', async () => (await macs(b))[0].sessions.find((s: any) => s.now === 'asks'));
+  await assert.rejects(b.call('answer', { room: visit, id: a.metas.get(room).ask.id, at: 0 }));
+  assert.ok(!existsSync(join(a.cwd, 'far.txt')));
+  await b.call('stop', { room: visit }); await a.quiet(room);
+
+  // Local: this Mac is not there for the others, and does not call them.
+  await a.call('level', { level: 'Local' });
+  await soon('gone', async () => !(await macs(b))[0].here);
+  await assert.rejects(a.call('deviceCode'), /Local/); await assert.rejects(b.call('deviceOpen', { id: far.id, session: room }), /not there/);
+  await a.call('level', { level: 'Mask' });
+  await soon('back again', async () => (await macs(b))[0].here && (await macs(a))[0].here);
+
+  // After a restart the two find each other again.
+  children.at(-1)!.kill('SIGKILL');
+  await soon('one of them gone', async () => !(await macs(a))[0].here);
+  b = await penguin('Laptop', his.port);
+  await soon('found again', async () => (await macs(b))[0]?.here && (await macs(b))[0].sessions.length && (await macs(a))[0].here);
+
+  await a.call('deviceRemove', { id: far.id });
+  await soon('forgotten on both', async () => !(await macs(b)).length && !(await macs(a)).length);
+  assert.equal(await dial(Buffer.from(keys[0], 'base64url'), { t: 'hello', id: far.id, proof: 'x' }).catch(() => ''), '');
+  assert.ok(!hers.seen.join().includes(IBAN));
 });

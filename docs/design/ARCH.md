@@ -27,7 +27,7 @@ Active = `ink`. Inactive = `dim`. Selected row = `panel` behind it, text in `ink
 
 ## 3. Signals
 
-Color answers one question at a glance: where does my data go, how full is it, what does it cost, how hard is it working. It is never used for buttons, headings, icons, backgrounds or decoration.
+Color answers one question at a glance: where does my data go, how full is it, what does it cost, how hard is it working, which agent speaks. Code has it too. It is never used for buttons, headings, icons, backgrounds or decoration.
 
 | Token | Value | Means |
 |---|---|---|
@@ -40,9 +40,10 @@ Color answers one question at a glance: where does my data go, how full is it, w
 The first four, in this order, were checked for color blindness on `bg`. Charts use them in this order and never add a fifth.
 
 - Context rings, from the core outward: rules `cloud`, notes `mask`, recent turns `local`, older turns `violet`, free space `line`.
-- Effort: off and minimal `dim`, low `local`, medium `mask`, high `violet`, xhigh `cloud`, max is all of them moving (the aurora).
+- Effort: off and minimal `dim`, low `local`, medium `mask`, high `violet`, xhigh `cloud`, max `rose`, agentic is all of them moving (the aurora).
 - Mode: ask `ink`, auto `cloud`, plan `violet`.
 - Usage: each provider keeps one tone in every chart: Claude `cloud`, Gemini `mask`, ChatGPT `local`, anything else `violet`. This machine costs nothing and is not in the price chart.
+- Agents: Emperor `cloud`, Little `mask`, Gentoo `local`, Macaroni `violet`, Rockhopper `rose`. Only the drawing and the name take the tone, what the agent says stays `ink`. A person's penguin is white until they choose one of the five.
 - A signal is a word, a 2 px line, a 6 px square or a bar. Text in a list keeps `ink` or `dim` with a colored square next to it. The word is always there too, so nothing depends on seeing color.
 
 **Motion.** 140 ms for things you touch, 260 ms for things that open, `cubic-bezier(.2,.8,.2,1)`. Things move from where they come from and by no more than 8 px. Numbers and bars glide. With "Reduce motion" everything is instant. Effects (aurora, snow) belong to the most extreme settings only.
@@ -60,17 +61,17 @@ The first four, in this order, were checked for color blindness on `bg`. Charts 
 |---|---|
 | Text, headings, wordmark | Outfit 400 / 500 |
 | Interface in monospace | Reddit Mono 400 |
-| Code | Geist Mono Highlight, theme 6 (grey) |
+| Code | Geist Mono Highlight, theme 1 in our signals |
 
 In a terminal the user's own font is used. Never bold for decoration, no italics in the interface, no all caps, no letter-spaced labels.
 
-Code greys: comment `#828282`, string `#989898`, number `#cacaca`, function `#e8e8e8`, keyword `#ffffff`, type `#b2b2b2`, operator `#858585`.
+Code: comment `dim`, string `local`, number `cloud`, keyword `violet`, type `rose`, function `mask`, the rest `#d4d4d4`. The font finds these by itself; the palette is `--arch` in `app.css`. Where a terminal cannot do that, code stays grey.
 
 ## 6. Logo
 
 - The mark is `logo-*`, the wordmark is `wordmark-*` in `brand/01-arch/assets/`. Use the files, do not redraw.
 - The dot on the i is the beak and is half as bright as the letters.
-- One logo per screen. Large only when the screen is empty; it scrolls away with the conversation.
+- One logo per screen. In the app it is the wordmark, 20 px high, in the first row of the left side. In the terminal the wordmark stands on the empty screen and scrolls away with the conversation. One exception: the faint arch above the greeting, 1 px lines in `line`, no fill, gone with the first message.
 
 ## 7. Parts
 
@@ -87,21 +88,45 @@ Code greys: comment `#828282`, string `#989898`, number `#cacaca`, function `#e8
 
 **Status row.** Under the composer, `dim`: folder on the left, context used on the right. Nothing else.
 
-**List.** Commands, models, checkpoints, tasks and ledger entries are all the same list. It opens above the composer, two columns: name in `ink`, one short description in `dim`. The selected row gets `panel` across the full width. At most eight rows; more scroll.
+**List.** Commands, models, checkpoints, tasks and ledger entries are all the same list. It opens above the composer, two columns: name in `ink`, one short description in `dim`. The selected row gets `panel` across the full width. At most eight rows; more scroll. A hit from an old conversation is the title and a short piece of it, the words you typed in `ink`; it opens at that message.
 
 **Question.** A permission prompt is a list too: one line that says what will happen, then the choices. The safe choice is always there.
 
-**Message.** Yours sits on `panel`. The answer is plain text on `bg`. No avatars, names or timestamps.
+**Message.** Yours sits on `panel` at the right edge, at most 620 px wide. The answer is plain text on `bg`, at the left. An agent answers at the left too, under its drawing and name. No timestamps. Text comes in from its start to its end: each new word fades in within 260 ms, at the speed the model writes.
 
-**Tool call.** One line: tool in `ink`, target in `dim`. Output below it in `dim`. Diffs show removed lines in `dim` and added lines in `ink`, with `-` and `+`.
+**Greeting.** An empty session has one question above the composer, "What are we building", with your name, and under it the folder, the branch and what changed, in `dim`. Above it stands the arch of the logo as a large, faint line drawing. All of it goes with the first message.
 
-**Work in progress.** One quiet word in `dim`. No spinner art.
+**Grey hint.** The empty composer holds one grey line: what you will probably write next, if something points to it (changes, failed tests, a question), or else `/ for commands, @ for files`. Tab takes a guess. Rules on this machine decide it, no model is asked.
 
-**Cockpit (desktop).** Three columns split by `line`. Left, 248 px: wordmark, new session, sessions by folder, and at the very bottom the profile with settings at its right. Middle: a top bar with the title, the step the agent is on and the time left; the conversation; the composer. Right, 340 px, can be closed: one utility at a time out of context, changes, browser, GitHub, notes, usage and people, chosen by a row of icons.
+**Tool call.** One line in `dim`: a square, the tool, its target, and at the right what came of it (`+3 −1`, `12 lines`, `failed`). While it runs it is `ink` and breathes. Output opens below it. Diffs are in the code font: added lines with a 2 px `local` line and `+`, removed ones at half strength with `rose` and `-`. They stay folded; a click opens them.
 
-**Agents.** Eight penguin species in `src/app/web/species.js`: the arch of the logo in one tone, with the marking the species is known by. Always `currentColor`, never colored, 18 px or larger. An agent is shown by its icon and species name.
+**Key place.** A piece of code the model shows because it matters: one line that says what was decided, one or two sentences on why, then the file with its line and at most 24 lines of code. A 1 px `line` on the left holds it together. At most a few in one answer, never styling or boilerplate.
 
-**Huddle (context).** Nested arches like the logo, the core in the middle: rules, notes, recent, older. The size of an arch is its share.
+**Comment on a line.** In Changes, a click on a line (or arrows and Enter) opens a field with a 1 px `line` border right under it. Enter keeps the comment, which then sits on `panel` like everything you say. A click changes it, a cross on hover takes it away. While there are comments, one filled button takes the place of the others at the bottom and sends all of them as one message.
+
+**Work in progress.** The last line of the conversation: a breathing square, what happens now and for how long. It turns `cloud` when Penguin waits for you. No spinner art.
+
+**Cockpit (desktop).** Three columns split by `line`. Left, 248 px, 200 to 420 by dragging its edge, folds away with `⌘B`: one row with the window's buttons, the wordmark and the fold icon; right under it search on `panel`, new session, scheduled tasks, context, devices, projects, and at the very bottom the profile with settings at its right. Middle: a top bar with the title, the step the agent is on and the time left; the conversation; the composer. Right, 340 px, 300 to 560 by dragging its edge, can be closed: one utility at a time out of overview, context, changes, browser, GitHub, notes, usage and people, chosen by a row of icons.
+
+**Projects.** A folder is a project and holds its sessions. The heading has a plus for another folder. A project row is a small arrow, the name of the folder and, on hover, a plus for a new session there; a click folds it. Under it a 1 px `line` runs down from the arrow with a short branch to each session, so what belongs together is seen without reading. A folded project keeps the sign of its most urgent session at the right.
+
+**Session row.** The mark of the provider in its tone, the title, and at the right what it is doing: three small squares taking turns while it works, a breathing `cloud` square when it waits for you, a still `local` one when it finished and you have not looked, a `rose` one when it failed. Nothing when there is nothing to say. The provider marks are the providers' real logos as one flat shape in their tone, 14 px, stored in `src/app/web/logos.js`; never redraw them and never fetch them while the app runs.
+
+**Overview.** The first utility at the right: small versions of the others, split by `line`. You choose which and in what order. A name opens the whole one.
+
+**Order.** A list you arrange: grip, name, a note, arrows on hover, a switch. For the overview and for the accounts.
+
+**Limits.** One bar per limit of an account, in the provider's tone, `rose` from 80 %. Name at the left, percent and when it starts again at the right.
+
+**Scheduled.** A page over the middle and right columns, without sections: one row per task with when, where, the last run and a switch.
+
+**Agents.** Five penguin species in `src/app/web/species.js`: the arch of the logo with the marking the species is known by, in the species' signal tone, 18 px or larger. Emperor leads and reviews, Macaroni builds, Rockhopper tests, Gentoo finds, Little does small jobs. An agent is shown by its icon and species name; in the overview the name stands under the icon.
+
+**Huddle (context).** Nested arches like the logo, the core in the middle: rules, notes, recent, older. The size of an arch is its share. Or one bar from left to right with the same four parts, if you prefer; the switch stands above it.
+
+**Files (context).** A page over the middle and right columns: what goes with every request, in three groups, You, System prompt and Project. The files on the left, the text of the chosen one on the right, with Save and Delete. Delete asks once and moves the file to the Trash.
+
+**Devices.** A page like Scheduled: this Mac, then one row per paired Mac with whether it is there now, and its sessions under it. Adding one shows a code, once. An opened session stands in the left column under “On” and the name of that Mac.
 
 **Settings.** A page over the middle and right columns: sections on the left, rows on the right. A row is a name, one line of help in `dim`, and the control at the right edge. A switch is a 28 by 16 px square-cornered box with a square in it.
 
@@ -111,9 +136,9 @@ Code greys: comment `#828282`, string `#989898`, number `#cacaca`, function `#e8
 
 **Draft check.** While you type, the bar under the text names what the guard finds, with the square of the level: "email, IBAN stay here".
 
-**Effects.** A 1 px line runs over the composer when the mode, the level or max effort changes. At max effort the border of the composer turns through all signals (the aurora). Max effort, auto and Cloud together let it snow. All of it can be switched off.
+**Effects.** A 1 px line runs over the composer when the mode, the level or agentic effort changes. At agentic the border of the composer turns through all signals (the aurora). Agentic, auto and Cloud together let it snow. All of it can be switched off.
 
-**Things a penguin hides.** Three, never explained in the interface: `noot noot` slides one over the composer, seven clicks on the wordmark hatch an egg, `/march` (or the old cheat code) sends all eight along the bottom of the window. They use the species drawings, last under ten seconds, block nothing and reach no model.
+**Things a penguin hides.** Three, never explained in the interface: `noot noot` slides one over the composer, seven clicks on the wordmark hatch an egg, `/march` (or the old cheat code) sends all five along the bottom of the window. They use the species drawings, last under ten seconds, block nothing and reach no model.
 
 **Notice.** One line above the composer, gone after five seconds.
 
@@ -121,8 +146,9 @@ Code greys: comment `#828282`, string `#989898`, number `#cacaca`, function `#e8
 
 - Say what it does: "Back to a checkpoint", not "Time travel".
 - Three to five words per description. Sentence case, no full stop, no emoji, no exclamation marks.
-- No taglines, tips, greetings or jokes in the interface. An empty screen stays empty.
-- Never show made-up sessions, prompts or numbers, not in screenshots either.
+- No taglines, tips or jokes in the interface, and one greeting: the one in section 7.
+- Never show made-up numbers. Screenshots come from the real app at work on a sample project, with a stand-in model and fake data, and are named "Example session".
+- Sound: two noots when it is done, one when it waits for you. Nothing else makes a sound.
 
 ## 9. Checklist for a new feature
 

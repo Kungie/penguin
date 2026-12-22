@@ -16,7 +16,7 @@ type Login = (provider?: string) => void;
 export function label(model: Model | undefined) {
   if (!model || model.provider === 'unknown') return 'no model';
   if (isLocal(model)) return model.id;
-  return FAMILIES.find((f) => f.providers.includes(model.provider))?.name ?? model.name ?? model.id;
+  return (model.name ?? model.id).replace(/^Claude /, '').replace(/ \(latest\)$/, '');
 }
 
 /** Finds models on this machine and makes them known to pi. */

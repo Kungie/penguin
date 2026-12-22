@@ -4,6 +4,7 @@ import { lazyStream, type AssistantMessage, type Message, type Model } from '@ea
 import { ModelRuntime } from '@earendil-works/pi-coding-agent';
 import { familyOf } from '../family.ts';
 import { record } from '../ledger.ts';
+import { watched } from '../limits.ts';
 import { familyName, get } from '../settings.ts';
 import { state } from '../state.ts';
 import { tally, Vault } from './detect.ts';
@@ -163,7 +164,7 @@ function guardStream(original: (model: AnyModel, context: any, options?: any) =>
         record({ at: Date.now(), provider: paid.provider, model: paid.model, host: paid.host, bytes: Buffer.byteLength(text), level, masked: tally(text) });
         return restoring(paid.stream, payer.who);
       }
-      const inner = original.call(this, model, safe, { ...options, onPayload, [SEEN]: true });
+      const inner = original.call(this, model, safe, { ...options, ...watched(options, model.provider), onPayload, [SEEN]: true });
       return masking ? restoring(inner) : inner;
     }, undefined, options.signal);
   };

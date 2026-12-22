@@ -32,3 +32,6 @@ export const idOf = (ctx: HasSession) => ctx.sessionManager.getSessionId();
 const modes = new Map<string, Mode>();
 export const modeOf = (ctx: HasSession): Mode => modes.get(idOf(ctx)) ?? 'ask';
 export const keepMode = (ctx: HasSession, mode: Mode) => { modes.set(idOf(ctx), mode); };
+
+/** Sessions at agentic effort: the model thinks as much as it can and works through agents. */
+export const agentic = new Set<string>();
