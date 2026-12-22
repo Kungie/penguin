@@ -35,7 +35,8 @@ export class Terminals {
     if (this.all.size >= MOST) { const old = [...this.all.values()].find((t) => t.code !== undefined); if (!old) throw new Error('Eight terminals are open. Close one first'); this.all.delete(old.id); }
     const shell = process.env.SHELL && existsSync(process.env.SHELL) ? process.env.SHELL : MAC ? '/bin/zsh' : '/bin/sh';
     const cols = size(a.cols, 20, 400), rows = size(a.rows, 5, 200), run = a.run?.trim() || undefined;
-    const inner = `stty rows ${rows} cols ${cols}; tty; exec ${quote(shell)} ${run ? `-l -c ${quote(run)}` : '-l'}`;
+    // Not every `tty` ends its line; `echo` does.
+    const inner = `stty rows ${rows} cols ${cols}; echo "$(tty)"; exec ${quote(shell)} ${run ? `-l -c ${quote(run)}` : '-l'}`;
     const pty = MAC ? `/usr/bin/script -q /dev/null /bin/sh -c ${quote(inner)}` : `script -qefc ${quote(inner)} /dev/null`;
     // `script` wants a pipe, not Node's socket. When it ends, the group ends, and says with what.
     const child = spawn('/bin/sh', ['-c', `cat | { ${pty}; printf '\\033]7770;%s\\007' "$?"; kill -HUP -$$; }`], { cwd: a.cwd, detached: true, stdio: ['pipe', 'pipe', 'ignore'], env: surroundings() });

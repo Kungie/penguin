@@ -449,6 +449,7 @@ test('a session on its own branch: writes there, is committed and brought in, an
   await p.turn(meta.id, 'Write it');
   assert.ok(existsSync(join(meta.cwd, 'b.txt')) && !existsSync(join(p.cwd, 'b.txt')));
   assert.ok((await p.call('commit', { room: meta.id, message: 'Add b' })).done); assert.equal(await p.call('bring', { room: meta.id }), 'main'); assert.ok(existsSync(join(p.cwd, 'b.txt')));
+  if (process.platform !== 'darwin') { cloud.close(); return; } // the Trash is the Mac's
   await p.call('remove', { id: meta.id }); assert.ok(!existsSync(meta.cwd)); assert.equal(await git('branch', '--format=%(refname:short)'), 'main');
   cloud.close();
 });
