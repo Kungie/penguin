@@ -26,7 +26,7 @@ export function image(folder, out) {
 /** Writes the .DS_Store of a mounted, writable volume. `picture` is a path inside it. */
 export function arrange(volume, name, picture) {
   const bookmark = Buffer.from(execFileSync('osascript', ['-l', 'JavaScript', '-e', 'function run([p]) { ObjC.import("Foundation"); return $.NSURL.fileURLWithPath(p).bookmarkDataWithOptionsIncludingResourceValuesForKeysRelativeToURLError(0, $(), $(), null).base64EncodedStringWithOptions(0).js }', join(volume, picture)], { encoding: 'utf8' }), 'base64');
-  const look = { arrangeBy: 'none', backgroundColorBlue: 0.047, backgroundColorGreen: 0.047, backgroundColorRed: 0.047, backgroundImageAlias: alias(volume, name, picture), backgroundType: 2, gridOffsetX: 0, gridOffsetY: 0, gridSpacing: 40, iconSize: ICON, labelOnBottom: true, showIconPreview: false, showItemInfo: false, textSize: 13, viewOptionsVersion: 1 };
+  const look = { arrangeBy: 'none', backgroundColorBlue: 0, backgroundColorGreen: 0, backgroundColorRed: 0, backgroundImageAlias: alias(volume, name, picture), backgroundType: 2, gridOffsetX: 0, gridOffsetY: 0, gridSpacing: 40, iconSize: ICON, labelOnBottom: true, showIconPreview: false, showItemInfo: false, textSize: 10, viewOptionsVersion: 1 };
   const frame = { ContainerShowSidebar: false, ShowPathbar: false, ShowSidebar: false, ShowStatusBar: false, ShowTabView: false, ShowToolbar: false, SidebarWidth: 0, WindowBounds: `{{200, 200}, {${WIDTH}, ${HEIGHT + BAR}}}` };
   writeFileSync(join(volume, '.DS_Store'), store([
     ['.', 'bwsp', 'blob', plist(frame)], ['.', 'icvp', 'blob', plist(look)], ['.', 'pBBk', 'blob', bookmark], ['.', 'vSrn', 'long', 1],

@@ -142,7 +142,7 @@ Code: comment `dim`, string `local`, number `cloud`, keyword `violet`, type `ros
 
 **Notice.** One line above the composer, gone after five seconds.
 
-**Disk image.** The window that opens after the download, 680 by 400. On `bg`: “Drag Penguin to Applications” and one `dim` note at the top left, then a floor in `dim` on which the two icons stand, Penguin at the left, the Applications folder inside the arch of the logo drawn as in the greeting. A 1 px line with the beak as its tip leads from one to the other. The floor is a middle grey because Finder writes the names of the icons in black or in white. `mac/disk.mjs` holds the places, `brand/src/disk.mjs` draws the picture.
+**Disk image.** The window that opens after the download, 680 by 400, black to the edges (`#000`, not `bg`). “Drag Penguin to Applications” and one `dim` note at the top left. Below, on one level, Penguin at the left and the Applications folder inside the arch of the logo, drawn as in the greeting; a 1 px line with the beak as its tip leads from one to the other. The names under the icons are part of the picture, in `ink`: Finder can only write them in black, and on `#000` its own are not seen. `mac/disk.mjs` holds the places, `brand/src/disk.mjs` draws the picture.
 
 **Footer (site).** One row of links, and under it the wordmark across the full width of the text, the last thing on the page.
 
