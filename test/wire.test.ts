@@ -6,11 +6,14 @@ import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { PREFERRED } from '../src/family.ts';
+import { COMMON_USERS } from '../src/membrane/detect.ts';
 import { fakeClaude, fakeServer, models } from './fake-server.ts';
 
 const BIN = new URL('../bin/penguin.mjs', import.meta.url).pathname;
 const IBAN = 'TR33 0006 1005 1978 6457 8413 26', EMAIL = 'alice.kaya@example.com', TCKN = '10000000146', HOST = 'db-prod-2.internal', PASSWORD = 'kestrel-blue-42';
-const PRIVATE = [IBAN, IBAN.replaceAll(' ', ''), EMAIL, TCKN, HOST, PASSWORD, ...(userInfo().username.length >= 4 ? [userInfo().username] : [])];
+// A common name such as "runner" on a build machine is sent as it is.
+const ME = userInfo().username;
+const PRIVATE = [IBAN, IBAN.replaceAll(' ', ''), EMAIL, TCKN, HOST, PASSWORD, ...(ME.length >= 4 && !COMMON_USERS.has(ME.toLowerCase()) ? [ME] : [])];
 
 const dirs: string[] = [];
 after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));

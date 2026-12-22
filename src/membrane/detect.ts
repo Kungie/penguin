@@ -79,7 +79,7 @@ const RULES: Rule[] = [
 ];
 
 const STAND_IN = /⟦([A-Z]+)·(\d+)⟧/g;
-const COMMON_USERS = new Set(['admin', 'administrator', 'ubuntu', 'debian', 'runner', 'vagrant', 'docker', 'nobody', 'guest', 'owner', 'codespace']);
+export const COMMON_USERS = new Set(['admin', 'administrator', 'ubuntu', 'debian', 'runner', 'vagrant', 'docker', 'nobody', 'guest', 'owner', 'codespace']);
 
 export class Vault {
   #byValue = new Map<string, string>();
