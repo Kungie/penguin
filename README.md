@@ -11,7 +11,7 @@
   <a href="https://github.com/Kungie/penguin/releases/latest/download/Penguin-arm64.dmg"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-dark.png"><img src="docs/images/download-light.png" height="44" alt="Download for Mac"></picture></a>
 </p>
 
-<p align="center"><a href="https://github.com/Kungie/penguin/releases/latest/download/Penguin-x64.dmg">Intel Mac</a> · <a href="https://penguin.erenkahraman.dev">Website</a> · <a href="https://github.com/Kungie/penguin/releases">Releases</a></p>
+<p align="center"><a href="https://penguin.erenkahraman.dev">Website</a> · <a href="https://github.com/Kungie/penguin/releases">Releases</a></p>
 
 ![A session: Gentoo has found the callers, Rockhopper and Macaroni work at the same time](brand/01-arch/screens/session.png)
 
@@ -28,7 +28,7 @@
 
 ## Install
 
-1. Download the [disk image](https://github.com/Kungie/penguin/releases/latest) and drag Penguin to Applications. It needs macOS 14 or newer and nothing else.
+1. Download the [disk image](https://github.com/Kungie/penguin/releases/latest) and drag Penguin to Applications. It needs a Mac with Apple Silicon and macOS 14 or newer, and nothing else.
 2. Open it. macOS stops it the first time, because Apple has not notarized it yet.
 3. Open System Settings, Privacy & Security, and choose Open Anyway.
 

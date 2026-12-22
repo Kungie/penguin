@@ -1,10 +1,12 @@
 // Builds Penguin.app and puts it into ~/Applications. Nothing is downloaded.
-// With --release it installs nothing and writes dist/Penguin-<arch>.dmg (for people) and .zip (for updates), with the Node that runs this script inside.
+// With --release it installs nothing and writes dist/Penguin-arm64.dmg (for people) and .zip (for updates), with the Node that runs this script inside.
 import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { image } from './disk.mjs';
+
+if (process.arch !== 'arm64') throw new Error('Penguin.app is for Macs with Apple Silicon');
 
 const root = new URL('..', import.meta.url).pathname, { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const run = (bin, args, o = {}) => execFileSync(bin, args, { cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 64 << 20, ...o });
@@ -12,7 +14,7 @@ const work = mkdtempSync(join(tmpdir(), 'penguin-build-')), app = join(work, 'Pe
 const release = process.argv.includes('--release'), ID = 'dev.penguin.app', target = join(homedir(), 'Applications', 'Penguin.app');
 try {
   for (const d of ['MacOS', 'Resources/app']) mkdirSync(join(inside, d), { recursive: true });
-  const swift = (out, ...files) => run('swiftc', ['-O', '-swift-version', '5', '-target', `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos14.0`, '-o', out, ...files.map((f) => (f.startsWith('-') ? f : join('mac', f)))]);
+  const swift = (out, ...files) => run('swiftc', ['-O', '-swift-version', '5', '-target', 'arm64-apple-macos14.0', '-o', out, ...files.map((f) => (f.startsWith('-') ? f : join('mac', f)))]);
   swift(join(inside, 'MacOS', 'Penguin'), '-parse-as-library', 'Penguin.swift'); swift(join(res, 'penguin-hand'), 'hand.swift');
 
   const icons = join(work, 'icon.iconset'); mkdirSync(icons);
@@ -39,7 +41,7 @@ try {
   run('codesign', ['--force', '--sign', '-', join(res, 'penguin-hand')]); run('codesign', ['--force', '--sign', '-', app]); run('codesign', ['--verify', '--strict', app]);
 
   if (release) {
-    const dist = join(root, 'dist'), name = join(dist, `Penguin-${process.arch}`), disk = join(work, 'disk');
+    const dist = join(root, 'dist'), name = join(dist, 'Penguin-arm64'), disk = join(work, 'disk');
     mkdirSync(dist, { recursive: true }); for (const e of ['dmg', 'zip']) rmSync(`${name}.${e}`, { force: true });
     run('ditto', ['-c', '-k', '--keepParent', app, `${name}.zip`]);
     mkdirSync(disk); renameSync(app, join(disk, 'Penguin.app'));
