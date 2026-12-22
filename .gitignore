@@ -19,3 +19,6 @@ auth.json
 
 # copies that iCloud makes while files are written
 * [0-9].*
+
+# reference pictures by other people
+design/moodboard/

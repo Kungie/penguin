@@ -13,7 +13,7 @@ export const SPECIES = {
   // Short spikes.
   rockhopper: { name: 'Rockhopper', does: 'Tests, hunts bugs and leaks', tone: 'rose', svg: bird('', { plus: '<path d="M13.500 12.500 6 4l3.200.6L8.600 0l4.700 3.700L14.500 0l4.200 7.300ZM34.500 12.500 42 4l-3.200.6.600-4.600-4.700 3.700L33.500 0l-4.200 7.300Z" transform="translate(0 1)"/>' }) },
   // A band over the head, from eye to eye.
-  gentoo: { name: 'Gentoo', does: 'Finds things fast', tone: 'local', svg: bird('M13.2 18.2a11 11 0 0 1 21.6 0l-3.6.8a7.4 7.4 0 0 0-14.4 0Z', { bill: 'M20.8 20h6.4L24 25.4Z' }) },
+  gentoo: { name: 'Gentoo', does: 'Finds things fast', tone: 'local', svg: bird('M13.2 18.2a11 11 0 0 1 21.6 0l-3.6.8a7.4 7.4 0 0 0-14.4 0Z') },
   // The smallest, and blue in the wild too.
   little: { name: 'Little', does: 'Small jobs, a few lines back', tone: 'mask', svg: bird('', { shape: 'M14 46V32a10 10 0 0 1 20 0v14Z', front: 'M18.500 46v-6a5.500 5.500 0 0 1 11 0v6Z', bill: 'M21.700 29.500h4.600L24 33.600Z' }) },
 };

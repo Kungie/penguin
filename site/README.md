@@ -24,9 +24,9 @@ node brand/src/shots.mjs && node brand/src/build.mjs --only 01-arch
 
 The example projects are in `brand/src/sample.mjs` and `brand/src/past.mjs`. A page the app does not have yet is named and left out. Look at every picture and check the `alt` texts afterwards.
 
-## Before release
+## Publishing
 
-- Replace "Not released yet" (twice in `index.html`) with the download.
-- Compare the penguins in `index.html` with `src/app/web/species.js`.
-- Add `og:url` and a share image once there is an address.
-- Send the Content-Security-Policy as a header too, with `frame-ancestors 'none'`.
+`.github/workflows/site.yml` puts this folder on GitHub Pages after each push to `main` that changes it.
+
+- Compare the penguins in `index.html` with `src/app/web/species.js` when one of them changes.
+- The download links always lead to the newest release.

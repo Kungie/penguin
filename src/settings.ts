@@ -26,6 +26,7 @@ export const SPEC: Spec[] = [
   { key: 'motion', page: 'general', label: 'Reduce motion', kind: 'switch', def: false },
   { key: 'effects', page: 'general', label: 'Effects at the extremes', help: 'Aurora at agentic effort, snow when everything is at its limit', kind: 'switch', def: true },
   { key: 'textSize', page: 'general', label: 'Text size', kind: 'choice', options: c('13:Small', '14:Normal', '16:Large'), def: '14' },
+  { key: 'update', page: 'general', group: 'Updates', label: 'Automatic updates', help: 'Asks GitHub once a day, never in Local. A new version is put in place when you quit', kind: 'switch', def: true },
 
   ...FAMILY_IDS.slice(0, 3).map((f): Spec => ({ key: `allow.${f}`, page: 'models', group: 'What each provider may get', label: names[f]!, kind: 'choice', options: c('off:Nothing', 'mask:Masked only', 'cloud:Masked or as written'), def: 'cloud' })),
   { key: 'relay', page: 'accounts', label: 'When an account reaches its limit', help: 'The conversation, notes and steps go along', kind: 'choice', options: c('ask:Ask', 'auto:Switch on its own', 'off:Stop'), def: 'ask' },

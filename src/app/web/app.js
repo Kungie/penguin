@@ -182,6 +182,7 @@ function hear(e) {
     case 'visit': { const v = S.rooms.get(e.visit.id); if (!v) keep({ visit: e.visit, items: [], live: [] }); else { v.visit = e.visit; } drawRooms(); if (S.current === e.visit.id) { tell('meta'); drawBar(); } return; }
     case 'notice': if (!e.room || here) notice(e.text, { error: 'rose', warning: 'cloud' }[e.tone]); return;
     case 'level': { const was = S.level; S.level = e.level; if (was !== e.level) sweep({ Cloud: 'cloud', Mask: 'mask', Local: 'local' }[e.level]); tell('level'); return; }
+    case 'update': S.update = { ...e.update, asked: e.update.state === 'none' }; tell('update'); return;
     case 'settings': S.settings = e.settings; tell('settings'); return;
     case 'models': S.models = e.models; tell('models'); return;
     case 'limits': S.limits = e.limits; tell('limits'); return;
@@ -226,7 +227,7 @@ document.documentElement.classList.toggle('lights', isMac);
 
 async function start(again) {
   const b = await call('boot');
-  Object.assign(S, { spec: b.spec, settings: b.settings, level: b.level, seen: b.seen, folders: b.folders, last: S.last ?? b.last, home: b.home, models: b.models, limits: b.limits, tasks: b.tasks, devices: b.devices, sessions: b.sessions, ...b.layout });
+  Object.assign(S, { spec: b.spec, settings: b.settings, level: b.level, seen: b.seen, folders: b.folders, last: S.last ?? b.last, home: b.home, models: b.models, limits: b.limits, tasks: b.tasks, devices: b.devices, update: b.update, sessions: b.sessions, ...b.layout });
   setWide(); near(); setLeft(); tell('tasks'); tell('machines');
   const old = S.rooms; S.rooms = new Map(); for (const r of [...b.rooms, ...b.visits]) { const o = old.get(r.meta?.id ?? r.visit.id); const n = keep(r); if (o) Object.assign(n, { draft: o.draft, pics: o.pics }); }
   tell('settings'); tell('level');

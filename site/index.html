@@ -9,7 +9,10 @@
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0c0c0c">
+<link rel="canonical" href="https://penguin.erenkahraman.dev/">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://penguin.erenkahraman.dev/">
+<meta property="og:image" content="https://penguin.erenkahraman.dev/brand/screens/session.png">
 <meta property="og:title" content="Penguin">
 <meta property="og:description" content="A coding harness for the Mac. Claude, ChatGPT and Gemini on your own accounts, or a model on your Mac, with five agents that share the work.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -22,13 +25,14 @@
 <a class="skip" href="#main">Skip to the text</a>
 <svg class="store" aria-hidden="true">
   <symbol id="emperor" viewBox="0 0 48 48"><path fill-rule="evenodd" d="M10 46V17a14 14 0 0 1 28 0v29ZM15.5 46V33.5a8.5 8.5 0 0 1 17 0V46ZM21 13h6l-3 6ZM12.2 17.6c2.6.4 4.2 2.4 4.2 5.4 0 1.5-.4 2.8-1.2 3.9l-3-2.8ZM35.8 17.6c-2.6.4-4.2 2.4-4.2 5.4 0 1.5.4 2.8 1.2 3.9l3-2.8Z"/></symbol>
-  <symbol id="gentoo" viewBox="0 0 48 48"><path fill-rule="evenodd" d="M9 46V21a15 15 0 0 1 30 0v25ZM15.5 46V33.5a8.5 8.5 0 0 1 17 0V46ZM20.8 20h6.4L24 25.4ZM13.2 18.2a11 11 0 0 1 21.6 0l-3.6.8a7.4 7.4 0 0 0-14.4 0Z"/></symbol>
+  <symbol id="gentoo" viewBox="0 0 48 48"><path fill-rule="evenodd" d="M9 46V21a15 15 0 0 1 30 0v25ZM15.5 46V33.5a8.5 8.5 0 0 1 17 0V46ZM20.8 17.5h6.4L24 23ZM13.2 18.2a11 11 0 0 1 21.6 0l-3.6.8a7.4 7.4 0 0 0-14.4 0Z"/></symbol>
   <symbol id="rockhopper" viewBox="0 0 48 48"><path fill-rule="evenodd" d="M9 46V21a15 15 0 0 1 30 0v25ZM15.5 46V33.5a8.5 8.5 0 0 1 17 0V46ZM20.8 17.5h6.4L24 23Z"/><path d="M13.500 12.500 6 4l3.200.6L8.600 0l4.700 3.700L14.500 0l4.200 7.300ZM34.500 12.500 42 4l-3.200.6.600-4.600-4.700 3.700L33.500 0l-4.200 7.300Z" transform="translate(0 1)"/></symbol>
   <symbol id="macaroni" viewBox="0 0 48 48"><path fill-rule="evenodd" d="M9 46V21a15 15 0 0 1 30 0v25ZM15.5 46V33.5a8.5 8.5 0 0 1 17 0V46ZM20.8 17.5h6.4L24 23Z"/><path d="M22 6.200C15 3 7 5.200 1.500 13.500 7 9.700 12 9.400 16 11ZM26 6.200c7-3.200 15-1 20.500 7.300C41 9.700 36 9.400 32 11Z"/></symbol>
   <symbol id="little" viewBox="0 0 48 48"><path fill-rule="evenodd" d="M14 46V32a10 10 0 0 1 20 0v14ZM18.500 46v-6a5.500 5.500 0 0 1 11 0v6ZM21.700 29.500h4.600L24 33.600Z"/></symbol>
 </svg>
 
 <header class="hero">
+  <div class="first">
   <div class="head wrap">
     <img src="assets/wordmark.svg" width="417" height="113" alt="Penguin">
     <nav aria-label="On this page">
@@ -39,6 +43,7 @@
       <a href="#mask">Mask</a>
       <a href="#together">Together</a>
       <a href="#brand">Brand</a>
+      <a href="https://github.com/Kungie/penguin">GitHub</a>
     </nav>
   </div>
   <div class="gate">
@@ -49,7 +54,8 @@
     <div class="say wrap">
       <h1>Put a colony on your code</h1>
       <p class="lead">Penguin is a coding harness for your Mac. It runs Claude, ChatGPT and Gemini on your own accounts, or a model on your Mac, and splits the work between five agents.</p>
-      <p class="state">Not released yet</p>
+      <p class="get"><a class="load" href="https://github.com/Kungie/penguin/releases/latest/download/Penguin-arm64.dmg">Download for Mac</a> <a href="https://github.com/Kungie/penguin/releases/latest/download/Penguin-x64.dmg">Intel Mac</a> <a href="https://github.com/Kungie/penguin">GitHub</a></p>
+      <p class="state">macOS 14 or newer. Not notarized by Apple yet: <a href="https://github.com/Kungie/penguin#install">first start</a></p>
     </div>
     <div class="walk" aria-hidden="true">
       <svg data-bird="emperor" viewBox="4 0 40 46"><use href="#emperor" width="48" height="48"/></svg>
@@ -57,6 +63,7 @@
       <svg data-bird="rockhopper" viewBox="4 0 40 46"><use href="#rockhopper" width="48" height="48"/></svg>
       <svg data-bird="gentoo" viewBox="4 0 40 46"><use href="#gentoo" width="48" height="48"/></svg>
     </div>
+  </div>
   </div>
   <figure class="screen"><img src="brand/screens/session.png" width="2880" height="1800" alt="The Penguin app at work: sessions with Claude, ChatGPT and Gemini on the left, colored changes in the conversation, the agents Rockhopper and Macaroni working at the same time, and steps, context and limits on the right."><figcaption>Example session</figcaption></figure>
 </header>
@@ -213,8 +220,7 @@
 
 <footer class="wrap">
   <p>No telemetry. Runs inside pi, not a fork.</p>
-  <p class="dim">Not released yet</p>
-  <p><a href="brand.html">Brand</a> <a href="privacy.html">How the mask works</a></p>
+  <p><a href="https://github.com/Kungie/penguin/releases/latest">Download</a> <a href="https://github.com/Kungie/penguin">GitHub</a> <a href="brand.html">Brand</a> <a href="privacy.html">How the mask works</a></p>
 </footer>
 </body>
 </html>

@@ -2,6 +2,9 @@
   "name": "penguin",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
+  "homepage": "https://penguin.erenkahraman.dev",
+  "repository": "github:Kungie/penguin",
   "description": "Minimal, local-first coding harness built on pi.",
   "type": "module",
   "bin": {

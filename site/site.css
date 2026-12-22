@@ -37,25 +37,30 @@ code { font: 400 .9em var(--mono); overflow-wrap: anywhere; }
 .skip { position: absolute; left: var(--side); top: -80px; z-index: 1; padding: 8px 14px; background: var(--ink); color: var(--bg); text-decoration: none; }
 .skip:focus { top: 16px; color: var(--bg); }
 
-/* First screen: the colony comes out of the arch and stands on the window of the app. */
+/* First screen: the colony comes out of the arch and stands on the lower edge. The window of the app starts below it. */
 .hero { --leg: 56vw; --tall: clamp(64px, 8.6vw, 156px); overflow: clip; }
 .head { display: flex; align-items: center; justify-content: space-between; padding-block: clamp(24px, 2.8vw, 44px); }
 .head img { width: 132px; }
 .head nav { display: flex; gap: 28px; font-size: 16px; }
 .head nav a { padding: 6px 0; color: var(--dim); text-decoration: none; }
 .head nav a:hover { color: var(--ink); }
-.gate { position: relative; }
-.arch { position: absolute; left: var(--leg); bottom: 0; height: calc(100% + 20px); aspect-ratio: 3 / 4; }
+.first { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; }
+.gate { position: relative; flex: 1; display: flex; flex-direction: column; }
+.arch { position: absolute; left: var(--leg); bottom: 0; height: min(100% + 20px, (100vw - var(--leg) - var(--side)) * 4 / 3); aspect-ratio: 3 / 4; }
 .arch svg { display: block; height: 100%; overflow: visible; stroke: var(--dim); }
 .arch path { vector-effect: non-scaling-stroke; }
 .arch .last { position: absolute; left: 50%; bottom: 0; height: var(--tall); aspect-ratio: 40 / 46; translate: -50% 0; fill: var(--bird); stroke: none; }
-.say { position: relative; padding-top: clamp(40px, 5.5vw, 96px); }
+.say { position: relative; margin-block: auto; padding-block: clamp(24px, 3vw, 56px) clamp(40px, 5vw, 88px); }
 .say > * { max-width: calc(var(--leg) - var(--side) - 32px); }
 h1 { text-wrap: balance; font-size: clamp(44px, 5.7vw, 104px); font-weight: 500; line-height: .98; letter-spacing: -.035em; }
 .lead { font-size: clamp(20px, 1.55vw, 27px); line-height: 1.4; letter-spacing: -.005em; }
 .say .lead { max-width: min(26em, calc(var(--leg) - var(--side) - 48px)); margin-top: clamp(24px, 2.4vw, 40px); }
+.get { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-top: clamp(24px, 2.4vw, 40px); }
+.load { padding: 11px 22px; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); text-decoration: none; transition: background .14s var(--ease), color .14s var(--ease); }
+.load:hover { background: var(--bg); color: var(--ink); }
 .state { margin-top: 20px; color: var(--dim); }
-.walk { position: relative; display: flex; gap: calc(var(--tall) * .12); height: var(--tall); margin: clamp(40px, 5vw, 88px) 0 0 calc(var(--side) - var(--tall) * .12); }
+.state a { color: var(--ink); }
+.walk { position: relative; display: flex; gap: calc(var(--tall) * .12); height: var(--tall); margin-left: calc(var(--side) - var(--tall) * .12); }
 .walk svg { flex: none; height: 100%; aspect-ratio: 40 / 46; overflow: visible; fill: var(--bird); transform-origin: 50% 100%; animation: walk 2.4s linear calc(var(--n, 0) * .24s) backwards; }
 .walk svg:nth-child(2) { --n: 1; } .walk svg:nth-child(3) { --n: 2; } .walk svg:nth-child(4) { --n: 3; }
 @keyframes walk {
@@ -205,7 +210,7 @@ td + td { color: var(--dim); padding-right: 0; }
 @media (max-width: 1000px) {
   .hero { --leg: calc(100vw - var(--side) - 172px); --tall: clamp(44px, 10vw, 84px); }
   .arch { height: 230px; }
-  .walk { margin-top: 190px; }
+  .say { padding-bottom: 190px; }
   .head { flex-wrap: wrap; gap: 16px 28px; }
   .head nav { gap: 24px; }
   .say > *, .say .lead { max-width: 32em; }

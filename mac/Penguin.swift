@@ -10,7 +10,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
 
   let black = NSColor(srgbRed: 12 / 255, green: 12 / 255, blue: 12 / 255, alpha: 1)
   var window: NSWindow!, stage = Stage(), screens: WKWebView!, pages: WKWebView?
-  var node: Process?, input = Pipe(), origin = "", working = 0, quitting = false, noot: NSSound?, errors = "", watching: NSKeyValueObservation?
+  var node: Process?, input = Pipe(), origin = "", working = 0, quitting = false, again = false, noot: NSSound?, errors = "", watching: NSKeyValueObservation?
 
   func applicationDidFinishLaunching(_ note: Notification) {
     NSApp.appearance = NSAppearance(named: .darkAqua)
@@ -56,7 +56,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
 
   // Node, with Penguin's code from inside the app.
   func start() {
-    let places = ["/opt/homebrew/bin/node", "/usr/local/bin/node", Bundle.main.object(forInfoDictionaryKey: "PenguinNode") as? String ?? "", NSHomeDirectory() + "/.volta/bin/node"]
+    // A released app carries its own Node. One built here uses the one on this Mac.
+    let places = [Bundle.main.resourcePath.map { $0 + "/node" } ?? "", "/opt/homebrew/bin/node", "/usr/local/bin/node", Bundle.main.object(forInfoDictionaryKey: "PenguinNode") as? String ?? "", NSHomeDirectory() + "/.volta/bin/node"]
     guard let bin = places.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { return stopped("Penguin needs Node 22 or newer. Install it from nodejs.org or with Homebrew, then open Penguin again.", again: false) }
     let resources = Bundle.main.resourceURL!, p = Process(), out = Pipe(), err = Pipe()
     input = Pipe(); errors = ""
@@ -65,7 +66,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     p.arguments = ["--optimize-for-size", resources.appendingPathComponent("app/bin/penguin-app.mjs").path]
     p.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
     var env = ProcessInfo.processInfo.environment
-    env["PENGUIN_APP"] = "1"; env["PENGUIN_HAND"] = resources.appendingPathComponent("penguin-hand").path; env["NODE_OPTIONS"] = nil
+    env["PENGUIN_APP"] = "1"; env["PENGUIN_HAND"] = resources.appendingPathComponent("penguin-hand").path; env["PENGUIN_BUNDLE"] = Bundle.main.bundlePath; env["NODE_OPTIONS"] = nil
     p.environment = env
     p.standardInput = input; p.standardOutput = out; p.standardError = err
     var text = ""
@@ -97,9 +98,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     if working > 0, !quitting {
       let a = NSAlert(); a.messageText = working == 1 ? "An agent is still working" : "\(working) sessions are still working"; a.informativeText = "Quitting stops it. The conversation stays."
       a.addButton(withTitle: "Quit"); a.addButton(withTitle: "Cancel")
-      if a.runModal() != .alertFirstButtonReturn { return .terminateCancel }
+      if a.runModal() != .alertFirstButtonReturn { again = false; return .terminateCancel }
     }
     quitting = true
+    // Opens Penguin again when this one is gone, also if it has just been replaced by a newer one.
+    if again { let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; open \"$2\"", "sh", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath]; try? p.run() }
     guard let node, node.isRunning else { return .terminateNow }
     // Node ends when its input closes. After four seconds it is ended.
     try? input.fileHandleForWriting.close()
@@ -124,6 +127,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     case "zoom": window.performZoom(nil)
     case "copy": NSPasteboard.general.clearContents(); NSPasteboard.general.setString(m["text"] as? String ?? "", forType: .string)
     case "log": FileHandle.standardError.write(Data("\(m["text"] as? String ?? "")\n".utf8))
+    case "restart": again = true; DispatchQueue.main.async { NSApp.terminate(nil) }
     case "busy": working = m["count"] as? Int ?? 0
     case "sound": if let s = m["data"] as? String, s.count < 200_000, let d = Data(base64Encoded: s), let sound = NSSound(data: d) { noot?.stop(); sound.volume = 0.5; noot = sound; sound.play() }
     case "attention": if !NSApp.isActive || !window.isKeyWindow { NSApp.requestUserAttention(.informationalRequest); NSApp.dockTile.badgeLabel = "1" }

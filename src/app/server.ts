@@ -30,6 +30,7 @@ import { papers, readPaper, removePaper, trash, writePaper } from './papers.ts';
 import * as project from './project.ts';
 import { agentDir, Room } from './room.ts';
 import { Schedule } from './schedule.ts';
+import { Updater } from './update.ts';
 
 const WEB = new URL('./web/', import.meta.url);
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
@@ -162,7 +163,7 @@ export async function serve(port = 0) {
   let places: Place[] = [], hunt = 0; const payers = new Map<string, { at: number; by?: Family }>();
 
   const calls: Record<string, (a: any) => unknown> = {
-    async boot() { return { spec: SPEC, settings: all(), level: state.level, seen: kept.seen, folders: kept.folders.filter(existsSync), last: kept.last && existsSync(kept.last) ? kept.last : null, home: homedir(), models: models(), limits: await limits(), tasks: schedule.list, devices: devices.list(), layout: kept.layout ?? null, sessions: await sessions(), rooms: [...rooms.values()].map(whole), visits: [...visits.values()].map((g) => ({ visit: g.visit, items: [...g.items.values()], live: g.live })) }; },
+    async boot() { return { spec: SPEC, settings: all(), level: state.level, seen: kept.seen, folders: kept.folders.filter(existsSync), last: kept.last && existsSync(kept.last) ? kept.last : null, home: homedir(), models: models(), limits: await limits(), tasks: schedule.list, devices: devices.list(), update: updates.now, layout: kept.layout ?? null, sessions: await sessions(), rooms: [...rooms.values()].map(whole), visits: [...visits.values()].map((g) => ({ visit: g.visit, items: [...g.items.values()], live: g.live })) }; },
     sessions,
     // A new search ends the one before it.
     search(a) { const mine = ++hunt; return search(String(a.q ?? '').slice(0, 200), places, () => mine === hunt); },
@@ -211,6 +212,7 @@ export async function serve(port = 0) {
     loginAnswer(a) { signing?.answer?.(String(a.value ?? '')); }, loginStop() { signing?.stop.abort(); signing?.refuse?.(new Error('Stopped')); signing = undefined; },
     async logout(a) { await runtime.logout(String(a.provider)); await runtime.refresh({ allowNetwork: false }); send({ type: 'models', models: models() }); for (const r of rooms.values()) r.touch(); },
     set(a) { set(String(a.key), a.value); send({ type: 'settings', settings: all() }); send({ type: 'models', models: models() }); tellLimits(); for (const r of rooms.values()) if (share.shared(r)) { r.touch(); share.tellPeople(r); } },
+    updateCheck() { void updates.check(); },
     limits, relay(a) { const r = need(a.room); if (![null, 'ask', 'auto', 'off'].includes(a.how)) throw new Error('No such choice'); setRelay(r.session.sessionManager, a.how ?? undefined); r.touch(); },
     layout(a) { keep({ layout: { mine: [...new Set<string>(a.mine)].filter((w) => WIDGETS.includes(w)), width: Math.round(Math.max(300, Math.min(560, Number(a.width) || 340))), left: a.left !== false, near: Math.round(Math.max(200, Math.min(420, Number(a.near) || 248))), shut: (Array.isArray(a.shut) ? a.shut : []).filter((f: unknown) => typeof f === 'string').slice(-60) } }); },
     schedule: () => schedule.list, scheduleSave(a) { return schedule.save({ ...a, cwd: dir(a.cwd) }); }, scheduleRemove: (a) => schedule.remove(a.id), scheduleRun: (a) => schedule.run(a.id),
@@ -254,6 +256,12 @@ export async function serve(port = 0) {
   const devices = new Devices({ sessions: far, open, tell: () => send({ type: 'devices', devices: devices.list() }), gone: leaveMac });
   void devices.sync().catch(() => {});
 
+  // A new version, only for the installed app. Nothing leaves this Mac on its own while the level is Local.
+  const bundle = process.env.PENGUIN_BUNDLE; delete process.env.PENGUIN_BUNDLE; // not for what the agent starts
+  const updates = new Updater(bundle, (update) => { send({ type: 'update', update }); if (update.state === 'ready') send({ type: 'notice', text: `Penguin ${update.next} is ready. It is put in place when you quit` }); });
+  const lookNew = () => { if (get<boolean>('update') && state.level !== 'Local') void updates.check(); };
+  const soon = setTimeout(lookNew, 20_000), daily = setInterval(lookNew, 24 * 3600_000); soon.unref(); daily.unref();
+
   let origin = '';
   const allowed = (given: unknown) => typeof given === 'string' && given.length === key.length && timingSafeEqual(Buffer.from(given), Buffer.from(key));
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
@@ -281,7 +289,7 @@ export async function serve(port = 0) {
   await new Promise<void>((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });
   origin = `http://127.0.0.1:${(server.address() as any).port}`;
   return {
-    url: `${origin}/#${key}`, origin, key, rooms,
-    async close() { devices.close(); schedule.close(); onLimits.delete(tellLimits); clearTimeout(telling); share.revokeAll(); for (const g of visits.values()) g.leave(); for (const r of rooms.values()) await r.close().catch(() => {}); for (const w of windows) w.end(); server.closeAllConnections(); server.close(); },
+    url: `${origin}/#${key}`, origin, key, rooms, updates,
+    async close() { clearTimeout(soon); clearInterval(daily); devices.close(); schedule.close(); onLimits.delete(tellLimits); clearTimeout(telling); share.revokeAll(); for (const g of visits.values()) g.leave(); for (const r of rooms.values()) await r.close().catch(() => {}); for (const w of windows) w.end(); server.closeAllConnections(); server.close(); },
   };
 }

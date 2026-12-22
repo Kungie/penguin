@@ -2,7 +2,7 @@
 
 A color font by Shu Ding that highlights code by itself, based on Geist Mono. SIL Open Font License 1.1, see `OFL.txt`.
 
-**This is a modified, cleaned copy, and its source is not verified.** The official site (geist-mono-highlight.vercel.app) was unreachable, so the input came from a public mirror, `EvanBacon/geist-mono-highlight-expo`. Its SHA-256 did not match the one another repository published for the official file. The mirror's file may simply be a newer build; that is not confirmed. Replace it with the official file before this repo goes public.
+**This is a modified, cleaned copy, and its source is not verified.** The official site (geist-mono-highlight.vercel.app) was unreachable, so the input came from a public mirror, `EvanBacon/geist-mono-highlight-expo`. Its SHA-256 did not match the one another repository published for the official file. The mirror's file may simply be a newer build; that is not confirmed.
 
 | | SHA-256 |
 |--|--|

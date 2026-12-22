@@ -1,5 +1,5 @@
 // Settings: sections on the left, rows on the right, drawn from the table in src/settings.ts.
-import { ago, base, call, cap, FAMILY, fill, h, raw, sq, until } from './kit.js';
+import { ago, base, call, cap, FAMILY, fill, h, native, raw, sq, until } from './kit.js';
 import { on, S, tell } from './state.js';
 import { chooseFolder, notice, say } from './composer.js';
 import { icon, SPECIES } from './species.js';
@@ -26,7 +26,7 @@ const rows = (page, skip = () => false) => { const out = []; let group; for (con
 
 const draw = {
   profile: () => [rows('profile', (s) => s.key !== 'name'), h('h4', 'Penguin'), birds()],
-  general: () => [rows('general'), h('h4', 'Guide'), setRow('Show every guide again', '? shows the one for the screen you are on', h('button.btn', { async onclick() { await call('seen', { reset: true }); S.seen = []; tell('page', null); tell('guide', true); } }, 'Show again'))],
+  general: () => [rows('general'), versionRow(), h('h4', 'Guide'), setRow('Show every guide again', '? shows the one for the screen you are on', h('button.btn', { async onclick() { await call('seen', { reset: true }); S.seen = []; tell('page', null); tell('guide', true); } }, 'Show again'))],
   models: () => [h('h4', 'Accounts'), accounts(), rows('models')],
   accounts: () => { const [first, ...own] = rows('accounts', (s) => s.key === 'relay.order' || s.key.startsWith('budget.')), order = S.settings['relay.order'].split(',').map((x) => ({ id: x.replace(/^-/, ''), on: !x.startsWith('-') })), of = (id) => S.limits.find((l) => l.id === id);
     return [h('h4', 'Used so far'), limitsView(true), h('h4', 'Switching'), first, own, h('h4', 'Who goes on, from the top'),
@@ -52,6 +52,13 @@ const draw = {
   context: () => [rows('context'), h('p.dim', { style: 'margin-top:22px' }, 'The core of a project is .penguin/rookery/core.md. It is always sent, to every model.')],
   usage: async () => [h('h4', { style: 'margin-top:0' }, 'Limits'), limitsView(true), h('h4', 'Used'), await usageView(true)],
 };
+/** The version, and what is known of the next one. */
+const versionRow = () => {
+  const u = S.update; if (!u || u.state === 'off') return setRow('Version', null, h('span.dim', u?.version ?? ''));
+  const says = { none: u.asked ? 'Nothing newer' : null, checks: 'Asking GitHub', loads: `Loading ${u.next}`, ready: `${u.next} is ready`, failed: u.text }[u.state];
+  return setRow(`Version ${u.version}`, says, u.state === 'ready' ? h('button.btn', { onclick: () => native('restart') }, 'Restart') : h('button.btn', { disabled: u.state === 'checks' || u.state === 'loads', onclick: () => call('updateCheck').catch(say) }, 'Check now'));
+};
+on('update', () => { if (S.page === 'general') fillPage(); });
 const TONES = { ink: 'White', cloud: 'Amber', mask: 'Blue', local: 'Green', violet: 'Violet', rose: 'Rose' };
 /** Your penguin: five shapes, and each in six tones. */
 const birds = () => {

@@ -6,7 +6,7 @@
 
 > **Flies swarm. Penguins huddle.**
 
-Penguin'in görsel dili, moodboard'daki film posterlerinden doğdu (`design/moodboard/`) ve hedef kitleye göre bükülerek şekillendi: kendi verisine, kendi makinesine, kendi yazılımına sahip olmak isteyen; açık kaynak seven, egemenlik ve özgürlük odaklı geliştiriciler ve güvenlik araştırmacıları.
+Penguin'in görsel dili, moodboard'daki film posterlerinden doğdu ve hedef kitleye göre bükülerek şekillendi: kendi verisine, kendi makinesine, kendi yazılımına sahip olmak isteyen; açık kaynak seven, egemenlik ve özgürlük odaklı geliştiriciler ve güvenlik araştırmacıları.
 
 Tek cümleyle: **Her ekran bir film posteri; her poster kutup gecesinde geçiyor; posterdeki küçük figür her zaman insan, dev yapı her zaman makine.**
 
@@ -211,7 +211,7 @@ Telemetri yok, hesap yok, "sign in to continue" yok.
 
 ### Notlar
 - **İsim:** "Penguin" kalabalık bir isim (Penguin Random House, Linux'un Tux'u, npm'de `penguin` paketi alınmış). Logo yönleri bu çağrışımlardan bilinçli olarak uzak duruyor. Paket adı için `@penguin-harness/*` ya da benzeri bir scope gerekecek.
-- **Moodboard:** `design/moodboard/` içindeki görseller referanstır. Repo public yapılmadan önce hakları netleştirilmeli ya da kaldırılmalı.
+- **Moodboard:** referans görseller başkalarına ait olduğu için repoda yok.
 
 ---
 
