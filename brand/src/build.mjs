@@ -1,6 +1,6 @@
 // node brand/src/build.mjs [--only 01-arch] [--html]  →  brand/<id>/{index.html,assets,screens,penguin-<id>.zip}
 // Arch shows the real app, from brand/shots (see shots.mjs), and is also written to site/: brand.html, brand.css, brand.js and brand/.
-import { cpSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { BRANDS } from './brands.mjs';
@@ -10,6 +10,7 @@ import { chrome } from './chrome.mjs';
 import { page } from './page.mjs';
 import { css } from './style.mjs';
 import { badges } from './badges.mjs';
+import { huddle } from './huddle.mjs';
 import { SPECIES } from '../../src/app/web/species.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -35,6 +36,8 @@ function site(dir, html, style, short) {
 
 for (const b of BRANDS) {
   if (only && b.id !== only) continue;
+  // A picture that shots.mjs could not take yet is left out.
+  if (b.shots) b.shots = b.shots.filter(([k]) => existsSync(`${root}shots/${k}.png`));
   const dir = `${root}${b.id}`, A = {};
   if (!skipPng) rmSync(dir, { recursive: true, force: true });
   mkdirSync(`${dir}/assets/badges`, { recursive: true }); mkdirSync(`${dir}/screens`, { recursive: true });
@@ -65,14 +68,14 @@ for (const b of BRANDS) {
     for (const [k] of b.shots) cpSync(`${root}shots/${k}.png`, `${dir}/screens/${k}.png`);
     cpSync(`${root}shots/icon.png`, `${dir}/assets/app-icon.png`);
     mkdirSync(`${dir}/assets/penguins`, { recursive: true });
-    birds = Object.entries(SPECIES).map(([id, x]) => [id, { ...x, file: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="currentColor">${x.svg}</svg>` }]);
+    birds = Object.entries(SPECIES).map(([id, x]) => [id, { ...x, hex: { cloud: '#d18a2c', mask: '#4a8fe0', local: '#2f9e78', violet: '#a06be0', rose: '#e0607e' }[x.tone], file: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="currentColor">${x.svg}</svg>` }]);
     for (const [id, x] of birds) writeFileSync(`${dir}/assets/penguins/${id}.svg`, x.file);
   } else if (c) for (const [k] of SCREENS) writeFileSync(`${dir}/screens/${k}.png`, await c.shot(screen(b, k), 1440, 900, 2));
   const short = b.id.slice(3);
   writeFileSync(`${dir}/index.html`, page(b, A, B, BRANDS, { birds }));
   rmSync(`${dir}/penguin-${short}.zip`, { force: true });
   execFileSync('zip', ['-qrX', `penguin-${short}.zip`, 'assets', 'screens'], { cwd: dir });
-  if (b.shots) site(dir, page(b, A, B, BRANDS, { birds, site: true }), css(b), short);
+  if (b.shots) site(dir, page(b, A, B, BRANDS, { birds, site: true }), css(b), short), huddle();
   console.log(b.id, Object.keys(A).length, 'assets', Object.keys(B).length, 'badges');
 }
 await c?.close();

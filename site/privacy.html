@@ -21,7 +21,7 @@
 <header class="wrap top"><a href="index.html"><img src="assets/wordmark.svg" width="417" height="113" alt="Penguin, main page"></a></header>
 <main id="main" class="wrap">
 <h1>How the mask works</h1>
-<p class="lead">Before a request leaves your Mac, each value Penguin recognises is replaced by a stand-in such as <code>⟦IBAN·1⟧</code>. The answer comes back with stand-ins, and your Mac puts the real values in.</p>
+<p class="lead">Before a request leaves your Mac, each value Penguin recognises is replaced by a stand-in such as <code>⟦CARD·1⟧</code>. The answer comes back with stand-ins, and your Mac puts the real values in.</p>
 
 <section class="split" aria-labelledby="finds">
   <h2 id="finds">What it finds</h2>
@@ -29,10 +29,9 @@
     <thead class="vh"><tr><th scope="col">Stand-in</th><th scope="col">Data</th><th scope="col">Condition</th></tr></thead>
     <tbody>
       <tr><th scope="row">EMAIL</th><td>E-mail addresses</td><td>Not git@ addresses</td></tr>
-      <tr><th scope="row">IBAN</th><td>Bank accounts</td><td>Length for the country and check digits must fit</td></tr>
-      <tr><th scope="row">TCKN</th><td>Turkish ID numbers</td><td>Check digits must fit</td></tr>
+      <tr><th scope="row">IBAN</th><td>International bank account numbers</td><td>Length for the country and check digits must fit</td></tr>
       <tr><th scope="row">CARD</th><td>Payment cards</td><td>Check digit must fit</td></tr>
-      <tr><th scope="row">PHONE</th><td>Phone numbers</td><td>With a country code, or Turkish mobile</td></tr>
+      <tr><th scope="row">PHONE</th><td>Phone numbers</td><td>With a country code</td></tr>
       <tr><th scope="row">IP</th><td>IPv4 and IPv6 addresses</td><td>Not 127.0.0.1 and its like</td></tr>
       <tr><th scope="row">HOST</th><td>Internal host names</td><td>Ending in .internal, .intranet, .corp, .lan or .local</td></tr>
       <tr><th scope="row">KEY</th><td>Keys, tokens and assigned passwords</td><td>Known formats, private keys, passwords in addresses, and values after words such as password or api_key</td></tr>

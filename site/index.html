@@ -5,13 +5,13 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Penguin</title>
-<meta name="description" content="A coding harness for Mac and terminal. It masks the personal data it finds before a model sees it.">
+<meta name="description" content="A coding harness for the Mac. Claude, ChatGPT and Gemini on your own accounts, or a model on your Mac, with five agents that share the work.">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0c0c0c">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Penguin">
-<meta property="og:description" content="A coding harness for Mac and terminal. It masks the personal data it finds before a model sees it.">
+<meta property="og:description" content="A coding harness for the Mac. Claude, ChatGPT and Gemini on your own accounts, or a model on your Mac, with five agents that share the work.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="stylesheet" href="site.css">
@@ -22,34 +22,141 @@
 <a class="skip" href="#main">Skip to the text</a>
 <svg class="store" aria-hidden="true">
   <symbol id="emperor" viewBox="0 0 48 48"><path fill-rule="evenodd" d="M10 46V17a14 14 0 0 1 28 0v29ZM15.5 46V33.5a8.5 8.5 0 0 1 17 0V46ZM21 13h6l-3 6ZM12.2 17.6c2.6.4 4.2 2.4 4.2 5.4 0 1.5-.4 2.8-1.2 3.9l-3-2.8ZM35.8 17.6c-2.6.4-4.2 2.4-4.2 5.4 0 1.5.4 2.8 1.2 3.9l3-2.8Z"/></symbol>
-  <symbol id="adelie" viewBox="0 0 48 48"><path fill-rule="evenodd" d="M9 46V21a15 15 0 0 1 30 0v25ZM15.5 46V33.5a8.5 8.5 0 0 1 17 0V46ZM21 20.5h6l-3 5ZM13.6 17a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0 -6.8 0ZM27.6 17a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0 -6.8 0Z"/><circle cx="17" cy="17" r="1.5"/><circle cx="31" cy="17" r="1.5"/></symbol>
   <symbol id="gentoo" viewBox="0 0 48 48"><path fill-rule="evenodd" d="M9 46V21a15 15 0 0 1 30 0v25ZM15.5 46V33.5a8.5 8.5 0 0 1 17 0V46ZM20.8 20h6.4L24 25.4ZM13.2 18.2a11 11 0 0 1 21.6 0l-3.6.8a7.4 7.4 0 0 0-14.4 0Z"/></symbol>
-  <symbol id="chinstrap" viewBox="0 0 48 48"><path fill-rule="evenodd" d="M9 46V21a15 15 0 0 1 30 0v25ZM16 46v-7a8 8 0 0 1 16 0v7ZM20.8 15.500h6.400L24 21ZM9 19.4c2.8 6.4 8.4 9.8 15 9.8s12.200-3.400 15-9.800v3.700c-3.300 5.300-8.700 8.200-15 8.200s-11.700-2.900-15-8.200Z"/></symbol>
   <symbol id="rockhopper" viewBox="0 0 48 48"><path fill-rule="evenodd" d="M9 46V21a15 15 0 0 1 30 0v25ZM15.5 46V33.5a8.5 8.5 0 0 1 17 0V46ZM20.8 17.5h6.4L24 23Z"/><path d="M13.500 12.500 6 4l3.200.6L8.600 0l4.700 3.700L14.500 0l4.200 7.300ZM34.500 12.500 42 4l-3.200.6.600-4.600-4.700 3.700L33.500 0l-4.200 7.300Z" transform="translate(0 1)"/></symbol>
   <symbol id="macaroni" viewBox="0 0 48 48"><path fill-rule="evenodd" d="M9 46V21a15 15 0 0 1 30 0v25ZM15.5 46V33.5a8.5 8.5 0 0 1 17 0V46ZM20.8 17.5h6.4L24 23Z"/><path d="M22 6.200C15 3 7 5.200 1.500 13.500 7 9.700 12 9.400 16 11ZM26 6.200c7-3.200 15-1 20.500 7.300C41 9.700 36 9.400 32 11Z"/></symbol>
-  <symbol id="king" viewBox="0 0 48 48"><path fill-rule="evenodd" d="M10 46V18a14 14 0 0 1 28 0v28ZM16 46V37a8 8 0 0 1 16 0v9ZM21.500 12h5L24 21ZM12.800 15.500c3.800 1.800 5 5 3.200 9.600-.9 2.300-2 3.700-3.600 4.700.9-4.700.9-9.500.4-14.300ZM35.200 15.500c-3.800 1.800-5 5-3.200 9.600.9 2.300 2 3.700 3.600 4.700-.9-4.700-.9-9.500-.4-14.300Z"/></symbol>
   <symbol id="little" viewBox="0 0 48 48"><path fill-rule="evenodd" d="M14 46V32a10 10 0 0 1 20 0v14ZM18.500 46v-6a5.500 5.500 0 0 1 11 0v6ZM21.700 29.500h4.600L24 33.600Z"/></symbol>
 </svg>
 
 <header class="hero">
-  <div class="intro">
-    <h1><img src="assets/wordmark.svg" width="417" height="113" alt="Penguin"></h1>
-    <p class="lead">A coding harness for Mac and terminal. It masks the personal data it finds before a model sees it.</p>
+  <div class="head wrap">
+    <img src="assets/wordmark.svg" width="417" height="113" alt="Penguin">
     <nav aria-label="On this page">
-      <a href="#mask">Mask</a>
-      <a href="#terminal">Terminal</a>
       <a href="#agents">Agents</a>
       <a href="#context">Context</a>
       <a href="#models">Models</a>
+      <a href="#terminal">Terminal</a>
+      <a href="#mask">Mask</a>
       <a href="#together">Together</a>
       <a href="#brand">Brand</a>
     </nav>
-    <p class="state">Not released yet</p>
   </div>
-  <img class="screen" src="brand/screens/app.png" width="2880" height="1800" alt="The Penguin app as it opens: sessions on the left, an empty session with the composer and Cloud, Mask and Local in the middle, and the context on the right.">
+  <div class="gate">
+    <div class="arch" aria-hidden="true">
+      <svg viewBox="9 6 30 40" fill="none"><path d="M9 46V21a15 15 0 0 1 30 0v25"/><path d="M15.500 46V33.500a8.500 8.500 0 0 1 17 0V46"/><path d="M20.800 17.500h6.400L24 23Z"/></svg>
+      <svg class="last" data-bird="little" viewBox="4 0 40 46"><use href="#little" width="48" height="48"/></svg>
+    </div>
+    <div class="say wrap">
+      <h1>Put a colony on your code</h1>
+      <p class="lead">Penguin is a coding harness for your Mac. It runs Claude, ChatGPT and Gemini on your own accounts, or a model on your Mac, and splits the work between five agents.</p>
+      <p class="state">Not released yet</p>
+    </div>
+    <div class="walk" aria-hidden="true">
+      <svg data-bird="emperor" viewBox="4 0 40 46"><use href="#emperor" width="48" height="48"/></svg>
+      <svg data-bird="macaroni" viewBox="4 0 40 46"><use href="#macaroni" width="48" height="48"/></svg>
+      <svg data-bird="rockhopper" viewBox="4 0 40 46"><use href="#rockhopper" width="48" height="48"/></svg>
+      <svg data-bird="gentoo" viewBox="4 0 40 46"><use href="#gentoo" width="48" height="48"/></svg>
+    </div>
+  </div>
+  <figure class="screen"><img src="brand/screens/session.png" width="2880" height="1800" alt="The Penguin app at work: sessions with Claude, ChatGPT and Gemini on the left, colored changes in the conversation, the agents Rockhopper and Macaroni working at the same time, and steps, context and limits on the right."><figcaption>Example session</figcaption></figure>
 </header>
 
 <main id="main">
+<section id="agents" class="agents" aria-labelledby="agents-h">
+  <h2 id="agents-h" class="wrap">Meet the agents</h2>
+  <ul class="colony">
+    <li data-bird="emperor">
+      <svg viewBox="10 4 30 42" aria-hidden="true"><use href="#emperor" width="48" height="48"/></svg>
+      <h3>Emperor</h3>
+      <p>Leads, splits the work, reviews it</p>
+      <p class="dim">Can change files</p>
+    </li>
+    <li data-bird="macaroni">
+      <svg viewBox="9 4 30 42" aria-hidden="true"><use href="#macaroni" width="48" height="48"/></svg>
+      <h3>Macaroni</h3>
+      <p>Builds code, screens and words</p>
+      <p class="dim">Can change files</p>
+    </li>
+    <li data-bird="rockhopper">
+      <svg viewBox="9 4 30 42" aria-hidden="true"><use href="#rockhopper" width="48" height="48"/></svg>
+      <h3>Rockhopper</h3>
+      <p>Tests, hunts bugs and leaks</p>
+      <p class="dim">Can change files</p>
+    </li>
+    <li data-bird="gentoo">
+      <svg viewBox="9 4 30 42" aria-hidden="true"><use href="#gentoo" width="48" height="48"/></svg>
+      <h3>Gentoo</h3>
+      <p>Finds things fast</p>
+      <p class="dim">Only reads</p>
+    </li>
+    <li data-bird="little">
+      <svg viewBox="14 4 30 42" aria-hidden="true"><use href="#little" width="48" height="48"/></svg>
+      <h3>Little</h3>
+      <p>Small jobs, a few lines back</p>
+      <p class="dim">Only reads</p>
+    </li>
+  </ul>
+  <div class="facts wrap">
+    <p>Each one works in a session of its own and knows only its task. Up to four at once, and each can have its own model.</p>
+    <p class="dim">You decide who may change files and who only reads.</p>
+  </div>
+  <figure class="screen"><img src="brand/screens/answer.png" width="2880" height="1800" loading="lazy" alt="The same session when it is done: what Gentoo, Rockhopper and Macaroni reported, the two key places in the code with the reason for each, and the changed files on the right."><figcaption>Example session</figcaption></figure>
+</section>
+
+<section id="context" class="context wrap" aria-labelledby="context-h">
+  <h2 id="context-h">What fills the context</h2>
+  <!-- huddle -->
+  <svg class="arches" viewBox="0 0 299 191" aria-hidden="true">
+    <path data-ring="far" d="M32.79 190V157.75A116.71 116.71 0 0 1 266.21 157.75V190Z"/>
+    <path data-ring="near" d="M61.81 190V165.61A87.69 87.69 0 0 1 237.19 165.61V190Z"/>
+    <path data-ring="notes" d="M132.91 190V184.87A16.59 16.59 0 0 1 166.09 184.87V190Z"/>
+    <path data-ring="rules" d="M136.1 190V185.74A13.4 13.4 0 0 1 162.9 185.74V190Z"/>
+    <path class="edge" d="M0.8 190V149.08A148.7 148.7 0 0 1 298.2 149.08V190Z"/>
+  </svg>
+  <!-- /huddle -->
+  <div class="beside">
+    <dl class="rings">
+      <div data-ring="rules"><dt>Rules <span data-count="rules">2.4k</span></dt><dd>Instructions and tools. They go along with every request</dd></div>
+      <div data-ring="notes"><dt>Notes <span data-count="notes">1.2k</span></dt><dd>What the project knows: core.md in full, the others by title until one is needed</dd></div>
+      <div data-ring="near"><dt>Recent <span data-count="near">91k</span></dt><dd>The last turns, every word</dd></div>
+      <div data-ring="far"><dt>Older <span data-count="far">73k</span></dt><dd>Earlier turns. Long tool output is folded to its start, and the agent can run the tool again</dd></div>
+      <div data-ring="free"><dt>Free <span data-count="free">105k</span></dt><dd>Room for what comes next</dd></div>
+    </dl>
+    <p class="dim">Example session, <span data-count="used">167k</span> of <span data-count="size">272k</span> tokens in use</p>
+  </div>
+  <div class="pair">
+    <figure><div class="cut files"><img src="brand/screens/files.png" width="2880" height="1800" loading="lazy" alt="The Context page of the app: your own rules, the system prompt and the files of the project in a list, with AGENTS.md open to edit."></div><figcaption>Rules, system prompt and notes are files you can read and change</figcaption></figure>
+    <figure><div class="cut found"><img src="brand/screens/search.png" width="2880" height="1800" loading="lazy" alt="Search over the app: the word cache, found in the titles and the text of past sessions."></div><figcaption>What was said in past sessions, found with ⌘K</figcaption></figure>
+  </div>
+</section>
+
+<section id="models" class="models wrap" aria-labelledby="models-h">
+  <h2 id="models-h">Your accounts, or no account</h2>
+  <div class="beside">
+    <dl class="list two">
+      <div class="row"><dt>Claude</dt><dd>Pro or Max, billed as extra usage</dd></div>
+      <div class="row"><dt>ChatGPT</dt><dd>Plus or Pro</dd></div>
+      <div class="row"><dt>Gemini</dt><dd>Google AI Ultra, renews every 7 days</dd></div>
+      <div class="row"><dt>API key</dt><dd>From these or another provider</dd></div>
+      <div class="row"><dt>Local</dt><dd>Ollama, llama.cpp or LM Studio</dd></div>
+    </dl>
+    <p>When one reaches its limit, the next can take over with the whole conversation. You set the order, and see how much of each is used.</p>
+  </div>
+  <div class="part"><img src="brand/screens/models.png" width="2880" height="1800" loading="lazy" alt="The list of models in the app, above the composer, with the context each one has and its price."></div>
+</section>
+
+<section id="terminal" class="terminal" aria-labelledby="terminal-h">
+  <div class="crop"><img src="brand/screens/terminal-commands.png" width="2880" height="1800" loading="lazy" alt="Penguin in a terminal with its commands open: plan, rewind, compact, model, mask, tasks, ledger and login."></div>
+  <div class="beside">
+    <h2 id="terminal-h">Also in a terminal</h2>
+    <dl>
+      <dt>Three modes</dt><dd>Ask before each change, go on its own, or plan first</dd>
+      <dt>Checkpoints</dt><dd>Go back with files and chat, or chat only</dd>
+      <dt>Background tasks</dt><dd>A server keeps running while you work</dd>
+    </dl>
+  </div>
+</section>
+
 <section id="mask" aria-labelledby="mask-h">
   <div class="wrap">
     <h2 id="mask-h">What leaves your Mac</h2>
@@ -57,7 +164,7 @@
     <div class="composer" id="demo">
       <div class="field">
         <div class="mirror" aria-hidden="true"></div>
-        <textarea id="typed" aria-label="Text for the model" spellcheck="false" autocomplete="off" autocapitalize="off" rows="1" readonly>Alice is at alice.kaya@example.com and +90 532 000 00 00. ID 10000000146, IBAN TR33 0006 1005 1978 6457 8413 26. The server is db-prod-2.internal, 203.0.113.7.</textarea>
+        <textarea id="typed" aria-label="Text for the model" spellcheck="false" autocomplete="off" autocapitalize="off" rows="1" readonly>Alice is at alice@example.com and +1 202 555 0147. Card 4242 4242 4242 4242. The server is db-prod-2.internal, 203.0.113.7.</textarea>
       </div>
       <div class="bar">
         <button type="button" id="reset" hidden>Put the example back</button>
@@ -75,118 +182,14 @@
     <p><b id="level">Mask</b> <span id="note">Personal data it finds stays here</span></p>
   </div></div>
   <div class="wrap">
-    <p class="wire" id="wire">Alice is at ⟦EMAIL·1⟧ and ⟦PHONE·1⟧. ID ⟦TCKN·1⟧, IBAN ⟦IBAN·1⟧. The server is ⟦HOST·1⟧, ⟦IP·1⟧.</p>
-    <p class="ledger"><span>Ledger</span> <span id="ledger" role="status">1 EMAIL, 1 PHONE, 1 TCKN, 1 IBAN, 1 HOST, 1 IP</span></p>
+    <p class="wire" id="wire">Alice is at ⟦EMAIL·1⟧ and ⟦PHONE·1⟧. Card ⟦CARD·1⟧. The server is ⟦HOST·1⟧, ⟦IP·1⟧.</p>
+    <p class="ledger"><span>Ledger</span> <span id="ledger" role="status">1 EMAIL, 1 PHONE, 1 CARD, 1 HOST, 1 IP</span></p>
     <div class="limit">
       <p>It finds patterns, not meaning. Names, street addresses and free text go out as written. For those there is Local.</p>
       <p class="dim">The model works with the stand-ins, and your Mac puts the real values back. If the guard cannot run, nothing is sent. <a href="privacy.html">How the mask works</a></p>
     </div>
   </div>
-  <div class="part low"><img src="brand/screens/mask.png" width="2880" height="1800" loading="lazy" alt="The same text in the app. The bar under it says: email, phone, IBAN stay here."></div>
-</section>
-
-<section id="terminal" class="terminal" aria-labelledby="terminal-h">
-  <div class="crop"><img src="brand/screens/terminal-commands.png" width="2880" height="1800" loading="lazy" alt="Penguin in a terminal with its commands open: plan, rewind, compact, model, mask, tasks, ledger and login."></div>
-  <div class="beside">
-    <h2 id="terminal-h">Also in a terminal</h2>
-    <dl>
-      <dt>Three modes</dt><dd>Ask before each change, go on its own, or plan first</dd>
-      <dt>Checkpoints</dt><dd>Go back with files and chat, or chat only</dd>
-      <dt>Background tasks</dt><dd>A server keeps running while you work</dd>
-    </dl>
-  </div>
-</section>
-
-<section id="agents" class="agents wrap" aria-labelledby="agents-h">
-  <div class="colony">
-    <h2 id="agents-h">Eight penguins, one job each</h2>
-    <ul class="list">
-      <li><button type="button" class="row bird" data-bird="emperor" aria-current="true">
-        <svg width="24" height="24" aria-hidden="true"><use href="#emperor"/></svg>
-        <span class="name">Emperor</span>
-        <span class="does">Leads and splits the work</span>
-        <span class="right">editor</span>
-      </button></li>
-      <li><button type="button" class="row bird" data-bird="adelie">
-        <svg width="24" height="24" aria-hidden="true"><use href="#adelie"/></svg>
-        <span class="name">Adélie</span>
-        <span class="does">Writes and changes code</span>
-        <span class="right">editor</span>
-      </button></li>
-      <li><button type="button" class="row bird" data-bird="gentoo">
-        <svg width="24" height="24" aria-hidden="true"><use href="#gentoo"/></svg>
-        <span class="name">Gentoo</span>
-        <span class="does">Finds things fast</span>
-        <span class="right">viewer</span>
-      </button></li>
-      <li><button type="button" class="row bird" data-bird="chinstrap">
-        <svg width="24" height="24" aria-hidden="true"><use href="#chinstrap"/></svg>
-        <span class="name">Chinstrap</span>
-        <span class="does">Looks for leaks and weak spots</span>
-        <span class="right">viewer</span>
-      </button></li>
-      <li><button type="button" class="row bird" data-bird="rockhopper">
-        <svg width="24" height="24" aria-hidden="true"><use href="#rockhopper"/></svg>
-        <span class="name">Rockhopper</span>
-        <span class="does">Runs tests and hunts bugs</span>
-        <span class="right">editor</span>
-      </button></li>
-      <li><button type="button" class="row bird" data-bird="macaroni">
-        <svg width="24" height="24" aria-hidden="true"><use href="#macaroni"/></svg>
-        <span class="name">Macaroni</span>
-        <span class="does">Shapes screens and words</span>
-        <span class="right">editor</span>
-      </button></li>
-      <li><button type="button" class="row bird" data-bird="king">
-        <svg width="24" height="24" aria-hidden="true"><use href="#king"/></svg>
-        <span class="name">King</span>
-        <span class="does">Reviews before it lands</span>
-        <span class="right">viewer</span>
-      </button></li>
-      <li><button type="button" class="row bird" data-bird="little">
-        <svg width="24" height="24" aria-hidden="true"><use href="#little"/></svg>
-        <span class="name">Little</span>
-        <span class="does">Small jobs on a small model</span>
-        <span class="right">viewer</span>
-      </button></li>
-    </ul>
-    <p class="dim">A viewer reads and reports. An editor can change files. You decide which is which.</p>
-  </div>
-  <svg class="big" id="big" viewBox="0 0 48 46" aria-hidden="true"><use href="#emperor"/></svg>
-</section>
-
-<section id="context" class="context wrap" aria-labelledby="context-h">
-  <svg class="arches" viewBox="0 0 480 400" aria-hidden="true" fill="none" stroke-width="2">
-    <path data-ring="far" d="M1 400V240a239 239 0 0 1 478 0v160"/>
-    <path data-ring="near" d="M61 400V240a179 179 0 0 1 358 0v160"/>
-    <path data-ring="notes" d="M121 400V240a119 119 0 0 1 238 0v160"/>
-    <path data-ring="rules" d="M181 400V240a59 59 0 0 1 118 0v160"/>
-  </svg>
-  <div class="beside">
-    <h2 id="context-h">Context in rings</h2>
-    <dl class="rings">
-      <dt data-ring="rules">Rules</dt><dd>Instructions and tools</dd>
-      <dt data-ring="notes">Notes</dt><dd>What the project knows</dd>
-      <dt data-ring="near">Recent</dt><dd>Every word</dd>
-      <dt data-ring="far">Older</dt><dd>Long tool output folded</dd>
-    </dl>
-    <p class="dim">Notes are plain Markdown in <code>.penguin/rookery</code>. Obsidian opens them too.</p>
-  </div>
-</section>
-
-<section id="models" class="models wrap" aria-labelledby="models-h">
-  <h2 id="models-h">Your accounts, or no account</h2>
-  <div class="beside">
-    <dl class="list two">
-      <div class="row"><dt>Claude</dt><dd>Pro or Max, billed as extra usage</dd></div>
-      <div class="row"><dt>ChatGPT</dt><dd>Plus or Pro</dd></div>
-      <div class="row"><dt>Gemini</dt><dd>Google AI Ultra, renews every 7 days</dd></div>
-      <div class="row"><dt>API key</dt><dd>From these or another provider</dd></div>
-      <div class="row"><dt>Local</dt><dd>Ollama, llama.cpp or LM Studio</dd></div>
-    </dl>
-    <p>When one reaches its limit, the next can take over with the whole conversation.</p>
-  </div>
-  <div class="part"><img src="brand/screens/models.png" width="2880" height="1800" loading="lazy" alt="The list of models in the app, with the context each one has and its price."></div>
+  <div class="part low"><img src="brand/screens/mask.png" width="2880" height="1800" loading="lazy" alt="The same text in the app. The bar under it says: email, phone, card stay here."></div>
 </section>
 
 <section id="together" class="together wrap" aria-labelledby="together-h">
@@ -201,7 +204,7 @@
 <section id="brand" class="brand wrap" aria-labelledby="brand-h">
   <h2 id="brand-h">Brand</h2>
   <div class="beside">
-    <p>Logo, colors, type, the eight penguins and every screen, with the files.</p>
+    <p>Logo, colors, type, the five penguins and every screen, with the files.</p>
     <p><a href="brand.html">Brand guidelines</a> <a href="brand/penguin-arch.zip" download>Download all assets</a></p>
   </div>
   <a class="mark" href="brand.html" tabindex="-1" aria-hidden="true"><img src="assets/wordmark.svg" width="417" height="113" loading="lazy" alt=""></a>

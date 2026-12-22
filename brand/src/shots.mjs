@@ -1,20 +1,32 @@
 // node brand/src/shots.mjs  →  brand/shots/*.png: pictures of the real app, 1440 by 900 at 2x.
-// It runs with an empty home of its own, sends nothing to a model and shows no sessions that never happened.
+// Also brand/shots/context.json: the counts of the filled context, which huddle.mjs draws on the website.
+// It runs with an empty home of its own on the example project of sample.mjs. No real model is asked and all personal data is invented.
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { globSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GOOGLE_MODELS } from '@earendil-works/pi-ai/providers/google.models';
+import { OPENAI_MODELS } from '@earendil-works/pi-ai/providers/openai.models';
+import { named, otherMac } from './mac.mjs';
+import { PAST, second } from './past.mjs';
+import { claude, FIRST, project, SECOND } from './sample.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url)), out = join(root, 'brand/shots'), KEY = 'pictures-of-the-app';
-const home = realpathSync(mkdtempSync(join(tmpdir(), 'penguin-shots-'))), work = join(home, 'penguin'), own = join(home, '.penguin'), profile = join(home, 'chrome');
-mkdirSync(work); mkdirSync(join(own, 'agent'), { recursive: true }); mkdirSync(out, { recursive: true });
-// A key that is none, so that the list of models is the one a person sees after signing in.
-writeFileSync(join(own, 'agent', 'models.json'), JSON.stringify({ providers: Object.fromEntries(['anthropic', 'openai', 'google'].map((p) => [p, { apiKey: 'none' }])) }));
-writeFileSync(join(own, 'app.json'), JSON.stringify({ seen: ['setup', 'main', 'context', 'changes', 'browser', 'github', 'notes', 'usage', 'people', 'local', 'ledger', 'settings'], folders: [work], last: work }));
+const home = realpathSync(mkdtempSync(join(tmpdir(), 'penguin-shots-'))), work = join(home, 'harbor'), other = join(home, 'tides'), own = join(home, '.penguin'), profile = join(home, 'chrome');
+mkdirSync(work); mkdirSync(other); mkdirSync(join(own, 'agent'), { recursive: true }); mkdirSync(out, { recursive: true }); project(work); second(other);
+const model = await claude();
+// A key that is none, so that the list of models is the one a person sees after signing in. One model of each provider answers through the stand-in.
+const here = ({ id, name, reasoning, input, cost, contextWindow, maxTokens, thinkingLevelMap }) => ({ id, name, reasoning, input, cost, contextWindow, maxTokens, thinkingLevelMap, api: 'anthropic-messages', baseUrl: model.url });
+writeFileSync(join(own, 'agent', 'models.json'), JSON.stringify({ providers: {
+  anthropic: { apiKey: 'none', baseUrl: model.url }, openai: { apiKey: 'none', models: [here(OPENAI_MODELS['gpt-6.2-sol'])] }, google: { apiKey: 'none', models: [here(GOOGLE_MODELS['gemini-pro-latest'])] },
+} }));
+writeFileSync(join(own, 'app.json'), JSON.stringify({ seen: ['setup', 'main', 'files', 'devices', 'context', 'changes', 'browser', 'github', 'notes', 'usage', 'people', 'local', 'ledger', 'settings', 'mine', 'schedule'], folders: [work, other], last: work }));
+
+writeFileSync(join(own, 'settings.json'), JSON.stringify({ name: 'Ada', tone: 'mask', bird: 'emperor', sound: 'off' }));
 
 const until = (child, from, what) => new Promise((ok, no) => { let s = ''; child[from].on('data', (d) => { s += d; const m = what.exec(s); if (m) ok(m[0]); }); child.once('exit', () => no(new Error(s || 'ended'))); });
-const node = spawn(process.execPath, [join(root, 'bin/penguin-app.mjs')], { env: { ...process.env, HOME: home, PENGUIN_HOME: own, PENGUIN_KEY: KEY }, stdio: ['ignore', 'pipe', 'inherit'] });
+const node = spawn(process.execPath, [join(root, 'bin/penguin-app.mjs')], { env: { ...process.env, ...named('Studio'), HOME: home, PENGUIN_HOME: own, PENGUIN_KEY: KEY }, stdio: ['ignore', 'pipe', 'inherit'] });
 const browser = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--hide-scrollbars', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 try {
   const [url, dev] = await Promise.all([until(node, 'stdout', /http:\S+/), until(browser, 'stderr', /ws:\/\/\S+/)]);
@@ -24,24 +36,74 @@ try {
   ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id) { m.error ? waits.get(m.id)[1](new Error(m.error.message)) : waits.get(m.id)[0](m.result); waits.delete(m.id); } });
   const send = (method, params = {}) => new Promise((ok, no) => { waits.set(++n, [ok, no]); ws.send(JSON.stringify({ id: n, method, params })); });
   const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  const js = async (code) => { const r = await send('Runtime.evaluate', { expression: `(async()=>{const $=(q)=>document.querySelector(q),call=async(n,a)=>(await fetch('/api/'+n,{method:'POST',headers:{'x-penguin':'${KEY}'},body:JSON.stringify(a)})).json();${code}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value; };
+  const js = async (code) => { const r = await send('Runtime.evaluate', { expression: `(async()=>{const $=(q)=>document.querySelector(q),call=async(n,a)=>(await fetch('/api/'+n,{method:'POST',headers:{'x-penguin':'${KEY}'},body:JSON.stringify(a)})).json();${code}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(`${r.exceptionDetails.exception?.description}\n${code}`); return r.result.value; };
   const shot = async (name) => { await pause(700); writeFileSync(join(out, `${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); console.log(name); };
   const write = async (text) => { await js(`const t=$('.box textarea');t.focus();t.value='';t.dispatchEvent(new Event('input'))`); if (text) await send('Input.insertText', { text }); };
   const press = async (key, code) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, windowsVirtualKeyCode: code }); };
 
   await send('Page.enable'); await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false });
   await send('Page.navigate', { url }); await pause(2500);
-  await js(`const b=await call('boot',{}),m=b.models.families[0].models.find((x)=>x.id==='claude-opus-5-5')??b.models.families[0].models[0];await call('model',{room:b.rooms.at(-1).meta.id,provider:m.provider,id:m.id});await call('effort',{room:b.rooms.at(-1).meta.id,effort:'medium'})`);
-  await shot('app');
+  // `room` is the session in the window. The page keeps it, so ask the page's own modules.
+  const id = () => js(`return (await import('/state.js')).S.current`), wait = async (what, code) => { for (let i = 0; i < 300; i++) { if (await js(code)) return; await pause(100); } throw new Error(`waited for ${what}: ${await js(`const {S}=await import('/state.js'),r=S.rooms.get(S.current);return JSON.stringify([r.meta,[...r.items.values()].slice(-5)])`)}`); };
+  const state = `const {S}=await import('/state.js'),m=S.rooms.get(S.current)?.meta;`, api = (name, args) => js(`return call('${name}',${JSON.stringify(args)})`), panel = (p) => js(`$('[data-panel=${p}]').click()`), tell = (what, v) => js(`(await import('/state.js')).tell('${what}',${JSON.stringify(v)})`);
+  const say = async (text) => { await write(text); await press('Enter', 13); };
+  const done = `${state} return !m.busy&&S.rooms.get(S.current).items.size>1`, need = async (what, code) => { if (await js(code)) return true; console.log(`${what}: not in the app yet, no picture`); return false; };
+
+  // What was there before: other projects, other models. The long one shows how a full context looks.
+  let room;
+  for (const p of PAST) {
+    await tell('new', p.cwd === 'tides' ? other : work); await pause(700); room = await id();
+    await api('model', { room, provider: p.model[0], id: p.model[1] }); await api('mode', { room, mode: 'auto' });
+    for (const [i, ask] of p.asks.entries()) { await say(ask); await wait(ask, `${state} const you=[...S.rooms.get(S.current).items.values()].filter((i)=>i.kind==='you').length; return you>${i}`); await wait(ask, done); }
+    if (!p.long) continue;
+    await tell('jump'); await panel('context'); await shot('context');
+    writeFileSync(join(out, 'context.json'), `${JSON.stringify(await js(`${state} return {model:m.model.name,...m.context}`), null, 2)}\n`);
+  }
+
+  // They all happened just now. Move each one back to its hour, as if they had come over some days, and let the window read them again.
+  // The same for what they used. The stand-in answers at once, so give those answers the pace of a real model.
+  const spent = join(own, 'usage.jsonl'); let used = readFileSync(spent, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  for (const file of globSync(join(own, 'agent', 'sessions', '**', '*.jsonl'))) {
+    const text = readFileSync(file, 'utf8'), p = PAST.find((x) => text.includes(JSON.stringify(x.asks[0]))); if (!p) continue;
+    const back = p.hours * 3_600_000, { id: session } = JSON.parse(text.slice(0, text.indexOf('\n')));
+    used = used.map((r) => (r.session === session ? { ...r, at: r.at - back, ms: Math.round(r.out * 14) } : r));
+    writeFileSync(file, text.replace(/"timestamp":(\d{13})/g, (_, t) => `"timestamp":${t - back}`).replace(/"timestamp":"(\d{4}-[^"]+Z)"/g, (_, t) => `"timestamp":"${new Date(Date.parse(t) - back).toISOString()}"`));
+  }
+  writeFileSync(spent, `${used.map((r) => JSON.stringify(r)).join('\n')}\n`);
+  await send('Page.navigate', { url }); await pause(2500);
+
+  await tell('new', work); await pause(900); room = await id(); const example = room; await panel('mine');
+  await api('model', { room, provider: 'anthropic', id: 'claude-opus-5-6' }); await api('effort', { room, effort: 'high' }); await api('mode', { room, mode: 'auto' });
+  await say(FIRST);
+  await wait('two agents', `${state} return m.agents.filter((a)=>a.state==='works').length===2`); await pause(2500); await shot('session');
+  await js(`$('.talk').scrollTop=0`); await shot('session-top');
+  model.open('agents'); await wait('the end', `${state} return !m.busy&&S.rooms.get(S.current).items.size>5`); await tell('jump'); await panel('changes'); await pause(400); await js(`[...document.querySelectorAll('.file')].find((f)=>f.title==='src/login.js').click()`); await shot('answer');
+  await panel('usage'); await shot('usage');
+  await tell('new'); await pause(900); room = await id(); await api('mode', { room, mode: 'ask' }); await say(SECOND);
+  await wait('a question', `${state} return !!m.ask`); await panel('mine'); await shot('ask'); await press('Enter', 13); await wait('the end', `${state} return !m.busy`);
+  await tell('new'); await pause(900); await shot('app');
+  await tell('go', example); await pause(700);
   await write('/'); await shot('commands'); await press('Escape', 27);
-  await write('Alice is at alice.kaya@example.com and +90 532 000 00 00. IBAN TR33 0006 1005 1978 6457 8413 26.'); await shot('mask'); await write('');
+  await write('Alice is at alice@example.com and +1 202 555 0147. Card 4242 4242 4242 4242.'); await shot('mask'); await write('');
   await js(`$('.pickbtn').click()`); await shot('models'); await press('Escape', 27);
-  await js(`$('[data-panel=people]').click()`); await shot('agents');
-  await js(`$('.gear').click();$('[data-page=permissions]').click()`); await shot('permissions');
+  await panel('people'); await shot('agents');
+  await js(`$('.search').click()`); await send('Input.insertText', { text: 'cache' }); await pause(600);
+  if (await need('Search in past sessions', `return !!$('.find .list b')`)) await shot('search'); await press('Escape', 27);
+  await tell('page', 'files'); await pause(500); if (await need('Context page', `return !!$('.papers')`)) await shot('files');
+  const laptop = await otherMac(home, model.url, ['Write the readme', 'Name the lamps', 'Why does the light turn twice?']);
+  try { await tell('page', 'devices'); await laptop.call('devicePair', { code: await api('deviceCode') }); await wait('the other Mac', `return document.querySelectorAll('.far').length>=3`); await pause(2500); await shot('devices'); } finally { await laptop.close(); }
+  await tell('page', null); room = await id();
+  if (await need('Agentic effort', `${state} return m.efforts.includes('agentic')`)) { await api('effort', { room, effort: 'agentic' }); await pause(600); await shot('agentic'); await api('effort', { room, effort: 'high' }); }
+  await tell('new'); await pause(900); await panel('mine');
+  await wait('the overview', `return !!$('.pane .split .link')`); await js(`$('.pane .split .link').click()`); await shot('overview'); await js(`$('.pane .split .link').click()`);
+  for (const t of [{ name: 'Morning check', prompt: 'Run the tests and tell me what broke since yesterday.', every: 'weekdays', at: '09:00' }, { name: 'Dependencies', prompt: 'Look for outdated or unsafe packages. Change nothing.', every: 'week', day: 1, at: '08:30', mode: 'plan' }, { name: 'Release notes', prompt: 'Write notes from the commits of this week.', every: 'week', day: 5, at: '17:00', on: false }]) await api('scheduleSave', { cwd: work, day: 1, mode: 'ask', late: true, on: true, ...t });
+  await tell('page', 'schedule'); await shot('schedule');
+  await tell('page', 'accounts'); await shot('accounts');
+  await js(`$('[data-page=permissions]').click()`); await shot('permissions');
   await js(`$('[data-page=profile]').click()`); await shot('profile'); await press('Escape', 27);
-  await js(`$('[data-panel=context]').click();const r=(await call('boot',{})).rooms.at(-1).meta;await call('effort',{room:r.id,effort:r.efforts.at(-1)});await call('mode',{room:r.id,mode:'auto'})`); await pause(1200); await shot('max');
+  await panel('context'); const top = await js(`${state} return m.efforts.at(-1)`); room = await id(); await api('effort', { room, effort: top }); await api('mode', { room, mode: 'auto' }); await api('level', { room, level: 'Cloud' }); await pause(1200); await shot('max');
   ws.close();
 } finally {
   const gone = [node, browser].map((p) => new Promise((ok) => (p.exitCode === null ? p.once('exit', ok) : ok())));
-  node.kill(); browser.kill(); await Promise.all(gone); rmSync(home, { recursive: true, force: true, maxRetries: 5 });
+  model.close(); node.kill(); browser.kill(); await Promise.all(gone); rmSync(home, { recursive: true, force: true, maxRetries: 5 });
 }

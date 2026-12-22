@@ -1,0 +1,32 @@
+{
+  "model": "GPT-6.2 Sol",
+  "used": 167178,
+  "size": 272000,
+  "percent": 61,
+  "rings": [
+    {
+      "id": "rules",
+      "name": "Rules",
+      "tokens": 2350,
+      "detail": "instructions and tools"
+    },
+    {
+      "id": "notes",
+      "name": "Notes",
+      "tokens": 1206,
+      "detail": "core.md and titles"
+    },
+    {
+      "id": "near",
+      "name": "Recent",
+      "tokens": 91088,
+      "detail": "6 turns, every word"
+    },
+    {
+      "id": "far",
+      "name": "Older",
+      "tokens": 72534,
+      "detail": "8 turns, folded"
+    }
+  ]
+}

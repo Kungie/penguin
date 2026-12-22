@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const NOTE = { Cloud: 'Sent as written', Mask: 'Personal data it finds stays here', Local: 'Nothing leaves this machine' };
   const SVG = 'http://www.w3.org/2000/svg';
-  const birds = [...document.querySelectorAll('.bird')];
+  const birds = [...document.querySelectorAll('.colony [data-bird]')];
 
   // The mask
   const typed = $('typed'), mirror = document.querySelector('.mirror'), wire = $('wire'), example = typed.defaultValue;
@@ -45,8 +45,8 @@
   const visitor = $('visitor');
   function visit() {
     const words = typed.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z]+/);
-    const id = birds.map((b) => b.dataset.bird).find((b) => words.some((w, i) => w === b && (!/^(?:king|little)$/.test(b) || words[i + 1] === 'penguin')));
-    if (id) { const use = document.createElementNS(SVG, 'use'); use.setAttribute('href', `#${id}`); visitor.replaceChildren(use); }
+    const id = birds.map((b) => b.dataset.bird).find((b) => words.some((w, i) => w === b && (b !== 'little' || words[i + 1] === 'penguin')));
+    if (id) { const use = document.createElementNS(SVG, 'use'); use.setAttribute('href', `#${id}`); visitor.replaceChildren(use); visitor.dataset.bird = id; }
     visitor.classList.toggle('here', !!id);
   }
 
@@ -56,30 +56,10 @@
   typed.readOnly = false; $('levels').disabled = false;
   draw(); visit();
 
-  // The colony
-  const big = $('big');
-  let shown = birds[0];
-  function show(button) {
-    if (button === shown) return;
-    shown.removeAttribute('aria-current'); button.setAttribute('aria-current', 'true'); shown = button;
-    big.firstElementChild.setAttribute('href', `#${button.dataset.bird}`);
-    big.classList.remove('up'); void big.getBoundingClientRect(); big.classList.add('up');
-  }
-  birds.forEach((b, i) => {
-    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') show(b); });
-    b.addEventListener('focus', () => show(b));
-    b.addEventListener('click', () => show(b));
-    b.addEventListener('keydown', (e) => {
-      const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: birds.length - 1 }[e.key];
-      if (to === undefined) return;
-      e.preventDefault(); birds[(to + birds.length) % birds.length].focus();
-    });
-  });
-
   // The rings: pointing at a name leaves only its arch lit.
   const context = $('context');
-  context.querySelectorAll('dt').forEach((dt) => [dt, dt.nextElementSibling].forEach((el) => {
-    el.addEventListener('pointerenter', () => { context.dataset.lit = dt.dataset.ring; });
-    el.addEventListener('pointerleave', () => { delete context.dataset.lit; });
-  }));
+  context.querySelectorAll('.rings > div').forEach((row) => {
+    row.addEventListener('pointerenter', () => { context.dataset.lit = row.dataset.ring; });
+    row.addEventListener('pointerleave', () => { delete context.dataset.lit; });
+  });
 })();
