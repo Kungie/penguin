@@ -10,7 +10,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory site
 
 | File | |
 |--|--|
-| `index.html`, `privacy.html` | written by hand, except the arches between the `huddle` marks and the `data-count` numbers: `brand/src/huddle.mjs` writes those from the run that made the pictures |
+| `index.html`, `privacy.html` | written by hand, except the arches between the `huddle` marks and the `data-count` numbers: `brand/src/huddle.mjs` writes those from the example counts at its top |
 | `brand.html`, `brand.css`, `brand.js`, `brand/` | written by `node brand/src/build.mjs --only 01-arch`; change them in `brand/src/` |
 | `mask.js` | the detectors of `src/membrane/detect.ts` and `ids.ts`; change both together, `test/detect.test.ts` compares them |
 | `site.js` | the example, the visitor, the rings |

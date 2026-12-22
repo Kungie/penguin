@@ -1,11 +1,12 @@
-// node brand/src/shots.mjs  →  brand/shots/*.png: pictures of the real app, 1440 by 900 at 2x.
-// Also brand/shots/context.json: the counts of the filled context, which huddle.mjs draws on the website.
+// node brand/src/shots.mjs [name …]  →  brand/shots/*.png: pictures of the real app, 1440 by 900 at 2x. With names it writes only those.
 // It runs with an empty home of its own on the example project of sample.mjs. No real model is asked and all personal data is invented.
 import { spawn } from 'node:child_process';
 import { globSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ANTHROPIC_MODELS } from '@earendil-works/pi-ai/providers/anthropic.models';
+import { DEEPSEEK_MODELS } from '@earendil-works/pi-ai/providers/deepseek.models';
 import { GOOGLE_MODELS } from '@earendil-works/pi-ai/providers/google.models';
 import { OPENAI_MODELS } from '@earendil-works/pi-ai/providers/openai.models';
 import { named, otherMac } from './mac.mjs';
@@ -37,7 +38,7 @@ try {
   const send = (method, params = {}) => new Promise((ok, no) => { waits.set(++n, [ok, no]); ws.send(JSON.stringify({ id: n, method, params })); });
   const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const js = async (code) => { const r = await send('Runtime.evaluate', { expression: `(async()=>{const $=(q)=>document.querySelector(q),call=async(n,a)=>(await fetch('/api/'+n,{method:'POST',headers:{'x-penguin':'${KEY}'},body:JSON.stringify(a)})).json();${code}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(`${r.exceptionDetails.exception?.description}\n${code}`); return r.result.value; };
-  const shot = async (name) => { await pause(700); writeFileSync(join(out, `${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); console.log(name); };
+  const only = process.argv.slice(2), shot = async (name) => { await pause(700); if (only.length && !only.includes(name)) return; writeFileSync(join(out, `${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); console.log(name); };
   const write = async (text) => { await js(`const t=$('.box textarea');t.focus();t.value='';t.dispatchEvent(new Event('input'))`); if (text) await send('Input.insertText', { text }); };
   const press = async (key, code) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, windowsVirtualKeyCode: code }); };
 
@@ -57,7 +58,6 @@ try {
     for (const [i, ask] of p.asks.entries()) { await say(ask); await wait(ask, `${state} const you=[...S.rooms.get(S.current).items.values()].filter((i)=>i.kind==='you').length; return you>${i}`); await wait(ask, done); }
     if (!p.long) continue;
     await tell('jump'); await panel('context'); await shot('context');
-    writeFileSync(join(out, 'context.json'), `${JSON.stringify(await js(`${state} return {model:m.model.name,...m.context}`), null, 2)}\n`);
   }
 
   // They all happened just now. Move each one back to its hour, as if they had come over some days, and let the window read them again.
@@ -85,7 +85,11 @@ try {
   await tell('go', example); await pause(700);
   await write('/'); await shot('commands'); await press('Escape', 27);
   await write('Alice is at alice@example.com and +1 202 555 0147. Card 4242 4242 4242 4242.'); await shot('mask'); await write('');
-  await js(`$('.pickbtn').click()`); await shot('models'); await press('Escape', 27);
+  // Six models of several providers, as a person with some accounts and Ollama would see them. Names, sizes and prices are those of the catalogue.
+  const row = (provider, m) => ({ provider, id: m.id, name: m.name, window: m.contextWindow, in: m.cost.input, out: m.cost.output, local: false });
+  const some = { claude: [row('anthropic', ANTHROPIC_MODELS['claude-opus-5-6']), row('anthropic', ANTHROPIC_MODELS['claude-sonnet-5-6'])], chatgpt: [row('openai', OPENAI_MODELS['gpt-6.2-sol'])], gemini: [row('google', GOOGLE_MODELS['gemini-4-argon'])] };
+  await js(`const {S}=await import('/state.js'),some=${JSON.stringify(some)};window.kept=S.models;S.models={families:S.models.families.map((f)=>({...f,models:some[f.id]})),local:[{provider:'local-11434',id:'qwen3:8b',name:'qwen3:8b',local:true}],other:[${JSON.stringify(row('deepseek', DEEPSEEK_MODELS['deepseek-v4-pro']))}]};$('.pickbtn').click()`);
+  await shot('models'); await press('Escape', 27); await js(`(await import('/state.js')).S.models=window.kept`);
   await panel('people'); await shot('agents');
   await js(`$('.search').click()`); await send('Input.insertText', { text: 'cache' }); await pause(600);
   if (await need('Search in past sessions', `return !!$('.find .list b')`)) await shot('search'); await press('Escape', 27);

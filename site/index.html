@@ -21,7 +21,7 @@
 <script src="mask.js" defer></script>
 <script src="site.js" defer></script>
 </head>
-<body>
+<body class="home">
 <a class="skip" href="#main">Skip to the text</a>
 <svg class="store" aria-hidden="true">
   <symbol id="emperor" viewBox="0 0 48 48"><path fill-rule="evenodd" d="M10 46V17a14 14 0 0 1 28 0v29ZM15.5 46V33.5a8.5 8.5 0 0 1 17 0V46ZM21 13h6l-3 6ZM12.2 17.6c2.6.4 4.2 2.4 4.2 5.4 0 1.5-.4 2.8-1.2 3.9l-3-2.8ZM35.8 17.6c-2.6.4-4.2 2.4-4.2 5.4 0 1.5.4 2.8 1.2 3.9l3-2.8Z"/></symbol>
@@ -39,7 +39,6 @@
       <a href="#agents">Agents</a>
       <a href="#context">Context</a>
       <a href="#models">Models</a>
-      <a href="#terminal">Terminal</a>
       <a href="#mask">Mask</a>
       <a href="#together">Together</a>
       <a href="#brand">Brand</a>
@@ -65,7 +64,7 @@
     </div>
   </div>
   </div>
-  <figure class="screen"><img src="brand/screens/session.png" width="2880" height="1800" alt="The Penguin app at work: sessions with Claude, ChatGPT and Gemini on the left, colored changes in the conversation, the agents Rockhopper and Macaroni working at the same time, and steps, context and limits on the right."><figcaption>Example session</figcaption></figure>
+  <figure class="screen"><a href="brand/screens/session.png" aria-label="Open the picture in full size"><img src="brand/screens/session.png" width="2880" height="1800" alt="The Penguin app at work: sessions with Claude, ChatGPT and Gemini on the left, colored changes in the conversation, the agents Rockhopper and Macaroni working at the same time, and steps, context and limits on the right."></a><figcaption>Example session</figcaption></figure>
 </header>
 
 <main id="main">
@@ -107,26 +106,26 @@
     <p>Each one works in a session of its own and knows only its task. Up to four at once, and each can have its own model.</p>
     <p class="dim">You decide who may change files and who only reads.</p>
   </div>
-  <figure class="screen"><img src="brand/screens/answer.png" width="2880" height="1800" loading="lazy" alt="The same session when it is done: what Gentoo, Rockhopper and Macaroni reported, the two key places in the code with the reason for each, and the changed files on the right."><figcaption>Example session</figcaption></figure>
+  <figure class="screen"><a class="cut answer" href="brand/screens/answer.png" aria-label="Open the picture in full size"><img src="brand/screens/answer.png" width="2880" height="1800" loading="lazy" alt="The same session when it is done: what Macaroni reported, the two key places in the code with the reason for each, and the changed files on the right."></a><figcaption>Example session</figcaption></figure>
 </section>
 
-<section id="context" class="context wrap" aria-labelledby="context-h">
+<section id="context" class="context halves wrap" aria-labelledby="context-h">
   <h2 id="context-h">What fills the context</h2>
   <!-- huddle -->
   <svg class="arches" viewBox="0 0 299 191" aria-hidden="true">
-    <path data-ring="far" d="M32.79 190V157.75A116.71 116.71 0 0 1 266.21 157.75V190Z"/>
-    <path data-ring="near" d="M61.81 190V165.61A87.69 87.69 0 0 1 237.19 165.61V190Z"/>
-    <path data-ring="notes" d="M132.91 190V184.87A16.59 16.59 0 0 1 166.09 184.87V190Z"/>
-    <path data-ring="rules" d="M136.1 190V185.74A13.4 13.4 0 0 1 162.9 185.74V190Z"/>
+    <path data-ring="far" d="M32.86 190V157.77A116.64 116.64 0 0 1 266.14 157.77V190Z"/>
+    <path data-ring="near" d="M55.8 190V163.98A93.7 93.7 0 0 1 243.2 163.98V190Z"/>
+    <path data-ring="notes" d="M105.59 190V177.47A43.91 43.91 0 0 1 193.41 177.47V190Z"/>
+    <path data-ring="rules" d="M124.36 190V182.55A25.14 25.14 0 0 1 174.64 182.55V190Z"/>
     <path class="edge" d="M0.8 190V149.08A148.7 148.7 0 0 1 298.2 149.08V190Z"/>
   </svg>
   <!-- /huddle -->
   <div class="beside">
     <dl class="rings">
-      <div data-ring="rules"><dt>Rules <span data-count="rules">2.4k</span></dt><dd>Instructions and tools. They go along with every request</dd></div>
-      <div data-ring="notes"><dt>Notes <span data-count="notes">1.2k</span></dt><dd>What the project knows: core.md in full, the others by title until one is needed</dd></div>
-      <div data-ring="near"><dt>Recent <span data-count="near">91k</span></dt><dd>The last turns, every word</dd></div>
-      <div data-ring="far"><dt>Older <span data-count="far">73k</span></dt><dd>Earlier turns. Long tool output is folded to its start, and the agent can run the tool again</dd></div>
+      <div data-ring="rules"><dt>Rules <span data-count="rules">8k</span></dt><dd>Instructions and tools. They go along with every request</dd></div>
+      <div data-ring="notes"><dt>Notes <span data-count="notes">16k</span></dt><dd>What the project knows: core.md in full, the others by title until one is needed</dd></div>
+      <div data-ring="near"><dt>Recent <span data-count="near">84k</span></dt><dd>The last turns, every word</dd></div>
+      <div data-ring="far"><dt>Older <span data-count="far">59k</span></dt><dd>Earlier turns. Long tool output is folded to its start, and the agent can run the tool again</dd></div>
       <div data-ring="free"><dt>Free <span data-count="free">105k</span></dt><dd>Room for what comes next</dd></div>
     </dl>
     <p class="dim">Example session, <span data-count="used">167k</span> of <span data-count="size">272k</span> tokens in use</p>
@@ -137,7 +136,7 @@
   </div>
 </section>
 
-<section id="models" class="models wrap" aria-labelledby="models-h">
+<section id="models" class="models halves wrap" aria-labelledby="models-h">
   <h2 id="models-h">Your accounts, or no account</h2>
   <div class="beside">
     <dl class="list two">
@@ -149,19 +148,7 @@
     </dl>
     <p>When one reaches its limit, the next can take over with the whole conversation. You set the order, and see how much of each is used.</p>
   </div>
-  <div class="part"><img src="brand/screens/models.png" width="2880" height="1800" loading="lazy" alt="The list of models in the app, above the composer, with the context each one has and its price."></div>
-</section>
-
-<section id="terminal" class="terminal" aria-labelledby="terminal-h">
-  <div class="crop"><img src="brand/screens/terminal-commands.png" width="2880" height="1800" loading="lazy" alt="Penguin in a terminal with its commands open: plan, rewind, compact, model, mask, tasks, ledger and login."></div>
-  <div class="beside">
-    <h2 id="terminal-h">Also in a terminal</h2>
-    <dl>
-      <dt>Three modes</dt><dd>Ask before each change, go on its own, or plan first</dd>
-      <dt>Checkpoints</dt><dd>Go back with files and chat, or chat only</dd>
-      <dt>Background tasks</dt><dd>A server keeps running while you work</dd>
-    </dl>
-  </div>
+  <div class="cut list-of"><img src="brand/screens/models.png" width="2880" height="1800" loading="lazy" alt="The list of models in the app: Claude Opus 5.6, Claude Sonnet 5.6, GPT-6.2 Sol, Gemini 4 Argon, qwen3:8b on this machine and DeepSeek V4 Pro, with the context each one has and its price."></div>
 </section>
 
 <section id="mask" aria-labelledby="mask-h">
@@ -191,15 +178,18 @@
   <div class="wrap">
     <p class="wire" id="wire">Alice is at ⟦EMAIL·1⟧ and ⟦PHONE·1⟧. Card ⟦CARD·1⟧. The server is ⟦HOST·1⟧, ⟦IP·1⟧.</p>
     <p class="ledger"><span>Ledger</span> <span id="ledger" role="status">1 EMAIL, 1 PHONE, 1 CARD, 1 HOST, 1 IP</span></p>
-    <div class="limit">
+  </div>
+  <div class="limit halves wrap">
+    <div class="beside">
       <p>It finds patterns, not meaning. Names, street addresses and free text go out as written. For those there is Local.</p>
       <p class="dim">The model works with the stand-ins, and your Mac puts the real values back. If the guard cannot run, nothing is sent. <a href="privacy.html">How the mask works</a></p>
     </div>
+    <div class="cut masked"><img src="brand/screens/mask.png" width="2880" height="1800" loading="lazy" alt="The same text in the app. The bar under it says: email, phone, card stay here."></div>
   </div>
-  <div class="part low"><img src="brand/screens/mask.png" width="2880" height="1800" loading="lazy" alt="The same text in the app. The bar under it says: email, phone, card stay here."></div>
 </section>
 
-<section id="together" class="together wrap" aria-labelledby="together-h">
+<div class="ends halves wrap">
+<section id="together" aria-labelledby="together-h">
   <h2 id="together-h">Two Macs, one session</h2>
   <div class="beside">
     <p>Invite a friend as viewer or editor. The two Macs talk to each other directly and encrypted, with no server between them.</p>
@@ -208,7 +198,7 @@
   </div>
 </section>
 
-<section id="brand" class="brand wrap" aria-labelledby="brand-h">
+<section id="brand" aria-labelledby="brand-h">
   <h2 id="brand-h">Brand</h2>
   <div class="beside">
     <p>Logo, colors, type, the five penguins and every screen, with the files.</p>
@@ -216,6 +206,7 @@
   </div>
   <a class="mark" href="brand.html" tabindex="-1" aria-hidden="true"><img src="assets/wordmark.svg" width="417" height="113" loading="lazy" alt=""></a>
 </section>
+</div>
 </main>
 
 <footer class="wrap">
