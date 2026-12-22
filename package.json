@@ -26,7 +26,7 @@
   },
   "scripts": {
     "start": "node bin/penguin.mjs",
-    "test": "node --test test/*.test.ts",
+    "test": "node --test --test-timeout=180000 test/*.test.ts",
     "typecheck": "tsc -p .",
     "app": "node bin/penguin-app.mjs",
     "mac": "node mac/build.mjs"

@@ -29,13 +29,15 @@ async function penguin(name: string, port: number, settings: object = {}, more?:
   const url = await new Promise<string>((ok, no) => { let out = ''; child.stdout!.on('data', (d) => { out += d; const m = /penguin (\S+)\n/.exec(out); if (m) ok(m[1]!); }); child.on('exit', () => no(new Error(err))); });
   const [origin, key] = url.split('/#') as [string, string];
   const call = async (what: string, body: object = {}) => { const r = await fetch(`${origin}/api/${what}`, { method: 'POST', headers: { 'x-penguin': key }, body: JSON.stringify(body) }); const v: any = await r.json(); if (!r.ok) throw new Error(v.error); return v; };
-  const metas = new Map<string, any>(), items = new Map<string, Map<string, any>>(), notices: string[] = []; let visit: any;
+  const metas = new Map<string, any>(), heard = new Map<string, number>(), items = new Map<string, Map<string, any>>(), notices: string[] = []; let visit: any;
+  const texts = (id: string) => [...(items.get(id)?.values() ?? [])], said = (id: string) => texts(id).filter((i) => i.kind === 'you').length;
   const stream = await fetch(`${origin}/api/events`, { headers: { 'x-penguin': key } });
-  void (async () => { let rest = ''; const d = new TextDecoder(); try { for await (const part of stream.body as any) { rest += d.decode(part, { stream: true }); const lines = rest.split('\n'); rest = lines.pop()!; for (const l of lines) if (l) { const e = JSON.parse(l); if (e.type === 'meta') metas.set(e.room, e.meta); if (e.type === 'notice') notices.push(e.text); if (e.type === 'visit') visit = e.visit; if (e.type === 'items') { const m = e.all ? new Map() : items.get(e.room) ?? new Map(); for (const i of e.all ?? e.add ?? []) m.set(i.id, i); items.set(e.room, m); } } } } catch { /* closed */ } })();
-  const until = async (what: string, ok: () => any) => { for (let i = 0; i < 200; i++) { const v = ok(); if (v) return v; await pause(50); } throw new Error(`${name}: waited for ${what}. ${notices.join(' | ')} ${err} ${JSON.stringify([...metas.values()].map((m) => ({ busy: m.busy, ask: m.ask, now: m.now })))}`); };
+  void (async () => { let rest = ''; const d = new TextDecoder(); try { for await (const part of stream.body as any) { rest += d.decode(part, { stream: true }); const lines = rest.split('\n'); rest = lines.pop()!; for (const l of lines) if (l) { const e = JSON.parse(l); if (e.type === 'meta') { metas.set(e.room, e.meta); heard.set(e.room, said(e.room)); } if (e.type === 'notice') notices.push(e.text); if (e.type === 'visit') visit = e.visit; if (e.type === 'items') { const m = e.all ? new Map() : items.get(e.room) ?? new Map(); for (const i of e.all ?? e.add ?? []) m.set(i.id, i); items.set(e.room, m); } } } } catch { /* closed */ } })();
+  const until = async (what: string, ok: () => any) => { for (let i = 0; i < 600; i++) { const v = ok(); if (v) return v; await pause(50); } throw new Error(`${name}: waited for ${what}. ${notices.join(' | ')} ${err} ${JSON.stringify([...metas.values()].map((m) => ({ busy: m.busy, ask: m.ask, now: m.now })))}`); };
   const quiet = (id: string) => until('quiet', () => metas.get(id) && !metas.get(id).busy);
-  const texts = (id: string) => [...(items.get(id)?.values() ?? [])];
-  return { home, cwd, origin, key, call, metas, notices, until, quiet, texts, get visit() { return visit; } };
+  /** Sends, and waits for the end of the turn: a state from after your message that is not busy. A fixed pause is not enough on a slow machine. */
+  const turn = async (room: string, text: string) => { const n = said(room); await call('send', { room, text }); await until('the end of the turn', () => heard.get(room)! > n && !metas.get(room).busy); };
+  return { home, cwd, origin, key, call, metas, notices, until, quiet, turn, texts, get visit() { return visit; } };
 }
 const last = (body: any) => body.messages.at(-1);
 const all = (body: any) => JSON.stringify(body);
@@ -59,7 +61,7 @@ test('a draft is checked here, and the ledger counts only what was in it', async
   assert.equal(cloud.seen.length, 0, 'a check sends nothing');
   const { meta } = await p.call('new', { cwd: p.cwd });
   await p.call('model', { room: meta.id, provider: 'fake', id: 'fake' });
-  await p.call('send', { room: meta.id, text: 'hello' }); await pause(100); await p.quiet(meta.id);
+  await p.turn(meta.id, 'hello');
   const [entry] = await p.call('ledger');
   assert.ok(!('EMAIL' in entry.masked) && !('KEY' in entry.masked), 'the examples in the prompt are not personal data');
   cloud.close();
@@ -103,7 +105,7 @@ test('a message, a question, a change, a rewind', async () => {
   assert.equal((await p.call('ledger')).length, 3);
   await assert.rejects(p.call('set', { key: 'may.edit', value: 'x' }), /not a value/);
   await p.call('saveNote', { room, title: 'core', text: 'Always use tabs' });
-  await p.call('send', { room, text: 'hi' }); await pause(100); await p.quiet(room);
+  await p.turn(room, 'hi');
   assert.match(cloud.seen.at(-1)!, /Always use tabs/, 'core.md goes along');
   cloud.close();
 });
@@ -117,8 +119,7 @@ test('agents work apart and with their own rights', async () => {
   const p = await penguin('flock', cloud.port, { 'may.edit': 'allow' });
   const { meta } = await p.call('new', { cwd: p.cwd }), room = meta.id;
   await p.call('model', { room, provider: 'fake', id: 'fake' });
-  await p.call('send', { room, text: 'go' });
-  await pause(200); await p.quiet(room);
+  await p.turn(room, 'go');
   const tool = p.texts(room).find((i) => i.tool === 'agent');
   assert.match(tool.out, /Not allowed to write/); assert.equal(tool.state, 'ok');
   assert.ok(!existsSync(join(p.cwd, 'x.txt')), 'a viewer changes nothing');
@@ -132,12 +133,12 @@ test('agentic effort asks for agents, and each agent thinks as much as its setti
   const { meta } = await p.call('new', { cwd: p.cwd }), room = meta.id;
   await p.call('model', { room, provider: 'deep', id: 'deep' });
   await p.call('effort', { room, effort: 'medium' });
-  await p.call('send', { room, text: 'plain' }); await pause(150); await p.quiet(room);
+  await p.turn(room, 'plain');
   assert.equal(cloud.seen.length, 1); assert.doesNotMatch(cloud.seen[0]!, /Agentic effort is on/);
   await p.call('effort', { room, effort: 'agentic' });
   await p.until('agentic', () => p.metas.get(room).effort === 'agentic');
   assert.equal(p.metas.get(room).efforts.at(-1), 'agentic');
-  await p.call('send', { room, text: `go, ${EMAIL}` }); await pause(200); await p.quiet(room);
+  await p.turn(room, `go, ${EMAIL}`);
   const body = (s: string) => JSON.parse(s.slice(s.indexOf('\n{"', s.indexOf('\n') + 1) + 1)), [, lead, agent] = cloud.seen.map(body);
   assert.match(all(lead), /Agentic effort is on/); assert.doesNotMatch(all(lead), /the agents work: [^.]*little/, 'an agent that is off is not named');
   assert.equal(lead.reasoning_effort, 'high', 'the most this model has');
@@ -145,7 +146,7 @@ test('agentic effort asks for agents, and each agent thinks as much as its setti
   assert.ok(!cloud.seen.join().includes(EMAIL), 'the task of an agent is masked too');
   await p.call('effort', { room, effort: 'low' });
   await p.until('low', () => p.metas.get(room).effort === 'low');
-  await p.call('send', { room, text: 'and now' }); await pause(150); await p.quiet(room);
+  await p.turn(room, 'and now');
   assert.equal(body(cloud.seen.at(-1)!).reasoning_effort, 'low');
   cloud.close();
 });
@@ -156,7 +157,7 @@ test('a key place comes with its reason and the lines of the file, and the code 
   writeFileSync(join(p.cwd, 'a.ts'), 'one\ntwo private lines\nthree\nfour\n'); writeFileSync(join(p.cwd, 'a.css'), 'a\nb\nc\n');
   const { meta } = await p.call('new', { cwd: p.cwd }), room = meta.id;
   await p.call('model', { room, provider: 'fake', id: 'fake' });
-  await p.call('send', { room, text: 'go' }); await pause(200); await p.quiet(room);
+  await p.turn(room, 'go');
   const [good, ...bad] = p.texts(room).filter((i) => i.tool === 'show');
   assert.deepEqual(good.input, { title: 'One owner', why: 'Two could write at once', from: 2, code: 'two private lines\nthree' });
   assert.deepEqual(bad.map((i) => i.state), ['error', 'error', 'error']);
@@ -170,9 +171,8 @@ test('another model takes over at the limit, with everything that was said', asy
   const { meta } = await p.call('new', { cwd: p.cwd }), room = meta.id;
   await p.call('model', { room, provider: 'anthropic', id: 'first' });
   await p.call('send', { room, text: `Remember ${IBAN}` });
-  await p.until('the relay', () => cloud.seen.length);
-  assert.equal(p.metas.get(room).model.provider, 'openai');
-  assert.ok(p.texts(room).some((i) => i.kind === 'note' && /takes over/.test(i.text)));
+  await p.until('the relay', () => cloud.seen.length && p.metas.get(room).model.provider === 'openai');
+  await p.until('the note', () => p.texts(room).some((i) => i.kind === 'note' && /takes over/.test(i.text)));
   assert.match(cloud.seen.at(-1)!, /Remember ⟦IBAN·1⟧/); assert.ok(!cloud.seen.at(-1)!.includes(IBAN));
   cloud.close(); empty.close();
 });
@@ -185,7 +185,7 @@ test('before the limit: a full account hands over, unless the session says no', 
   const { meta } = await p.call('new', { cwd: p.cwd }), room = meta.id;
   await p.call('model', { room, provider: 'anthropic', id: 'first' });
   await p.call('relay', { room, how: 'off' });
-  await p.call('send', { room, text: 'one' }); await pause(200); await p.quiet(room);
+  await p.turn(room, 'one');
   assert.equal(p.metas.get(room).model.provider, 'anthropic', 'this session stays');
   const claude = (await p.call('limits')).find((l: any) => l.id === 'anthropic');
   assert.equal(claude.windows[0].name, '5 hours'); assert.equal(Math.round(claude.windows[0].used * 100), 93);
@@ -211,7 +211,7 @@ test('a scheduled task runs in a session of its own, behind the same guard', asy
   const ask = await p.until('a question', () => [...p.metas.values()].find((m) => m.ask));
   assert.equal(ask.title, 'Report'); assert.ok(!existsSync(join(p.cwd, 'late.txt')), 'ask mode waits for you');
   await p.call('answer', { room: ask.id, id: ask.ask.id, at: 0 });
-  for (let i = 0; i < 100 && (await p.call('schedule'))[0].last.state === 'runs'; i++) await pause(50);
+  for (let i = 0; i < 600 && (await p.call('schedule'))[0].last.state === 'runs'; i++) await pause(50);
   const [{ last: end }] = await p.call('schedule');
   assert.equal(end.state, 'done'); assert.equal(end.session, ask.id);
   assert.ok(cloud.seen.length >= 2 && cloud.seen.every((r) => !r.includes(EMAIL)), 'personal data stays here');
@@ -240,11 +240,11 @@ test('two people, one session, each on their own account', async () => {
   const own = await b.call('new', { cwd: b.cwd });
   await b.call('model', { room: own.meta.id, provider: 'fake', id: 'fake' });
   const HIS = 'DE89 3704 0044 0532 0130 00';
-  await b.call('send', { room: own.meta.id, text: `mine is ${HIS}` }); await pause(100); await b.quiet(own.meta.id);
+  await b.turn(own.meta.id, `mine is ${HIS}`);
 
   const { meta } = await a.call('new', { cwd: a.cwd }), room = meta.id;
   await a.call('model', { room, provider: 'fake', id: 'fake' });
-  await a.call('send', { room, text: `Pay ${IBAN}` }); await pause(100); await a.quiet(room);
+  await a.turn(room, `Pay ${IBAN}`);
   const code = await a.call('invite', { room, role: 'viewer' });
   assert.ok(!code.includes('Ada'));
   const { id: visit } = await b.call('join', { code });
@@ -287,9 +287,9 @@ test('two Macs of one person: a code pairs them once, sessions open from afar, a
   const a = await penguin('Desk', hers.port); let b = await penguin('Laptop', his.port);
   const { meta } = await a.call('new', { cwd: a.cwd }), room = meta.id;
   await a.call('model', { room, provider: 'fake', id: 'fake' });
-  await a.call('send', { room, text: `Pay ${IBAN}` }); await pause(100); await a.quiet(room);
+  await a.turn(room, `Pay ${IBAN}`);
 
-  const macs = async (p: typeof a) => (await p.call('devices')).macs, soon = async (what: string, ok: () => Promise<any>) => { for (let i = 0; i < 120; i++) { const v = await ok(); if (v) return v; await pause(50); } throw new Error(`waited for ${what}`); };
+  const macs = async (p: typeof a) => (await p.call('devices')).macs, soon = async (what: string, ok: () => Promise<any>) => { for (let i = 0; i < 600; i++) { const v = await ok(); if (v) return v; await pause(50); } throw new Error(`waited for ${what}`); };
   await assert.rejects(b.call('devicePair', { code: await a.call('invite', { room: (await a.call('new', { cwd: a.cwd })).meta.id, role: 'viewer' }) }), /not a code/, 'an invite is no key to a Mac');
   const code = await a.call('deviceCode');
   await assert.rejects(b.call('join', { code }), /not an invite/);

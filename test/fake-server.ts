@@ -32,6 +32,7 @@ export async function fakeServer(reply: (body: any, n: number) => Reply, status 
   });
   // 0.0.0.0 reaches this machine but does not count as local, so Penguin treats it as a cloud.
   await new Promise<void>((ok) => server.listen(0, '0.0.0.0', ok));
+  server.unref(); // a test that fails before close() must not keep the run open
   const { port } = server.address() as AddressInfo;
   return { seen, port, close: () => { server.closeAllConnections(); server.close(); } };
 }
@@ -84,6 +85,7 @@ export async function fakeClaude(reply: (body: any, n: number) => Reply, tokens:
     });
   });
   await new Promise<void>((ok) => server.listen(0, '0.0.0.0', ok));
+  server.unref(); // a test that fails before close() must not keep the run open
   const { port } = server.address() as AddressInfo;
   return { seen, statuses, dropped: () => dropped, port, close: () => { server.closeAllConnections(); server.close(); } };
 }
