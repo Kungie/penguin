@@ -2,21 +2,12 @@
 // Values live in memory only. They are found again from the transcript after a restart.
 import { isIPv6 } from 'node:net';
 import { userInfo } from 'node:os';
+import { ID_FORMS, luhn, named } from './ids.ts';
 
 type Hit = { start: number; end: number; type: string };
 type Rule = { type: string; find: (text: string) => Iterable<Hit> };
 
 const digits = (s: string) => s.replace(/\D/g, '');
-
-function luhn(value: string) {
-  let sum = 0;
-  for (let i = 0; i < value.length; i++) {
-    let n = +value[value.length - 1 - i]!;
-    if (i % 2 && (n *= 2) > 9) n -= 9;
-    sum += n;
-  }
-  return sum % 10 === 0;
-}
 
 function tckn(value: string) {
   const d = [...value].map(Number);
@@ -83,6 +74,8 @@ const RULES: Rule[] = [
   rule('IP', /(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.]*\w)/g, (v) => v.split('.').every((n) => +n < 256 && String(+n) === n) && !/^(127\.|0\.0\.0\.0$|255\.)/.test(v)),
   rule('IP', /(?<![\w:.])[0-9a-f:]{6,39}(?![\w:])/gi, (v) => /\d/.test(v) && v.split(':').length > 3 && isIPv6(v)),
   rule('HOST', /(?<![\w.-])(?:[a-z0-9-]{1,63}\.){1,6}(?:internal|intranet|corp|lan|local)(?![\w(-]|\.\w)/gi, (v) => /[\d-]/.test(v) || /\.(internal|intranet|corp|lan)$/i.test(v)),
+  ...ID_FORMS.map(([re, ok]) => rule('ID', re, ok)),
+  { type: 'ID', find: named },
 ];
 
 const STAND_IN = /⟦([A-Z]+)·(\d+)⟧/g;

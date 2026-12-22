@@ -49,7 +49,7 @@ Sessions on the left, the conversation in the middle, one utility on the right: 
 
 ## What masking covers
 
-E-mail addresses, IBANs, Turkish ID numbers, cards, phone numbers, IP addresses, internal host names, keys, tokens, assigned passwords and your user name. It finds patterns, not meaning: names, street addresses and free text are sent as written. For those, use Local.
+E-mail addresses, IBANs, national ID numbers of 23 countries, cards, phone numbers, IP addresses, internal host names, keys, tokens, assigned passwords and your user name. It finds patterns, not meaning: names, street addresses and free text are sent as written. For those, use Local.
 
 ## Repo
 
