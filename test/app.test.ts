@@ -94,7 +94,7 @@ test('a server that needs a sign-in: said once, and the browser finishes it', { 
   const { meta } = await p.call('new', { cwd: p.cwd }), ours = async () => (await p.call('mcp')).find((s: any) => s.name === 'ours');
   await p.until('the notice', () => p.notices.length); assert.deepEqual(p.notices, ['ours needs a sign-in']); assert.equal((await ours()).needs, 'signin');
   await p.call('new', { cwd: p.cwd }); await pause(500); assert.equal(p.notices.length, 1, 'said once, not in every session');
-  const done = p.call('mcpFix', { name: 'ours', room: meta.id });
+  const done = p.call('mcpFix', { name: 'ours', room: meta.id }); done.catch(() => {}); // awaited below, and quiet when the test stops before that
   const to = new URL(await p.until('the browser', () => existsSync(told) && readFileSync(told, 'utf8').trim())), back = new URL(to.searchParams.get('redirect_uri')!);
   back.search = String(new URLSearchParams({ code: 'yes', state: to.searchParams.get('state')! })); assert.equal((await fetch(back)).status, 200);
   await done; await pause(500); assert.equal((await ours()).needs, undefined);
