@@ -1,7 +1,8 @@
 // Asks before anything changes or leaves. What it asks depends on the mode, the rights and the permissions in settings.
-import { existsSync, realpathSync } from 'node:fs';
+import { lstatSync, readlinkSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { ask, canAsk } from '../ask.ts';
 import { vault } from '../membrane/guard.ts';
@@ -18,19 +19,46 @@ export const PLAN_TOOLS = ['read', 'grep', 'find', 'ls', 'recall', 'steps', 'age
 const LOOKS = /^(?:pwd|ls(?: -[alh1]+)?(?: (?!-)[\w./-]+)?|git status(?: (?:-s|--short))?|git log --oneline(?: -\d+)?)$/;
 
 
-function real(path: string): string {
-  if (existsSync(path)) return realpathSync(path);
+/**
+ * Where a path really leads. The system is asked for the name as it is on the disk: on a Mac and on Windows `.WADDLE` opens
+ * `.waddle`, and comparing the letters would not see that. A link leads where it points, also when nothing is there yet.
+ */
+export function real(path: string, links = 40): string {
+  try { return realpathSync.native(path); } catch { /* not there, or a link to something that is not */ }
+  let to: string | undefined; try { to = readlinkSync(path); } catch { /* no link */ }
   const up = dirname(path);
-  return up === path ? path : join(real(up), basename(path));
+  if (to !== undefined) { if (!links) throw new Error('This link leads nowhere'); return real(resolve(real(up), to), links - 1); }
+  return up === path ? path : join(real(up, links), basename(path));
 }
-export const inside = (path: string, dir: string) => { const r = relative(real(dir), path); return r === '' || (!r.startsWith('..') && !isAbsolute(r)); };
+export const inside = (path: string, dir: string) => { const r = relative(real(dir), path); return r !== '..' && !r.startsWith(`..${sep}`) && !isAbsolute(r); };
+
+const WINDOWS = process.platform === 'win32';
+/** The place a tool of pi goes to for what the model wrote. The same steps as `normalizePath` there, or the wrong place is judged. */
+function place(cwd: string, p: string) {
+  const drive = WINDOWS && !p.includes('\\') && /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i.exec(p); if (drive) p = `${drive[1]}:\\${drive[2] ?? ''}`;
+  if (p === '~' || p.startsWith('~/') || (WINDOWS && p.startsWith('~\\'))) p = join(homedir(), p.slice(1));
+  else if (p.startsWith('file://')) p = fileURLToPath(p);
+  return resolve(cwd, p);
+}
+/** What pi also tries when nothing has the name as it was written: other spaces, accents and apostrophes. */
+function spellings(p: string) {
+  const forms = (s: string) => { const nfd = s.normalize('NFD'); return [s, s.replace(/ (AM|PM)\./gi, '\u202F$1.'), nfd, s.replace(/'/g, '\u2019'), nfd.replace(/'/g, '\u2019')]; };
+  return [...new Set([...forms(p), ...forms(p.replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, ' '))])];
+}
+/** Every place a call may open: the one that was written, and each other spelling that is there. All of them have to be allowed. */
+function places(cwd: string, path: unknown) {
+  const p = typeof path === 'string' && path ? path : '.', first = place(cwd, p), decoded = p.startsWith('file://') ? first : p;
+  const more = [...spellings(decoded), ...(p.startsWith('@') ? spellings(p.slice(1) || '.') : [])].map((s) => place(cwd, s)).filter((x) => { try { lstatSync(x); return true; } catch { return false; } });
+  return [...new Set([first, ...more].map((x) => real(x)))];
+}
 
 export function target(cwd: string, path: unknown) {
-  let p = typeof path === 'string' && path ? path : '.';
-  if (p.startsWith('@')) p = p.slice(1);
-  if (p === '~' || p.startsWith('~/')) p = join(homedir(), p.slice(1));
-  return real(resolve(cwd, p));
+  const p = typeof path === 'string' && path ? path : '.';
+  return real(place(cwd, p.startsWith('@') ? p.slice(1) || '.' : p));
 }
+
+/** For finding a path in a command, however its letters and slashes are written. */
+const flat = (s: string) => s.toLowerCase().replaceAll('\\', '/');
 
 export type Verdict = { do: 'allow' } | { do: 'block'; why: string } | { do: 'ask'; title: string; body: string; always?: string; note?: string; diff?: boolean };
 const yes: Verdict = { do: 'allow' };
@@ -44,10 +72,12 @@ export function judge(tool: string, input: Record<string, any>, cwd: string, mod
   if (OWN.has(tool)) return yes;
 
   if (READS.has(tool)) {
-    const path = target(cwd, input.path), may = get('may.outside');
-    if ([...theirs].some((g) => inside(path, real(g)))) return yes;
-    if (inside(path, HOME)) return no("Waddle's own folder holds sign-ins and is closed to tools");
-    if (inside(path, cwd) || may === 'allow' || allowed.has(`read ${path}`)) return yes;
+    const all = places(cwd, input.path).filter((x) => ![...theirs].some((g) => inside(x, real(g)))), may = get('may.outside');
+    if (all.some((x) => inside(x, HOME))) return no("Waddle's own folder holds sign-ins and is closed to tools");
+    // A search reads everything below, hidden folders too.
+    if (tool === 'grep' && all.some((x) => inside(real(HOME), x))) return no("Waddle's own folder with the sign-ins is in there. Search a folder further in");
+    const path = all.find((x) => !inside(x, cwd) && !allowed.has(`read ${x}`));
+    if (!path || may === 'allow') return yes;
     if (may === 'off') return no('Reading outside the folder is off in settings');
     return mode === 'auto' ? yes : { do: 'ask', title: 'Read outside this folder', body: path, always: `read ${path}`, note: 'this path' };
   }
@@ -55,11 +85,12 @@ export function judge(tool: string, input: Record<string, any>, cwd: string, mod
   if (tool === 'task' && input.action !== 'start') return yes;
 
   if (WRITES.has(tool)) {
-    const path = target(cwd, input.path), out = !inside(path, cwd);
-    if (inside(path, HOME)) return no("Waddle's own folder holds sign-ins and is closed to tools");
+    const all = places(cwd, input.path), path = all.find((x) => !inside(x, cwd)) ?? all[0]!, out = !inside(path, cwd);
+    if (all.some((x) => inside(x, HOME))) return no("Waddle's own folder holds sign-ins and is closed to tools");
     if (mode === 'plan') return no('Plan mode: nothing is changed until the plan is approved');
     // A hook or a git setting runs code later, without anyone asked. Those always get a question.
-    const runs = /(?:^|\/)\.git\//.test(relative(real(cwd), path));
+    // `.GIT`, `.git.` and `.git::$DATA` are the same folder to a Mac or to Windows. A file `.git` points to a folder of settings.
+    const runs = all.some((x) => /(?:^|[\\/])\.git[. ]*(?::[^\\/]*)?(?:[\\/]|$)/i.test(relative(real(cwd), x)));
     if (!out && !runs && (mode === 'auto' || get('may.edit') === 'allow' || allowed.has('edits'))) return yes;
     return { do: 'ask', title: `${tool === 'edit' ? 'Edit' : 'Write'}${out ? ' outside this folder' : ''} ${out ? path : relative(real(cwd), path)}`, body: change(tool, input), always: out || runs ? undefined : 'edits', note: 'edits in this folder', diff: true };
   }
@@ -68,7 +99,7 @@ export function judge(tool: string, input: Record<string, any>, cwd: string, mod
     const command = String(input.command ?? ''), may = get('may.run');
     if (mode === 'plan') return no('Plan mode: commands wait until the plan is approved');
     if (may === 'off') return no('Commands are off in settings');
-    const secret = vault.holds(command) || /auth\.json/.test(command) || command.includes(HOME) || /\.(?:waddle|penguin)\b/.test(command);
+    const secret = vault.holds(command) || /auth\.json|\.(?:waddle|penguin)\b/i.test(command) || flat(command).includes(flat(HOME));
     const looks = LOOKS.test(command.trim()) && !/(?:^|[ /])\.\.(?:\/|$)| \//.test(command);
     if (!secret && (mode === 'auto' || may === 'allow' || looks || allowed.has(`run ${command}`))) return yes;
     return { do: 'ask', title: secret ? 'Run a command that holds private data' : tool === 'task' ? 'Run in the background' : 'Run', body: command, always: secret ? undefined : `run ${command}`, note: 'this exact command' };
