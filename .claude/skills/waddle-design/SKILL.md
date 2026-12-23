@@ -10,5 +10,3 @@ description: Use when building, changing or reviewing anything a Waddle user see
 3. Build with the existing parts: composer, status row, list, question, message, tool call. In the terminal they are in `src/ui/`; tones come from `src/ui/theme.ts`, never as literals elsewhere.
 4. If no part fits, add it to `ARCH.md` section 7 first, in one paragraph, and then build it.
 5. Take a real screenshot of the result, put it next to the reference, and go through the checklist in section 9.
-
-Never take styles from `brand/02` to `05`, `prototypes/` or `DESIGN_LANGUAGE.md`.

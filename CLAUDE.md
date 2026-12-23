@@ -12,8 +12,6 @@ Every feature, screen, message and image follows `docs/design/ARCH.md`. Read it 
 - Few words, no taglines, no emoji, no made-up content.
 - A new kind of element needs an entry in `ARCH.md` first.
 
-`brand/02…05`, `prototypes/` and `docs/design/DESIGN_LANGUAGE.md` are history. Do not take styles from them.
-
 ## Privacy: fail closed
 
 - Nothing reaches a model except through the guard in `src/membrane/`. If the guard cannot run, the request is blocked, not sent.

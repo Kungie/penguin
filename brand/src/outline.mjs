@@ -1,7 +1,7 @@
 // Turns the name in an open-licensed (OFL) typeface into plain paths → words.mjs. Run only to change a typeface.
-// The font is read in memory; nothing but the outlines is kept. With an id it changes only that one: node brand/src/outline.mjs 01-arch
+// The font is read in memory; nothing but the outlines is kept.
 import { writeFileSync } from 'node:fs';
-const FONTS = { '01-arch': ['Outfit', 600, -.012, 'waddle'], '02-beak': ['Red Hat Display', 700, -.015], '03-emperor': ['Questrial', 400, -.012], '04-huddle': ['Geist Mono', 600, -.05], '05-brood': ['Unbounded', 500, -.02] };
+const FONTS = { '01-arch': ['Outfit', 600, -.012, 'waddle'] };
 const r1 = (v) => +v.toFixed(2);
 
 function parse(buf) {

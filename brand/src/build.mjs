@@ -1,11 +1,10 @@
-// node brand/src/build.mjs [--only 01-arch] [--html]  →  brand/<id>/{index.html,assets,screens,waddle-<id>.zip}
+// node brand/src/build.mjs [--html]  →  brand/01-arch/{index.html,assets,screens,waddle-arch.zip}
 // Arch shows the real app, from brand/shots (see shots.mjs), and is also written to site/: brand.html, brand.css, brand.js and brand/.
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { BRANDS } from './brands.mjs';
 import { flat, clear, svg, mix } from './marks.mjs';
-import { screen, SCREENS } from './screens.mjs';
 import { chrome } from './chrome.mjs';
 import { page } from './page.mjs';
 import { css } from './style.mjs';
@@ -14,7 +13,7 @@ import { huddle } from './huddle.mjs';
 import { SPECIES } from '../../src/app/web/species.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const skipPng = process.argv.includes('--html'), at = process.argv.indexOf('--only'), only = at > 0 ? process.argv[at + 1] : '';
+const skipPng = process.argv.includes('--html');
 const c = skipPng ? null : await chrome();
 
 /** The page for the website: no inline script or style, so that its security policy can stay strict, and nothing from other servers. */
@@ -35,7 +34,6 @@ function site(dir, html, style, short) {
 }
 
 for (const b of BRANDS) {
-  if (only && b.id !== only) continue;
   // A picture that shots.mjs could not take yet is left out.
   if (b.shots) b.shots = b.shots.filter(([k]) => existsSync(`${root}shots/${k}.png`));
   const dir = `${root}${b.id}`, A = {};
@@ -70,20 +68,12 @@ for (const b of BRANDS) {
     mkdirSync(`${dir}/assets/penguins`, { recursive: true });
     birds = Object.entries(SPECIES).map(([id, x]) => [id, { ...x, hex: { cloud: '#d18a2c', mask: '#4a8fe0', local: '#2f9e78', violet: '#a06be0', rose: '#e0607e' }[x.tone], file: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="currentColor">${x.svg}</svg>` }]);
     for (const [id, x] of birds) writeFileSync(`${dir}/assets/penguins/${id}.svg`, x.file);
-  } else if (c) for (const [k] of SCREENS) writeFileSync(`${dir}/screens/${k}.png`, await c.shot(screen(b, k), 1440, 900, 2));
+  }
   const short = b.id.slice(3);
-  writeFileSync(`${dir}/index.html`, page(b, A, B, BRANDS, { birds }));
+  writeFileSync(`${dir}/index.html`, page(b, A, B, { birds }));
   rmSync(`${dir}/waddle-${short}.zip`, { force: true });
   execFileSync('zip', ['-qrX', `waddle-${short}.zip`, 'assets', 'screens'], { cwd: dir });
-  if (b.shots) site(dir, page(b, A, B, BRANDS, { birds, site: true }), css(b), short), huddle();
+  if (b.shots) site(dir, page(b, A, B, { birds, site: true }), css(b), short), huddle();
   console.log(b.id, Object.keys(A).length, 'assets', Object.keys(B).length, 'badges');
 }
 await c?.close();
-if (!only) writeFileSync(`${root}../index.html`, `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Waddle</title><style>
-*{box-sizing:border-box;margin:0}body{background:#0c0c0c;color:#f1f1f1;min-height:100vh;display:grid;grid-template-columns:repeat(5,1fr);color-scheme:dark}
-a{display:grid;grid-template-rows:1fr auto;padding:32px;border-left:1px solid #232323;color:inherit;transition:background .2s}a:first-child{border:0}a:hover,a:focus-visible{background:#171717;outline:0}
-svg{display:block;max-width:100%}a>svg:first-child{height:auto;width:clamp(56px,8vw,120px);align-self:center;justify-self:center}a>svg:last-child{height:auto;width:min(100%,150px)}
-@media(max-width:800px){body{grid-template-columns:1fr;grid-auto-rows:minmax(120px,1fr)}a{grid-template:none;grid-template-columns:88px 1fr;gap:24px;align-items:center;border:0;border-top:1px solid #232323;padding:20px 28px}a>svg:first-child{width:auto;height:64px;justify-self:start}}
-</style></head><body>${BRANDS.map((b) => `<a href="brand/${b.id}/index.html" aria-label="${b.name}">${svg(b.mark, flat(b.mark.two, b.inkD, '#0c0c0c', b.shD), { px: 120 })}${svg(b.word, flat(b.word.two, b.inkD, '#0c0c0c', b.shD), { px: 36 })}</a>`).join('')}</body></html>
-`);

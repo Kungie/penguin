@@ -1,5 +1,4 @@
 import { flat, svg, mix } from './marks.mjs';
-import { SCREENS } from './screens.mjs';
 import { css } from './style.mjs';
 
 const lin = (v) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
@@ -14,7 +13,7 @@ const hexes = (hex) => {
 };
 
 /** `site` gives the version for site/: styles and script in files of their own, and links to the other pages. */
-export function page(b, A, B, all, { birds, site } = {}) {
+export function page(b, A, B, { birds, site } = {}) {
   const short = b.id.slice(3);
   const L = (i, bg, sh, px) => svg(b.mark, flat(b.mark.two, i, bg, sh), { px });
   const W = (i, bg, sh, px) => svg(b.word, flat(b.word.two, i, bg, sh), { px });
@@ -32,7 +31,7 @@ export function page(b, A, B, all, { birds, site } = {}) {
   const swatch = (hex, name, use) => {
     return `<div class="sw"><div style="background:${hex}"></div><b>${name}</b><p>${use}</p>${hexes(hex).map(([n, v]) => `<button data-copy="${v}"><span>${n}</span>${v}</button>`).join('')}</div>`;
   };
-  const colors = (t, [ink, bg, sh]) => `<h3>${t}</h3><div class="g3">${swatch(ink, 'Ink', 'The shape and the letters.')}${swatch(mix(ink, bg, sh), 'Shade', `${b.id === '04-huddle' ? 'The one at the back' : b.id === '05-brood' ? 'The egg' : 'The belly'}. Ink at ${Math.round(sh * 100)}%.`)}${swatch(bg, 'Ground', 'The background it sits on.')}</div>`;
+  const colors = (t, [ink, bg, sh]) => `<h3>${t}</h3><div class="g3">${swatch(ink, 'Ink', 'The shape and the letters.')}${swatch(mix(ink, bg, sh), 'Shade', `The belly. Ink at ${Math.round(sh * 100)}%.`)}${swatch(bg, 'Ground', 'The background it sits on.')}</div>`;
 
   // construction drawing: 12-unit grid over the mark, two units of clear space
   const { w: mw } = b.mark, u = 12, P = 36, gw = mw + P * 2, gh = 60 + P * 2;
@@ -42,7 +41,7 @@ export function page(b, A, B, all, { birds, site } = {}) {
   const wgrid = `<svg class="grid" viewBox="0 0 ${wgw} ${wgh}"><g transform="translate(${wh * .7} ${wh * .7})">${flat(b.word.two, ...dark)}</g><rect x="${wh * .7}" y="${wh * .7}" width="${b.word.w}" height="${wh}" class="ln"/><rect x="${wh * .2}" y="${wh * .2}" width="${b.word.w + wh}" height="${wh * 2}" class="cs"/></svg>`;
 
   const rows = [20, 25, 30, 40, 60, 80, 100].map((h) => `<tr><td>${mw * h / 60 % 1 ? (mw * h / 60).toFixed(1) : mw * h / 60} × ${h}px</td><td>${h / 5}px</td></tr>`).join('');
-  const minW = { '03-emperor': 24 }[b.id] || 20;
+  const minW = 20;
 
   const bad = (m, style = '') => `<div style="${style}">${m}</div>`;
   const lm = L(...dark, 72), lw = W(...dark, 32 * Math.min(1, 118 / (b.word.w * 32 / wh)));
@@ -64,11 +63,11 @@ export function page(b, A, B, all, { birds, site } = {}) {
   const lock = ([i, bg, sh], t) => `<figure><figcaption>${t === 'light' ? 'Light' : 'Dark'}</figcaption><div class="tile ${t}"><div class="lock">${L(i, bg, sh, 60)}<i>×</i><span>Your logo</span></div></div></figure>`;
 
   const zoom = (x, y, z = 1.7) => `width:${z * 100}%;transform:translate(${((1 / z - 1) * 100 * x).toFixed(1)}%,${((1 / z - 1) * 100 * y).toFixed(1)}%)`;
-  const shots = (b.shots ?? SCREENS).map(([f, n, part], i) => `<figure class="${part === 'wide' || (!b.shots && !i) ? 'wide' : ''}"><a class="shot${Array.isArray(part) ? ' part' : ''}" href="screens/${f}.png" target="_blank"><img src="screens/${f}.png" width="1440" height="900" alt="Waddle harness, ${n.toLowerCase()}"${i ? ' loading="lazy"' : ''}${Array.isArray(part) ? ` style="${zoom(...part)}"` : ''}></a><div class="cap"><figcaption>${n}</figcaption><a href="screens/${f}.png" download="waddle-${f}.png">PNG ${dl}</a></div></figure>`).join('');
+  const shots = b.shots.map(([f, n, part], i) => `<figure class="${part === 'wide' ? 'wide' : ''}"><a class="shot${Array.isArray(part) ? ' part' : ''}" href="screens/${f}.png" target="_blank"><img src="screens/${f}.png" width="1440" height="900" alt="Waddle harness, ${n.toLowerCase()}"${i ? ' loading="lazy"' : ''}${Array.isArray(part) ? ` style="${zoom(...part)}"` : ''}></a><div class="cap"><figcaption>${n}</figcaption><a href="screens/${f}.png" download="waddle-${f}.png">PNG ${dl}</a></div></figure>`).join('');
 
   const S = [];
   const sec = (id, title, lead, body) => S.push([id, title, `<section id="${id}"><div class="h"><h2>${title}</h2>${lead ? `<p>${lead}</p>` : ''}</div><div class="b">${body}</div></section>`]);
-  sec('harness', 'Harness', b.shots ? 'The real app at work on a small example project. A script stands in for the model, and all personal data is invented.' : 'The harness as it opens.', `<div class="shots">${shots}</div>`);
+  sec('harness', 'Harness', 'The real app at work on a small example project. A script stands in for the model, and all personal data is invented.', `<div class="shots">${shots}</div>`);
   sec('naming', 'Naming', '', `<p class="big">Write Waddle with a capital W. Not WADDLE, Waddle AI or WaddleCode.</p><p>Lowercase only in code and package names, like <code>waddle</code> or <code>@acme/waddle-plugin</code>.</p>`);
   sec('logo', 'Logo', b.logoNote, `${pair('logo')}<div class="g2">${asset('Square, light', 'logo-square-light', 'light')}${asset('Square, dark', 'logo-square-dark', 'dark')}</div><h3>Avatars</h3><p>1024px squares that survive a round crop.</p>${pair('avatar')}${b.shots ? `<h3>App icon</h3><p>The arch stands on the lower edge of the shape macOS gives every app.</p><figure class="icon"><div class="tile light"><img src="assets/app-icon.png" width="1024" height="1024" loading="lazy" alt="The Waddle app icon"></div><div class="dl"><a href="assets/app-icon.png" download="waddle-app-icon.png">PNG ${dl}</a></div></figure>` : ''}`);
   sec('wordmark', 'Wordmark', b.wordNote, pair('wordmark'));
@@ -94,7 +93,7 @@ ${site ? '<link rel="stylesheet" href="brand.css">' : `${b.fonts}\n<style>${css(
 <section class="hero"><div class="hl">${L(...dark, 120)}</div><div class="hw">${W(...dark, 120)}</div><h1>Brand guidelines</h1><p>Files and rules for the Waddle name.</p><div class="act"><a class="pri" href="waddle-${short}.zip" download>Download all assets ${dl}</a><button data-rules>Rules for agent ${cp}</button></div></section>
 ${S.map((x) => x[2]).join('\n')}
 </main>
-<footer>${site ? '<a href="index.html">Main page</a><a href="privacy.html">How the mask works</a>' : all.map((o) => `<a href="../${o.id}/index.html"${o === b ? ' aria-current="page"' : ''}>${o.name}</a>`).join('')}</footer>
+${site ? '<footer><a href="index.html">Main page</a><a href="privacy.html">How the mask works</a></footer>' : ''}
 <script>
 const RULES=${JSON.stringify(rules)},BADGES=${JSON.stringify(B)};
 const put=async(t)=>{try{await navigator.clipboard.writeText(t)}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();if(!ok)throw 0}};
