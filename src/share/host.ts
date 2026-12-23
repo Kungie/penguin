@@ -186,7 +186,7 @@ function payer(g: Guest) {
     asked.set(request, { guest: g, stream, model });
     options.signal?.addEventListener('abort', () => { const r = asked.get(request); if (r) { asked.delete(request); g.send?.({ t: 'forget', request }); fail(r, 'Stopped'); } }, { once: true });
     if (!g.send) { const r = asked.get(request)!; asked.delete(request); queueMicrotask(() => fail(r, `${g.name} left, limit reached`)); }
-    else g.send({ t: 'ask', request, context, options: { reasoning: options.reasoning, maxTokens: options.maxTokens } });
+    else g.send({ t: 'ask', request, context, options: { reasoning: options.reasoning, maxTokens: options.maxTokens, ...(options.webSearch && { search: true }) } });
     return { stream, host: `${g.name}'s Waddle`, provider: model.provider, model: model.label };
   } };
 }

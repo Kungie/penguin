@@ -122,6 +122,14 @@ export function judge(tool: string, input: Record<string, any>, cwd: string, mod
     return { do: 'ask', title: secret ? `Send private data to ${host}` : `Open ${host}`, body: url, always: secret ? undefined : `open ${host}`, note: host };
   }
 
+  // It goes to the company that has the conversation anyway, so it needs no question of its own.
+  if (tool === 'web_search') {
+    const query = String(input.query ?? '');
+    if (get('may.web') === 'off') return no('Web pages are off in settings');
+    if (state.level === 'Local') return no('The level is Local: nothing is looked up outside');
+    return vault.holds(query) ? { do: 'ask', title: 'Search the web for private data', body: query } : yes;
+  }
+
   if (tool === 'terminal') {
     const action = String(input.action ?? ''), may = get('may.run');
     if (action === 'list' || action === 'read') return yes;

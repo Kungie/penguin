@@ -13,6 +13,7 @@ import { levels, onLevel } from '../levels.ts';
 import { hooks, saveHooks } from '../features/hooks.ts';
 import { byTool, forget as forgetServer, saveServer, servers, withTool } from '../features/mcp.ts';
 import { MARKET } from '../features/market.ts';
+import { ownSkills, projectSkills, trust, trusted } from '../features/skills.ts';
 import { addPlugin, panelOf, plugins, removePlugin, setPlugin } from '../features/plugins.ts';
 import { act, look as phoneLook, phone, phones, tools } from '../features/phones.ts';
 import { setRelay } from '../features/relay.ts';
@@ -371,6 +372,8 @@ export async function serve(on: number | { sock: string } = 0) {
     terms: () => (far ? far.terms(terms.list()) : terms.list()), termOpen(a) { const cwd = at(a); return terms.open({ cwd, run: a.run && String(a.run).slice(0, 4000), name: a.name && String(a.name), cols: a.cols, rows: a.rows }); }, termRead: (a) => terms.read(a.id), termType(a) { terms.type(a.id, a.data); }, termSize(a) { terms.resize(a.id, a.cols, a.rows); }, termShut(a) { terms.shut(a.id); }, actions: (a) => actions(at(a)),
     phones: async () => ({ tools: tools(), list: await phones() }), phoneLook: async (a) => phoneLook(await phone(a.id)), phoneDo: async (a) => { await act(await phone(a.id), a); return {}; },
     plugins: () => plugins(),
+    skills(a) { const cwd = at(a), say = (s: { name: string; description: string }) => ({ name: s.name, about: s.description }); return { on: trusted(cwd) === true, list: isLoose(cwd) ? [] : projectSkills(cwd).map(say), own: ownSkills(agentDir).map(say) }; },
+    trust(a) { trust(at(a), a.on === true); return {}; },
     async pluginAdd(a) { await addPlugin(String(a.from ?? '')); return changed(); }, async pluginSet(a) { setPlugin(String(a.name), a.on === true); return changed(); }, async pluginRemove(a) { removePlugin(String(a.name)); return changed(); },
     hooks: () => hooks(), saveHooks(a) { saveHooks(a.hooks); return hooks(); },
     mcp: () => servers(), market: () => MARKET,

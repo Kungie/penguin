@@ -33,7 +33,7 @@ function discover(servers) {
   return [h('input.field', { type: 'search', value: words, placeholder: 'Find an extension', 'aria-label': 'Find an extension', spellcheck: 'false', style: 'margin-top:20px', oninput(e) { words = e.target.value; draw(); } }), list, h('p.dim', { style: 'margin-top:22px' }, 'A server sees what the agent sends it, with the real values. That is why each one asks first.')];
 }
 async function added(servers) {
-  const list = await call('plugins'), run = (what, a) => { notice('Changing', 'mask'); return call(what, a).then((l) => { notice(''); S.plugins = l; tell('plugins'); again(); }, (e) => { say(e); again(); }); };
+  const list = await call('plugins'), skills = await call('skills', S.current ? { room: S.current } : { cwd: S.last ?? undefined }).catch(() => ({ list: [], own: [] })), run = (what, a) => { notice('Changing', 'mask'); return call(what, a).then((l) => { notice(''); S.plugins = l; tell('plugins'); again(); }, (e) => { say(e); again(); }); };
   // What it can run is said in full before it is switched on.
   const brings = (p) => [...p.commands.map((c) => ['Command', `/${c.name}`]), ...p.panels.map((x) => ['Panel', x.name]), ...p.hooks.map((x) => ['Runs', x.run]), ...p.mcp.map((s) => ['Server', way(s)])];
   const name = h('input.field', { placeholder: 'Name', style: 'width:160px' }), to = h('input.field', { placeholder: 'https:// address, or a command', spellcheck: 'false' }), at = () => to.value.trim();
@@ -41,7 +41,9 @@ async function added(servers) {
   return [h('h4', 'Servers'), servers.length ? servers.map((s) => h('div.set', h('div.grow', own(s.title ?? s.name), h('p.cut', { title: way(s) }, s.about), stands(s)), row(mend(s), h('button.link', { onclick: () => store({ name: s.name, remove: true }) }, 'Remove'), toggle(s.on, (on) => store({ name: s.name, on }), s.title ?? s.name)))) : h('p.dim', 'None yet'),
     h('div.adds', name, to, h('button.btn', { onclick: () => store({ name: name.value.trim(), ...(/^https?:/.test(at()) ? { url: at() } : { command: at() }) }) }, 'Add')),
     h('h4', 'Plugins'), list.length ? list.map((p) => h('div.set', h('div.grow', own(p.name), h('p', own(p.wrong ?? p.about)), brings(p).map(([k, v]) => h('p.brings', h('span', k), h('code', own(v))))), row(h('button.link', { onclick: () => run('pluginRemove', { name: p.name }) }, 'Remove'), toggle(p.on, (on) => run('pluginSet', { name: p.name, on }), p.name)))) : h('p.dim', 'None yet'),
-    h('div.adds', from, h('button.btn', { onclick: add }, 'Add')), h('p.dim', { style: 'margin-top:14px' }, 'A new plugin is off. What it runs has your rights on this Mac.')];
+    h('div.adds', from, h('button.btn', { onclick: add }, 'Add')), h('p.dim', { style: 'margin-top:14px' }, 'A new plugin is off. What it runs has your rights on this Mac.'),
+    h('h4', 'Skills'), skills.list.length > 0 && h('div.set', h('div.grow', 'Use the skills of this project', h('p', 'Instructions from .agents/skills and .claude/skills, read when a task fits')), toggle(skills.on, (on) => call('trust', { room: S.current, on }).catch(say), t('Use the skills of this project'))),
+    [...skills.list, ...skills.own].map((s) => h('div.set', h('div.grow', own(s.name), h('p.cut', { title: s.about }, own(s.about))))), !skills.list.length && !skills.own.length && h('p.dim', 'None yet')];
 }
 async function hooks() {
   const list = await call('hooks'), keep = (l) => call('saveHooks', { hooks: l }).then(again, (e) => { say(e); again(); }), WHEN = { start: 'When a session starts', before: 'Before a tool', after: 'After a tool', done: 'When it is done' };

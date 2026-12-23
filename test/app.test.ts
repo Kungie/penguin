@@ -11,7 +11,8 @@ import { later } from './windows.ts';
 import { fileURLToPath } from 'node:url';
 import { decode, encode } from '../src/share/wire.ts';
 import { readNews } from '../src/app/inbox.ts';
-import { fakeServer, models, type Reply } from './fake-server.ts';
+import { PREFERRED } from '../src/family.ts';
+import { fakeClaude, fakeServer, models, type Reply } from './fake-server.ts';
 
 const BIN = fileURLToPath(new URL('../bin/waddle-app.mjs', import.meta.url));
 const IBAN = 'TR33 0006 1005 1978 6457 8413 26', EMAIL = 'alice.kaya@example.com';
@@ -457,6 +458,31 @@ test('two people, a context each: they work at once, on their own account, and h
   await a.turn(room, 'Go on'); assert.match(hers.seen[2]!, /Bo worked here/); assert.match(hers.seen[2]!, /What does the limit say/); await a.turn(room, 'And on'); assert.equal(all(hers.seen[3]).split('Bo worked here').length, 2);
   const person = a.metas.get(room).people.find((p: any) => p.name === 'Bo'); await a.call('revoke', { id: person.id }); await b.until('the end', () => b.visit.here === false);
   await a.quiet(lane); await a.turn(lane, 'Now it is mine'); assert.equal(hers.seen.length, 5, 'his session is hers to go on with, on her account'); hers.close(); his.close();
+});
+
+test('a web search goes to the provider that answers, by itself, through the guard', async () => {
+  const claude = await fakeClaude((b, n): Reply => (n === 1 ? { tool: 'web_search', args: { query: `Is ${/⟦EMAIL·\d+⟧/.exec(all(b.messages))?.[0]} in a leak?` } } : /You search the web/.test(all(b.system)) ? 'Nothing found. Sources:\nhttps://example.com' : 'Done.'), 1000);
+  const p = await waddle('finder', 1, {}, { anthropic: { baseUrl: `http://0.0.0.0:${claude.port}`, apiKey: 'test' } });
+  const { meta } = await p.call('new', { cwd: p.cwd }), room = meta.id; await p.call('model', { room, provider: 'anthropic', id: PREFERRED.anthropic });
+  await p.call('send', { room, text: `Look for ${EMAIL}` });
+  // Private data in a search is a question first, also when the model wrote only its stand-in.
+  const ask = await p.until('the question', () => p.metas.get(room)?.ask); assert.match(ask.title, /private data/); assert.equal(claude.seen.length, 1); await p.call('answer', { room, id: ask.id, at: 0 });
+  await p.until('the answer', () => p.texts(room).some((i) => i.text === 'Done.')); await p.quiet(room);
+  const search = claude.seen[1], text = all(search); assert.deepEqual(search.tools.map((t: any) => t.type), ['web_search_20250305']); assert.match(text, /in a leak/); assert.match(text, /⟦EMAIL·\d+⟧/);
+  assert.ok(!all(claude.seen).includes(EMAIL)); assert.ok(!/Look for/.test(text), 'the conversation stays out of it'); assert.match(all(claude.seen[2].messages), /https:\/\/example\.com/);
+  assert.equal(readFileSync(join(p.home, 'ledger', 'ledger.jsonl'), 'utf8').trim().split('\n').length, 3, 'each request is in the ledger');
+  await p.call('level', { level: 'Local' }); claude.close();
+});
+
+test('skills of a project are used after a yes, once for the project', async () => {
+  const cloud = await fakeServer(() => 'ok'), p = await waddle('skilled', cloud.port), put = (at: string, name: string, about: string) => { mkdirSync(join(p.cwd, at, name), { recursive: true }); writeFileSync(join(p.cwd, at, name, 'SKILL.md'), `---\nname: ${name}\ndescription: ${about}\n---\nSecret steps\n`); };
+  put('.claude/skills', 'release-notes', 'Writes the notes of a release'); put('.agents/skills', 'release-notes', 'Writes the notes of a release'); put('.agents/skills', 'long-one', 'x'.repeat(900));
+  const open = async () => { const { meta } = await p.call('new', { cwd: p.cwd }); await p.call('model', { room: meta.id, provider: 'fake', id: 'fake' }); return meta.id as string; }, room = await open();
+  await p.call('send', { room, text: 'Hello' }); const ask = await p.until('the question', () => p.metas.get(room)?.ask); assert.match(ask.title, /brings 2 skills/); assert.match(ask.body, /release-notes: Writes the notes/); assert.equal(cloud.seen.length, 0);
+  await p.call('answer', { room, id: ask.id, at: 0 }); await p.until('the answer', () => p.texts(room).some((i) => i.text === 'ok')); await p.quiet(room);
+  assert.match(cloud.seen[0]!, /release-notes/); assert.match(cloud.seen[0]!, /SKILL\.md/); assert.ok(!/Secret steps/.test(cloud.seen[0]!)); assert.ok(!cloud.seen[0]!.includes('x'.repeat(300)));
+  const other = await open(); await p.turn(other, 'Again'); assert.match(cloud.seen.at(-1)!, /release-notes/, 'not asked a second time'); assert.equal((await p.call('skills', { room })).on, true);
+  await p.call('trust', { room, on: false }); const third = await open(); await p.turn(third, 'Without'); assert.ok(!/release-notes/.test(cloud.seen.at(-1)!)); cloud.close();
 });
 
 test('an invite code: a friend calls, the call waits in the inbox, and joining it opens one chat for both', { todo: later, timeout: 90000 }, async (t) => {

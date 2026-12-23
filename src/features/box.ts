@@ -18,7 +18,7 @@ export const boxed = () => canBox && get<boolean>('box');
 export type Reach = 'folder' | 'network' | 'mac';
 /** How far a command wants to go. Anything that is not one of the two wider words is the folder. */
 export const reachOf = (input: { reach?: unknown } | undefined): Reach => (input?.reach === 'network' || input?.reach === 'mac' ? input.reach : 'folder');
-export const REACH = { reach: { type: 'string', enum: ['folder', 'network', 'mac'], description: 'How far the command may go. folder, the default: writes only in this folder and $TMPDIR, no network except this machine. network: the internet too, for installs, git push or gh. mac: no sandbox, for what has to write elsewhere, change git settings or open an app. The user is asked for network and mac, so choose them only when the command needs them' } };
+export const REACH = { reach: { type: 'string', enum: ['folder', 'network', 'mac'], description: 'folder, the default: in the sandbox. network: the internet too, for installs, git push or gh. mac: no sandbox. The user is asked for network and mac' } };
 
 const q = (s: string) => { if (/[\x00-\x1f]/.test(s)) throw new Error('A folder with such a name cannot be put in the sandbox'); return `"${s.replace(/[\\"]/g, '\\$&')}"`; };
 const names = (list: string[]) => list.map((n) => `(global-name "com.apple.${n}")`).join(' ');
@@ -135,6 +135,6 @@ export function box(pi: ExtensionAPI) {
     },
   } as any);
   pi.on('before_agent_start', (event) => {
-    if (boxed()) (event.systemPromptOptions.sections ??= {}).sandbox = `Commands run in a sandbox: they write only in the working folder and $TMPDIR, and reach only this machine, not the internet.${MAC ? '' : ' Each command has its own localhost, and /tmp is empty: use $TMPDIR.'} Set reach to "network" for a command that needs the internet, and to "mac" for one that must write elsewhere, change git settings, clone or start an app. The user is asked each time. Do not try to get around it.`;
+    if (boxed()) (event.systemPromptOptions.sections ??= {}).sandbox = `Commands write only in the working folder and $TMPDIR, and reach only this machine, not the internet.${MAC ? '' : ' Each command has its own localhost, and /tmp is empty: use $TMPDIR.'} Set reach to "network" for one that needs the internet, and to "mac" for one that must write elsewhere, change git settings, clone or start an app. Do not try to get around it.`;
   });
 }

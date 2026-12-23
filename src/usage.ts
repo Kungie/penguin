@@ -2,7 +2,7 @@
 import { appendFileSync, createReadStream, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
-import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { familyOf, type Family } from './family.ts';
 import { fullest } from './limits.ts';
 import { get } from './settings.ts';
@@ -24,16 +24,18 @@ async function* rows(): AsyncGenerator<any> {
 /** Whose account is in use for a session, when it is not yours. */
 export const payerName = new Map<string, string>();
 
+/** Writes down what an answer cost, also one that is not part of the conversation. */
+export function spent(ctx: ExtensionContext, m: any) {
+  if (m.role !== 'assistant' || !m.usage || !(m.usage.input || m.usage.output)) return;
+  const who = payerName.get(idOf(ctx));
+  append({ at: Date.now(), session: idOf(ctx), provider: m.provider, model: m.model, in: m.usage.input, out: m.usage.output, read: m.usage.cacheRead, write: m.usage.cacheWrite, cost: who ? 0 : m.usage.cost?.total ?? 0, plan: ctx.modelRegistry.isUsingOAuth(ctx.model ?? m), ms: m.durationMs ?? Date.now() - m.timestamp, ...(who && { who }) } satisfies Spent);
+}
+
 export function usage(pi: ExtensionAPI) {
   let started = 0, tools = 0;
   pi.on('agent_start', () => { started = Date.now(); tools = 0; });
   pi.on('tool_execution_end', () => { tools++; });
-  pi.on('message_end', (event, ctx) => {
-    const m: any = event.message;
-    if (m.role !== 'assistant' || !m.usage || !(m.usage.input || m.usage.output)) return;
-    const who = payerName.get(idOf(ctx));
-    append({ at: Date.now(), session: idOf(ctx), provider: m.provider, model: m.model, in: m.usage.input, out: m.usage.output, read: m.usage.cacheRead, write: m.usage.cacheWrite, cost: who ? 0 : m.usage.cost?.total ?? 0, plan: ctx.modelRegistry.isUsingOAuth(ctx.model ?? m), ms: m.durationMs ?? Date.now() - m.timestamp, ...(who && { who }) } satisfies Spent);
-  });
+  pi.on('message_end', (event, ctx) => spent(ctx, event.message));
   pi.on('agent_settled', () => {
     if (!started) return;
     const run = Date.now() - started; started = 0;

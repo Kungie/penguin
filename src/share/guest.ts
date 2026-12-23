@@ -1,4 +1,5 @@
 // Being a friend in someone else's room.
+import { searching } from '../features/websearch.ts';
 import { connect, type TLSSocket } from 'node:tls';
 import type { ModelRuntime } from '@earendil-works/pi-coding-agent';
 import { label } from '../features/models.ts';
@@ -82,12 +83,13 @@ export class Guest {
     this.#asks--;
     const model = this.#model();
     if (!model) return no('No model is chosen on this side');
+    if (m.options?.search === true && !searching(model as any)) return no('This model has no web search');
     const stop = new AbortController();
     this.#running.set(m.request, stop);
     try {
       // The same guard as for your own sessions: your level, your permissions, your ledger.
       const context = theirs(m.context);
-      const stream = this.#runtime.streamSimple(model, { messages: context.messages, ...(context.systemPrompt && { systemPrompt: context.systemPrompt }), ...(context.tools && { tools: context.tools }) } as any, { signal: stop.signal, maxTokens: m.options?.maxTokens, ...(model.reasoning && m.options?.reasoning && { reasoning: m.options.reasoning }) } as any);
+      const stream = this.#runtime.streamSimple(model, { messages: context.messages, ...(context.systemPrompt && { systemPrompt: context.systemPrompt }), ...(context.tools && { tools: context.tools }) } as any, { signal: stop.signal, maxTokens: m.options?.maxTokens, ...(m.options?.search === true && { onPayload: searching(model as any) }), ...(model.reasoning && m.options?.reasoning && { reasoning: m.options.reasoning }) } as any);
       let last = 0;
       for await (const event of stream as any) {
         // Text comes in many small events that each carry the whole answer so far. A few a second are enough.

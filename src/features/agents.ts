@@ -46,7 +46,7 @@ export function agents(pi: ExtensionAPI, parts: (pi: ExtensionAPI) => void) {
   const open = BIRDS.map((b) => `${b}: ${JOB[b]}`).join('\n');
   pi.registerTool({
     name: 'agent', label: 'agent',
-    description: `Give a separate task to an agent. It starts fresh, so the task must say everything it needs. Several agents can work at once when their tasks do not touch the same files.\n${open}`,
+    description: `Give a separate task to an agent. It starts fresh, so say everything it needs. Several can work at once on different files.\n${open}`,
     promptSnippet: 'Give a separate task to a specialist',
     parameters: { type: 'object', properties: { who: { type: 'string', enum: [...BIRDS] }, task: { type: 'string' } }, required: ['who', 'task'] } as any,
     async execute(_id, p: any, signal, update, ctx) {

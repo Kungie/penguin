@@ -29,7 +29,7 @@ export type Meta = {
 type Said = { who?: string; images?: { data: string; mimeType: string }[] };
 export type Emit = (event: { type: 'meta'; room: string; meta: Meta } | { type: 'items'; room: string; add?: Item[]; live?: Item[]; all?: Item[] } | { type: 'notice'; room?: string; text: string; tone?: string; page?: string } | { type: 'servers' }) => void;
 
-const VERB: Record<string, string> = { read: 'Reading', grep: 'Searching', find: 'Searching', ls: 'Looking around', edit: 'Editing', write: 'Writing', bash: 'Running', phone: 'Using the phone', task: 'Running', fetch: 'Opening', agent: 'Working with', recall: 'Remembering', note: 'Taking a note', show: 'Explaining', computer: 'Using the screen', terminal: 'Using the terminal', browser: 'Using the browser', question: 'Asking you' };
+const VERB: Record<string, string> = { read: 'Reading', grep: 'Searching', find: 'Searching', ls: 'Looking around', edit: 'Editing', write: 'Writing', bash: 'Running', phone: 'Using the phone', task: 'Running', fetch: 'Opening', web_search: 'Searching the web for', agent: 'Working with', recall: 'Remembering', note: 'Taking a note', show: 'Explaining', computer: 'Using the screen', terminal: 'Using the terminal', browser: 'Using the browser', question: 'Asking you' };
 
 /** pi compacts when less than `reserveTokens` are free. A small model must still have something older than what is kept. */
 export function compactAt<T extends { reserveTokens: number; keepRecentTokens: number; enabled: boolean }>(usual: T, size: number): T {

@@ -16,10 +16,10 @@ export function show(pi: ExtensionAPI) {
   pi.on('session_shutdown', (_event, ctx) => { count.delete(idOf(ctx)); });
   pi.registerTool({
     name: 'show', label: 'show',
-    description: `Show the user one key place in the code, with the engineering decision behind it. The lines are read from the file, so change the file first. At most ${LINES} lines and ${AT_MOST} places in one answer. With the path of a picture or a PDF, and no lines, it shows that file in the conversation.`,
+    description: `Show the user one key place in the code with the decision behind it, after the file is changed. At most ${LINES} lines and ${AT_MOST} places in one answer. With a picture or a PDF, and no lines, it shows that file.`,
     promptSnippet: 'Show the user a key place in the code and why it is so',
-    promptGuidelines: ['The user does not see your edits opened. After you have changed code, use show for the places that carry a decision: the logic, an interface, a check, a bug and its cause, in the order in which you worked. Say what you decided, why, and what you decided against. Leave out styling, markup, imports, renames and boilerplate. A small or plain change needs no show at all.', 'When you have made a picture or a PDF for the user, show it.'],
-    parameters: { type: 'object', properties: { title: { type: 'string', description: 'The decision, at most eight words' }, why: { type: 'string', description: 'One or two sentences, in the language of the user' }, path: { type: 'string' }, from: { type: 'integer', description: 'First line' }, to: { type: 'integer', description: 'Last line' } }, required: ['title', 'path'] } as any,
+    promptGuidelines: ['The user does not see your edits opened. After a change that carries a decision, use show for its key places: say what you decided, why, and against what. Not for styling, renames, boilerplate or a small change. Show a picture or a PDF you made for the user.'],
+    parameters: { type: 'object', properties: { title: { type: 'string', description: 'The decision, at most eight words' }, why: { type: 'string', description: 'One or two sentences' }, path: { type: 'string' }, from: { type: 'integer', description: 'First line' }, to: { type: 'integer', description: 'Last line' } }, required: ['title', 'path'] } as any,
     async execute(_id, p: any, _signal, _update, ctx) {
       const id = idOf(ctx), path = target(ctx.cwd, p.path), from = Math.max(1, Math.trunc(p.from)), to = Math.trunc(p.to);
       if (!inside(path, ctx.cwd) || inside(path, HOME)) throw new Error('Only files of this folder can be shown');

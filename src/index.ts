@@ -10,6 +10,9 @@ import { checks } from './features/check.ts';
 import { computer } from './features/computer.ts';
 import { phone } from './features/phone.ts';
 import { web } from './features/fetch.ts';
+import { websearch } from './features/websearch.ts';
+import { skills } from './features/skills.ts';
+import { prompt, WORK } from './features/prompt.ts';
 import { gate } from './features/gate.ts';
 import { runHooks } from './features/hooks.ts';
 import { chooseLogin, chooseModel, label } from './features/models.ts';
@@ -40,20 +43,21 @@ const UPLOADS = /^\/(share|bug)(\s|$)/;
 /** What every session has, an agent's too. */
 function base(pi: ExtensionAPI) {
   install();
-  gate(pi); box(pi); runHooks(pi); checks(pi); rookery(pi); huddle(pi); search(pi); web(pi); usage(pi);
+  gate(pi); box(pi); runHooks(pi); checks(pi); rookery(pi); huddle(pi); search(pi); web(pi); websearch(pi); usage(pi); skills(pi); prompt(pi);
 
   pi.on('before_agent_start', (event) => {
     const parts = (event.systemPromptOptions.sections ??= {});
-    if (state.door) parts.waddle_command = 'The command `waddle do` works the app you run in: it lists, starts, writes to, waits for and reads other sessions, and schedules tasks. `waddle do help` shows how. Use it when the user asks for work in another session, not on your own.';
+    if (state.door) parts.waddle_command = '`waddle do` lists, starts, writes to and reads other sessions of this app, and schedules tasks; `waddle do help` shows how. Only when the user asks for that.';
     if (state.level !== 'Mask') return;
-    parts.private_data = 'Private values in this conversation are replaced by stand-ins such as ⟦EMAIL·n⟧, ⟦KEY·n⟧ or ⟦USER·n⟧, with a number in place of n. Treat each one as the value itself and write it exactly as it is, also inside paths, commands, code and file edits: the real value is put back on this machine before anything runs. Never guess or ask for the real value, and do not invent stand-ins.';
+    parts.private_data = 'Private values are replaced by stand-ins such as ⟦EMAIL·n⟧, ⟦KEY·n⟧ or ⟦USER·n⟧, with a number for n. Write each exactly as it is, also in paths, commands and code: the real value is put back on this machine before anything runs. Never guess or ask for it, and do not invent stand-ins.';
   });
 
 }
 
 export default function waddle(pi: ExtensionAPI) {
   base(pi);
-  pi.on('before_agent_start', (event, ctx) => { if (isLoose(ctx.cwd)) (event.systemPromptOptions.sections ??= {}).no_project = 'This session belongs to no project. The working folder is an empty one of its own: use it for files you need on the way. When the user wants to work on their files, ask which folder they mean.'; (event.systemPromptOptions.sections ??= {}).newest_message = 'The user can write to you while you work. Such a message arrives between two tool calls and is their newest wish: before the next call, answer it or say in one line what you change because of it, then act on it. If it is a question, answer it and go on. If it conflicts with what you were doing, it wins. Never go on as if it had not been said.'; });
+  pi.on('before_agent_start', (event) => { (event.systemPromptOptions.sections ??= {}).how_you_work = WORK; });
+  pi.on('before_agent_start', (event, ctx) => { if (isLoose(ctx.cwd)) (event.systemPromptOptions.sections ??= {}).no_project = 'This session belongs to no project. The working folder is an empty one of its own: use it for files you need on the way. When the user wants to work on their files, ask which folder they mean.'; (event.systemPromptOptions.sections ??= {}).newest_message = 'A message of the user that arrives while you work is their newest wish and wins over what you were doing: before the next call, answer it or say in one line what you change, then act on it.'; });
   plan(pi); rewind(pi); tasks(pi); privacy(pi); steps(pi); show(pi); question(pi); terminal(pi); browser(pi); together(pi); computer(pi); phone(pi); relay(pi); agents(pi, base);
   pi.on('session_start', (_event, ctx) => {
     if (ctx.mode === 'tui') screen(pi, ctx);

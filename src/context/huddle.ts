@@ -79,7 +79,7 @@ export function huddle(pi: ExtensionAPI) {
     let at = was;
     if (percent >= get<number>('huddle.fold') || used >= FULL) {
       const turn = all.findLastIndex((m) => m.role === 'user'), to = Math.max(was, border(all, near), used >= FULL ? reach(all, Math.max(0, turn)) : 0);
-      if (to > was && (percent >= get<number>('huddle.fold') && used < FULL ? true : frees(fold(all, was), fold(all, to)) >= Math.min(WORTH, used / 8))) at = to;
+      if (to > was && (percent >= get<number>('huddle.fold') || frees(fold(all, was), fold(all, to)) >= WORTH)) at = to;
     }
     borders.set(id, at);
     const messages = at ? fold(event.messages as any[], at) : event.messages;
