@@ -80,6 +80,10 @@ npm start        # or in the terminal
 
 Waddle runs inside [pi](https://github.com/earendil-works/pi), it is not a fork. Everything a user sees follows [`docs/design/ARCH.md`](docs/design/ARCH.md).
 
+## Contributing
+
+Pull requests are welcome, and a Windows port is under way. [CONTRIBUTING.md](CONTRIBUTING.md) says how to start, which checks must pass and what has to stay true.
+
 ## License
 
 [Apache 2.0](LICENSE). The fonts are under the SIL Open Font License. Names and logos of the model providers belong to their owners.

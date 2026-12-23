@@ -1,0 +1,7 @@
+# The same line ends everywhere, also in a checkout on Windows.
+* text=auto eol=lf
+*.png binary
+*.tiff binary
+*.zip binary
+*.woff2 binary
+*.ttf binary
