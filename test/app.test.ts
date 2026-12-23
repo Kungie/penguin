@@ -75,7 +75,9 @@ test('an overview from before gets pull requests once', async () => {
   const home = join(root, 'older', 'home'); mkdirSync(home, { recursive: true }); writeFileSync(join(home, 'app.json'), JSON.stringify({ layout: { mine: ['steps', 'changes', 'local'], width: 340, left: true, near: 248, shut: [] } }));
   const p = await waddle('older', 1), mine = async () => (await p.call('boot')).layout.mine;
   assert.deepEqual(await mine(), ['steps', 'changes', 'pulls', 'local']); await p.call('layout', { mine: ['steps'] }); assert.deepEqual(await mine(), ['steps']);
-  assert.equal(JSON.parse(readFileSync(join(home, 'app.json'), 'utf8')).layout.pulls, true);
+  assert.equal(JSON.parse(readFileSync(join(home, 'app.json'), 'utf8')).pulls, true);
+  // The window lays this over its own state, so another name in it would write over something there.
+  assert.deepEqual(Object.keys((await p.call('boot')).layout).sort(), ['left', 'mine', 'near', 'shut', 'width']);
 });
 
 test('the window opens in your language and light; data is removed one kind at a time', async () => {

@@ -162,10 +162,10 @@ export async function serve(port = 0) {
   const openOutside = (url: string) => { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) throw new Error('Only web addresses'); execFile('/usr/bin/open', [u.href], () => {}); };
 
   const STATE = join(HOME, 'app.json');
-  let kept: { seen: string[]; last?: string; folders: string[]; model?: { provider: string; id: string }; layout?: { mine: string[]; width: number; left: boolean; near: number; shut: string[]; pulls?: true }; pinned: string[]; projects?: string[]; tones?: Record<string, string> } = { seen: [], folders: [], pinned: [] };
+  let kept: { seen: string[]; last?: string; folders: string[]; model?: { provider: string; id: string }; layout?: { mine: string[]; width: number; left: boolean; near: number; shut: string[] }; /** The overview was given pull requests. */ pulls?: true; pinned: string[]; projects?: string[]; tones?: Record<string, string> } = { seen: [], folders: [], pinned: [] };
   try { kept = { ...kept, ...JSON.parse(readFileSync(STATE, 'utf8')) }; } catch { /* first start */ }
   // Pull requests came later: an overview from before gets them once, and what you take out after that stays out.
-  if (kept.layout && !kept.layout.pulls) { const mine = kept.layout.mine.filter((w) => w !== 'pulls'), after = mine.indexOf('changes'); mine.splice(after < 0 ? mine.length : after + 1, 0, 'pulls'); kept.layout = { ...kept.layout, mine, pulls: true }; }
+  if (kept.layout && !kept.pulls) { const mine = kept.layout.mine.filter((w) => w !== 'pulls'), after = mine.indexOf('changes'); mine.splice(after < 0 ? mine.length : after + 1, 0, 'pulls'); kept = { ...kept, layout: { ...kept.layout, mine }, pulls: true }; }
   chosen = kept.model;
   const keep = (o: Partial<typeof kept>) => { kept = { ...kept, ...o }; mkdirSync(HOME, { recursive: true, mode: 0o700 }); writeFileSync(STATE, JSON.stringify(kept), { mode: 0o600 }); };
   const remember = (cwd: string) => isLoose(cwd) || keep({ folders: [cwd, ...kept.folders.filter((f) => f !== cwd)].slice(0, 12), last: cwd });
@@ -336,7 +336,7 @@ export async function serve(port = 0) {
     set(a) { set(String(a.key), a.value); send({ type: 'settings', settings: all() }); send({ type: 'models', models: models() }); tellLimits(); for (const r of rooms.values()) if (share.shared(r)) { r.touch(); share.tellPeople(r); } },
     updateCheck() { void updates.check(); },
     limits, relay(a) { const r = need(a.room); if (![null, 'ask', 'auto', 'off'].includes(a.how)) throw new Error('No such choice'); setRelay(r.session.sessionManager, a.how ?? undefined); r.touch(); },
-    layout(a) { keep({ layout: { pulls: true, mine: [...new Set<string>(a.mine)].filter((w) => WIDGETS.includes(w)), width: Math.round(Math.max(160, Math.min(10_000, Number(a.width) || 340))), left: a.left !== false, near: Math.round(Math.max(200, Math.min(420, Number(a.near) || 248))), shut: (Array.isArray(a.shut) ? a.shut : []).filter((f: unknown) => typeof f === 'string').slice(-60) } }); },
+    layout(a) { keep({ pulls: true, layout: { mine: [...new Set<string>(a.mine)].filter((w) => WIDGETS.includes(w)), width: Math.round(Math.max(160, Math.min(10_000, Number(a.width) || 340))), left: a.left !== false, near: Math.round(Math.max(200, Math.min(420, Number(a.near) || 248))), shut: (Array.isArray(a.shut) ? a.shut : []).filter((f: unknown) => typeof f === 'string').slice(-60) } }); },
     schedule: () => schedule.list, scheduleSave(a) { return schedule.save({ ...a, cwd: dir(a.cwd) }); }, scheduleRemove: (a) => schedule.remove(a.id), scheduleRun: (a) => schedule.run(a.id),
     commit: (a) => commit(where(a), String(a.message ?? ''), { push: a.push === true, sure: a.sure === true }),
     push: (a) => push(where(a)), bring: (a) => bring(where(a)), subject: (a) => lastSubject(where(a)), pull: (a) => pull(where(a), String(a.title ?? ''), String(a.body ?? '')),
