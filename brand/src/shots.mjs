@@ -11,7 +11,7 @@ import { GOOGLE_MODELS } from '@earendil-works/pi-ai/providers/google.models';
 import { OPENAI_MODELS } from '@earendil-works/pi-ai/providers/openai.models';
 import { named } from './mac.mjs';
 import { PAST, second } from './past.mjs';
-import { claude, FIRST, project, SECOND, THIRD } from './sample.mjs';
+import { claude, FIRST, hub, project, SECOND, THIRD } from './sample.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url)), out = join(root, 'brand/shots'), KEY = 'pictures-of-the-app';
 const home = realpathSync(mkdtempSync(join(tmpdir(), 'waddle-shots-'))), work = join(home, 'harbor'), other = join(home, 'tides'), own = join(home, '.waddle'), profile = join(home, 'chrome');
@@ -22,7 +22,8 @@ const here = ({ id, name, reasoning, input, cost, contextWindow, maxTokens, thin
 writeFileSync(join(own, 'agent', 'models.json'), JSON.stringify({ providers: {
   anthropic: { apiKey: 'none', baseUrl: model.url }, openai: { apiKey: 'none', models: [here(OPENAI_MODELS['gpt-6.2-sol'])] }, google: { apiKey: 'none', models: [here(GOOGLE_MODELS['gemini-pro-latest'])] },
 } }));
-writeFileSync(join(own, 'app.json'), JSON.stringify({ seen: ['setup', 'main', 'files', 'context', 'changes', 'browser', 'github', 'usage', 'people', 'local', 'settings', 'mine', 'schedule', 'terminal', 'phone', 'extensions', 'profile', 'inbox'], folders: [work, other], projects: [work, other], last: work }));
+writeFileSync(join(own, 'app.json'), JSON.stringify({ seen: ['setup', 'main', 'files', 'context', 'changes', 'browser', 'github', 'usage', 'people', 'local', 'settings', 'mine', 'schedule', 'terminal', 'phone', 'extensions', 'profile', 'inbox'], folders: [work, other], projects: [work, other], last: work,
+  layout: { mine: ['steps', 'pulls', 'limits', 'context', 'changes', 'agents', 'local'], width: 340, left: true, near: 248, shut: [] }, pulls: true }));
 
 // A shell in the pictures says where it is, not whose machine this is.
 writeFileSync(join(home, '.zshrc'), "PROMPT='%1~ %# '\n");
@@ -31,7 +32,7 @@ writeFileSync(join(own, 'settings.json'), JSON.stringify({ name: 'Ada', tone: 'm
 writeFileSync(join(own, 'levels.json'), JSON.stringify({ emperor: { xp: 7400, tasks: 212 }, macaroni: { xp: 4100, tasks: 131 }, rockhopper: { xp: 2150, tasks: 88 }, gentoo: { xp: 1300, tasks: 61 }, little: { xp: 520, tasks: 34 } }));
 
 const until = (child, from, what) => new Promise((ok, no) => { let s = ''; child[from].on('data', (d) => { s += d; const m = what.exec(s); if (m) ok(m[0]); }); child.once('exit', () => no(new Error(s || 'ended'))); });
-const node = spawn(process.execPath, [join(root, 'bin/waddle-app.mjs')], { env: { ...process.env, ...named('Studio'), HOME: home, WADDLE_HOME: own, WADDLE_KEY: KEY, SHELL: '/bin/zsh', ZDOTDIR: home }, stdio: ['ignore', 'pipe', 'inherit'] });
+const node = spawn(process.execPath, [join(root, 'bin/waddle-app.mjs')], { env: { ...process.env, PATH: `${hub(join(home, 'hub'))}:${process.env.PATH}`, ...named('Studio'), HOME: home, WADDLE_HOME: own, WADDLE_KEY: KEY, SHELL: '/bin/zsh', ZDOTDIR: home }, stdio: ['ignore', 'pipe', 'inherit'] });
 const browser = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--hide-scrollbars', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 try {
   const [url, dev] = await Promise.all([until(node, 'stdout', /http:\S+/), until(browser, 'stderr', /ws:\/\/\S+/)]);

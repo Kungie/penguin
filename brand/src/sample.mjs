@@ -85,3 +85,16 @@ export async function claude() {
   await new Promise((ok) => server.listen(0, '0.0.0.0', ok));
   return { url: `http://0.0.0.0:${server.address().port}`, open: (name) => gate(name).open(), turns, close() { server.closeAllConnections(); server.close(); } };
 }
+
+/** Stands in for `gh`: the pull requests of the example projects. Nothing asks GitHub. */
+export function hub(dir) {
+  const one = (number, title, state, plus, minus, more) => ({ number, title, state, headRefName: `change-${number}`, isDraft: false, isCrossRepository: false, additions: plus, deletions: minus, url: `https://github.com/example/harbor/pull/${number}`, author: { login: 'ada' }, updatedAt: '2026-01-01T00:00:00Z', ...more }), ok = { conclusion: 'SUCCESS' }, waits = { status: 'QUEUED' };
+  const all = {
+    'harbor-open': [one(12, 'Limit wrong PINs on the sign-in', 'OPEN', 55, 21, { headRefName: 'limit-logins', statusCheckRollup: [ok, waits, waits] }), one(11, 'A queue for bookings', 'OPEN', 140, 8, { isDraft: true, statusCheckRollup: [ok, ok, ok] })],
+    'harbor-closed': [one(10, 'Sessions end after a day', 'MERGED', 32, 6), one(8, 'Longer PINs', 'CLOSED', 18, 4)],
+    'tides-open': [one(5, 'Heights in five centimetre steps', 'OPEN', 24, 9, { headRefName: 'main', statusCheckRollup: [ok, ok] })], 'tides-closed': [],
+  };
+  mkdirSync(dir, { recursive: true }); for (const [name, list] of Object.entries(all)) writeFileSync(join(dir, name), JSON.stringify(list));
+  writeFileSync(join(dir, 'gh'), `#!/bin/sh\nat=tides; case "$PWD" in *harbor*) at=harbor;; esac\ncase "$1" in\n  repo) echo "{\\"nameWithOwner\\":\\"example/$at\\",\\"url\\":\\"https://github.com/example/$at\\",\\"isPrivate\\":true}";;\n  issue) echo '[]';;\n  pr) cat "${dir}/$at-$4";;\nesac\n`, { mode: 0o755 });
+  return dir;
+}
