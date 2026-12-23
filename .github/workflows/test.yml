@@ -1,4 +1,5 @@
-# Linux, because a free Mac can take a quarter of an hour. The Mac-only tests run with every release.
+# A push to main runs on Linux only, because a free Mac can take a quarter of an hour. A pull request runs everywhere.
+# Linux and Mac must pass, see CONTRIBUTING.md. Code from a pull request gets no secrets and may only read.
 name: Test
 on:
   push:
@@ -8,9 +9,39 @@ permissions:
   contents: read
 concurrency: { group: 'test-${{ github.ref }}', cancel-in-progress: true }
 jobs:
-  test:
+  linux:
+    name: Linux
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '24' }
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+  mac:
+    name: Mac
+    if: github.event_name == 'pull_request'
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '24', architecture: arm64 }
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - run: node mac/build.mjs --release
+  # Shows how far the port is. It does not hold a pull request back yet.
+  windows:
+    name: Windows
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
