@@ -14,11 +14,12 @@ const root = realpathSync(mkdtempSync(join(tmpdir(), 'waddle-test-'))), cwd = jo
 mkdirSync(cwd); mkdirSync(other); mkdirSync(join(HOME, 'bin'), { recursive: true }); after(() => rmSync(root, { recursive: true, force: true }));
 const run = (command: string, o: { at?: string; reach?: any } = {}) => { const at = o.at ?? cwd, s = shellFor(command, at, o.reach ?? 'folder'), r = spawnSync(s.bin, s.args, { cwd: at, env: s.env, encoding: 'utf8', timeout: 20_000 }); return { ok: r.status === 0, out: r.stdout + r.stderr }; };
 const git = (at: string, ...a: string[]) => execFileSync('git', ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.com', ...a], { cwd: at, encoding: 'utf8', stdio: 'pipe' });
-const skip = !canBox && 'only macOS has this sandbox';
+const skip = (process.platform !== 'darwin' || !canBox) && 'only macOS has this sandbox';
 
 test('the folder and temporary files can be written, nothing else', { skip }, () => {
   assert.deepEqual(run('echo a > a && mkdir -p d/e && mv a d/e/a && cat d/e/a && rm -r d'), { ok: true, out: 'a\n' });
   assert.ok(run('t=$(mktemp "$TMPDIR/x.XXXX") && echo a > $t && cat <<X >/dev/null\nhere\nX').ok);
+  for (const c of ['mktemp', 'mktemp -d', 'mktemp -d -t my', 'mktemp -dt my', "sh -c 'mktemp -d'"]) assert.ok(run(`t=$(${c}) && case $t in "$TMPDIR"*) [ -e "$t" ];; *) false;; esac`).ok, c);
   writeFileSync(join(other, 'theirs'), 'theirs'); symlinkSync(other, join(cwd, 'link'));
   for (const c of [`echo x > ${other}/new`, 'echo x > link/new', `ln ${other}/theirs hard && echo x >> hard`, `mv ${other}/theirs .`, `rm ${other}/theirs`, `chmod 777 ${other}`, 'echo x > ~/.waddle-trial', 'echo x > /tmp/waddle-trial', `sh -c 'echo x > ${other}/new'`, `node -e 'fs.writeFileSync("${other}/new", "")'`]) assert.equal(run(c).ok, false, c);
   assert.equal(readFileSync(join(other, 'theirs'), 'utf8'), 'theirs'); assert.ok(!existsSync(join(other, 'new')) && !existsSync(join(homedir(), '.waddle-trial')) && !existsSync('/tmp/waddle-trial'));
@@ -81,4 +82,12 @@ test('more than the folder is asked for, in auto mode too', { skip }, () => {
     set('box', false); assert.equal(does({ ...run, reach: 'network' }, 'auto').do, 'allow'); assert.doesNotMatch(shellFor('true', cwd, 'folder').bin, /sandbox/);
   } finally { set('may.net', 'ask'); set('may.run', 'ask'); set('box', true); }
   assert.match(hint('x: Operation not permitted', 'folder'), /"network" or "mac"/); assert.equal(hint('1 test failed', 'folder'), ''); assert.equal(hint('EPERM', 'mac'), '');
+});
+
+test('on Linux, with bubblewrap: writes only in the folder, no network, no way to the sign-ins or to git hooks', { skip: (process.platform !== 'linux' || !canBox) && 'needs Linux with bubblewrap' }, () => {
+  const at = join(root, 'linux'); mkdirSync(at); git(at, 'init', '-q', '-b', 'main'); writeFileSync(join(at, 'f'), '1'); git(at, 'add', '-A'); git(at, 'commit', '-qm', 'one'); writeFileSync(join(HOME, 'secret'), 'sign-in');
+  assert.deepEqual(run('echo a > a && cat a && t=$(mktemp) && echo b > $t && cat $t', { at }), { ok: true, out: 'a\nb\n' }); assert.ok(run('git -c user.name=Ada -c user.email=ada@example.com commit -qam two --allow-empty', { at }).ok);
+  for (const c of [`echo x > ${other}/linux`, 'echo x > ~/.waddle-trial', 'echo x > .git/hooks/post-commit', 'echo x >> .git/config', `cat ${HOME}/secret`]) assert.ok(!run(c, { at }).ok, c);
+  run('echo x > /tmp/waddle-trial', { at }); for (const f of [join(other, 'linux'), join(homedir(), '.waddle-trial'), '/tmp/waddle-trial', join(at, '.git/hooks/post-commit')]) assert.ok(!existsSync(f), f);
+  assert.match(run('curl -sS -m 5 http://192.0.2.1 2>&1; ls /sys/class/net 2>/dev/null; true', { at }).out, /unreachable|connect/i); assert.match(shellFor('true', at, 'network').args.join(' '), /^(?!.*--unshare-net)/);
 });

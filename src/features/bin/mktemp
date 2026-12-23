@@ -1,0 +1,13 @@
+#!/bin/sh
+# macOS makes these in a folder the sandbox keeps closed, whatever $TMPDIR says, unless a place is named. So one is named.
+flags= name=tmp next=
+for a; do
+  case $a in
+    --*|-p*) exec /usr/bin/mktemp "$@" ;;
+    -t) next=1 ;;
+    -*t) flags="$flags ${a%t}" next=1 ;;
+    -*) flags="$flags $a" ;;
+    *) [ "$next" = 1 ] || exec /usr/bin/mktemp "$@"; name=$a next= ;;
+  esac
+done
+exec /usr/bin/mktemp $flags "${TMPDIR%/}/$name.XXXXXXXXXX"

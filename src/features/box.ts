@@ -1,5 +1,6 @@
 // The sandbox for commands: the system itself keeps them to the folder they work in and off the network, whatever they start.
 // The gate asks before a command gets more. If the box cannot be made, the command does not run.
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -95,6 +96,9 @@ export function wrap(cwd: string, kind: Exclude<Kind, 'look'>, tmp: string): str
     ...(kind === 'network' ? [...read('/run/systemd/resolve'), ...read('/run/resolvconf'), ...(agent ? ['--bind-try', agent, agent] : [])] : ['--unshare-net']), '--chdir', at];
 }
 
+/** Programs that would not work in the box as they are. */
+const OURS = fileURLToPath(new URL('./bin', import.meta.url));
+
 export type Start = { bin: string; args: string[]; env: NodeJS.ProcessEnv };
 /** The same program, started inside the box. */
 export function inBox(cwd: string, kind: Kind, bin: string, args: string[], env: NodeJS.ProcessEnv = process.env, reads?: string[]): Start {
@@ -102,7 +106,7 @@ export function inBox(cwd: string, kind: Kind, bin: string, args: string[], env:
   if (!statSync(cwd).isDirectory()) throw new Error('The folder is gone');
   const tmp = scratch(real(cwd)), cache = (name: string) => join(tmp, 'cache', name);
   if (!MAC && kind === 'look') throw new Error('There is no such sandbox on this system');
-  return { ...(MAC ? { bin: MAC_BOX, args: ['-p', profile(cwd, kind, tmp, reads), bin, ...args] } : { bin: LINUX_BOX, args: [...wrap(cwd, kind as 'folder' | 'network', tmp), bin, ...args] }), env: { ...env, TMPDIR: `${tmp}/`, npm_config_cache: cache('npm'), PIP_CACHE_DIR: cache('pip'), UV_CACHE_DIR: cache('uv'), GOCACHE: cache('go'), CLANG_MODULE_CACHE_PATH: cache('clang'),
+  return { ...(MAC ? { bin: MAC_BOX, args: ['-p', profile(cwd, kind, tmp, reads), bin, ...args] } : { bin: LINUX_BOX, args: [...wrap(cwd, kind as 'folder' | 'network', tmp), bin, ...args] }), env: { ...env, ...(MAC && { PATH: `${OURS}:${env.PATH ?? ''}` }), TMPDIR: `${tmp}/`, npm_config_cache: cache('npm'), PIP_CACHE_DIR: cache('pip'), UV_CACHE_DIR: cache('uv'), GOCACHE: cache('go'), CLANG_MODULE_CACHE_PATH: cache('clang'),
     // Without a network npm would try again for most of a minute.
     ...(kind !== 'network' && { npm_config_fetch_retries: '0' }) } };
 }
