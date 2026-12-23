@@ -8,7 +8,7 @@ import { after, test } from 'node:test';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'waddle-test-')));
 process.env.WADDLE_HOME = join(root, 'home');
-after(() => rmSync(root, { recursive: true, force: true }));
+after(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 const { judge } = await import('../src/features/gate.ts');
 const { attached, peek } = await import('../src/app/look.ts');
 const { Checkpoints } = await import('../src/features/rewind.ts');
@@ -134,11 +134,11 @@ test('a checkpoint brings back changed, new and deleted files and leaves your gi
 
 test('background tasks stop with everything they started', async () => {
   const tasks = new Tasks();
-  const task = tasks.start('echo hi; sleep 60 & sleep 60', cwd);
-  await new Promise((r) => setTimeout(r, 400));
+  const task = tasks.start('echo hi; sleep 60 & sleep 60', cwd), until = async (is: () => boolean) => { for (let i = 0; i < 200 && !is(); i++) await new Promise((r) => setTimeout(r, 50)); };
+  await until(() => /hi/.test(task.output)); // a slow machine needs a while to start a shell
   assert.match(task.output, /hi/);
   tasks.stop(task);
-  await new Promise((r) => setTimeout(r, 400));
+  await until(() => task.code !== undefined); await new Promise((r) => setTimeout(r, 200));
   assert.notEqual(task.code, undefined);
   assert.throws(() => process.kill(-task.child.pid!, 0));
 });
