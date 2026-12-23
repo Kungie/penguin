@@ -6,11 +6,12 @@ import { createServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { decode, encode } from '../src/share/wire.ts';
 import { readNews } from '../src/app/inbox.ts';
 import { fakeServer, models, type Reply } from './fake-server.ts';
 
-const BIN = new URL('../bin/waddle-app.mjs', import.meta.url).pathname;
+const BIN = fileURLToPath(new URL('../bin/waddle-app.mjs', import.meta.url));
 const IBAN = 'TR33 0006 1005 1978 6457 8413 26', EMAIL = 'alice.kaya@example.com';
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'waddle-test-')));
 const FIND = String(20000 + (process.pid % 20000));

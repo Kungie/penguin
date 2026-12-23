@@ -5,11 +5,12 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { PREFERRED } from '../src/family.ts';
 import { COMMON_USERS } from '../src/membrane/detect.ts';
 import { fakeClaude, fakeServer, models } from './fake-server.ts';
 
-const BIN = new URL('../bin/waddle.mjs', import.meta.url).pathname;
+const BIN = fileURLToPath(new URL('../bin/waddle.mjs', import.meta.url));
 const IBAN = 'TR33 0006 1005 1978 6457 8413 26', EMAIL = 'alice.kaya@example.com', TCKN = '10000000146', HOST = 'db-prod-2.internal', PASSWORD = 'kestrel-blue-42';
 // A common name such as "runner" on a build machine is sent as it is.
 const ME = userInfo().username;
