@@ -57,6 +57,27 @@ test('a session without a folder: a place of its own, no project, gone when it i
   cloud.close();
 });
 
+test('signs of pull requests: open first, asked once a minute, and nobody is asked at Local', { skip: process.platform === 'win32' && 'the stand-in for gh is a shell script' }, async () => {
+  const bin = join(root, 'hub'), log = join(root, 'hub.log'), path = process.env.PATH; mkdirSync(bin, { recursive: true }); writeFileSync(log, '');
+  const one = (number: number, state: string, more = {}) => ({ number, title: `Change ${number}`, state, headRefName: 'main', isDraft: false, isCrossRepository: false, additions: 5, deletions: 2, url: 'https://github.com/example/harbor', updatedAt: '2026-01-01T00:00:00Z', ...more });
+  writeFileSync(join(bin, 'open.json'), JSON.stringify([one(3, 'OPEN', { statusCheckRollup: [{ conclusion: 'SUCCESS' }, { status: 'QUEUED' }, { state: 'PENDING' }] }), one(4, 'OPEN', { isDraft: true, isCrossRepository: true, statusCheckRollup: [{ conclusion: 'FAILURE' }] })]));
+  writeFileSync(join(bin, 'closed.json'), JSON.stringify([one(2, 'MERGED'), one(1, 'CLOSED')]));
+  writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "$*" >> '${log}'\ncat '${bin}/'"$4.json"\n`, { mode: 0o755 });
+  process.env.PATH = `${bin}:${path}`; const p = await waddle('signs', 1); process.env.PATH = path; const asked = () => readFileSync(log, 'utf8').split('\n').length - 1;
+  const { level } = await p.call('boot'); await p.call('level', { level: 'Local' });
+  assert.equal((await p.call('signs', { cwd: p.cwd, fresh: true })).list, null); assert.equal(asked(), 0, 'nobody is asked at Local');
+  await p.call('level', { level: level === 'Local' ? 'Mask' : level }); const { list } = await p.call('signs', { cwd: p.cwd });
+  assert.deepEqual(list.map((x: any) => [x.number, x.state, x.checks, x.ok, x.all, x.away]), [[3, 'open', 'running', 1, 3, false], [4, 'draft', 'failed', 0, 1, true], [2, 'merged', '', 0, 0, false], [1, 'closed', '', 0, 0, false]]);
+  await p.call('signs', { cwd: p.cwd }); assert.equal(asked(), 2, 'once a minute'); await p.call('signs', { cwd: p.cwd, fresh: true }); assert.equal(asked(), 4);
+});
+
+test('an overview from before gets pull requests once', async () => {
+  const home = join(root, 'older', 'home'); mkdirSync(home, { recursive: true }); writeFileSync(join(home, 'app.json'), JSON.stringify({ layout: { mine: ['steps', 'changes', 'local'], width: 340, left: true, near: 248, shut: [] } }));
+  const p = await waddle('older', 1), mine = async () => (await p.call('boot')).layout.mine;
+  assert.deepEqual(await mine(), ['steps', 'changes', 'pulls', 'local']); await p.call('layout', { mine: ['steps'] }); assert.deepEqual(await mine(), ['steps']);
+  assert.equal(JSON.parse(readFileSync(join(home, 'app.json'), 'utf8')).layout.pulls, true);
+});
+
 test('the window opens in your language and light; data is removed one kind at a time', async () => {
   const cloud = await fakeServer(() => 'ok'), p = await waddle('own', cloud.port, { language: 'tr', theme: 'light' }), page = async () => (await (await fetch(`${p.origin}/`)).text());
   assert.match(await page(), /<html lang="tr" data-theme="light">/); assert.equal((await fetch(`${p.origin}/lang/tr.json`)).status, 200);

@@ -31,18 +31,34 @@ export async function diff(cwd: string, file: string) {
   return out.split('\n').slice(0, 3000).join('\n');
 }
 
-export async function pulls(cwd: string) {
-  const list = JSON.parse(await run('gh', ['pr', 'list', '--limit', '20', '--json', 'number,title,headRefName,isDraft,reviewDecision,statusCheckRollup,url,author,updatedAt'], cwd));
-  const issues = JSON.parse(await run('gh', ['issue', 'list', '--limit', '20', '--json', 'number,title,url,updatedAt'], cwd).catch(() => '[]'));
-  const repo = JSON.parse(await run('gh', ['repo', 'view', '--json', 'nameWithOwner,url,isPrivate'], cwd));
-  const bad = /^(?:FAILURE|ERROR|CANCELLED|TIMED_OUT|ACTION_REQUIRED)$/, good = /^(?:SUCCESS|NEUTRAL|SKIPPED)$/;
+export type Pull = { number: number; title: string; branch: string; url: string; author?: string; at: string; state: 'open' | 'draft' | 'merged' | 'closed'; review: '' | 'approved' | 'changes asked'; plus: number; minus: number; ok: number; all: number; checks: '' | 'failed' | 'passed' | 'running'; /** From a copy of the repository, so its branch is not one of yours. */ away: boolean };
+const BAD = /^(?:FAILURE|ERROR|CANCELLED|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE)$/, GOOD = /^(?:SUCCESS|NEUTRAL|SKIPPED)$/;
+export function asPull(p: any): Pull {
+  const checks = (p.statusCheckRollup ?? []).map((c: any) => c.conclusion || c.state || ''), ok = checks.filter((c: string) => GOOD.test(c)).length;
   return {
-    repo, issues,
-    pulls: list.map((p: any) => {
-      const checks = (p.statusCheckRollup ?? []).map((c: any) => c.conclusion || c.state || '');
-      return { number: p.number, title: p.title, branch: p.headRefName, url: p.url, author: p.author?.login, at: p.updatedAt, state: p.isDraft ? 'draft' : p.reviewDecision === 'APPROVED' ? 'approved' : p.reviewDecision === 'CHANGES_REQUESTED' ? 'changes asked' : 'open', checks: checks.some((c: string) => bad.test(c)) ? 'failed' : checks.length && checks.every((c: string) => good.test(c)) ? 'passed' : checks.length ? 'running' : '' };
-    }),
+    number: p.number, title: p.title, branch: p.headRefName, url: p.url, author: p.author?.login, at: p.updatedAt, plus: p.additions ?? 0, minus: p.deletions ?? 0, away: !!p.isCrossRepository,
+    state: p.state === 'MERGED' ? 'merged' : p.state === 'CLOSED' ? 'closed' : p.isDraft ? 'draft' : 'open', review: p.reviewDecision === 'APPROVED' ? 'approved' : p.reviewDecision === 'CHANGES_REQUESTED' ? 'changes asked' : '',
+    ok, all: checks.length, checks: checks.some((c: string) => BAD.test(c)) ? 'failed' : !checks.length ? '' : ok === checks.length ? 'passed' : 'running',
   };
+}
+/** The open ones first, then the last ten that are done. */
+async function list(cwd: string): Promise<Pull[]> {
+  const ask = async (state: string, most: string, more = '') => JSON.parse(await run('gh', ['pr', 'list', '--state', state, '--limit', most, '--json', `number,title,state,headRefName,isDraft,isCrossRepository,additions,deletions,url,author,updatedAt${more}`], cwd)).map(asPull);
+  return (await Promise.all([ask('open', '20', ',reviewDecision,statusCheckRollup'), ask('closed', '10')])).flat();
+}
+const known = new Map<string, { at: number; list: Promise<Pull[] | null> }>();
+/** For the signs that are always on screen: asked at most once a minute, and `quiet` asks nobody. */
+export function signs(cwd: string, o: { quiet?: boolean; fresh?: boolean } = {}): Promise<Pull[] | null> {
+  const old = known.get(cwd); if (o.quiet || (old && !o.fresh && Date.now() - old.at < 60_000)) return old?.list ?? Promise.resolve(null);
+  const now = { at: Date.now(), list: list(cwd).catch(() => old?.list ?? null) }; known.set(cwd, now); return now.list;
+}
+export const branchOf = (cwd: string) => run('git', ['branch', '--show-current'], cwd).then((b) => b.trim(), () => '');
+
+export async function pulls(cwd: string, root = cwd) {
+  const repo = JSON.parse(await run('gh', ['repo', 'view', '--json', 'nameWithOwner,url,isPrivate'], cwd));
+  const [all, issues] = await Promise.all([list(cwd), run('gh', ['issue', 'list', '--limit', '20', '--json', 'number,title,url,updatedAt'], cwd).then(JSON.parse, () => [])]);
+  known.set(root, { at: Date.now(), list: Promise.resolve(all) });
+  return { repo, issues, pulls: all };
 }
 export async function files(cwd: string, query: string) {
   const all = (await run('git', ['ls-files', '-co', '--exclude-standard'], cwd).catch(() => '')).split('\n').filter(Boolean), q = query.toLowerCase();

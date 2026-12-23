@@ -54,7 +54,7 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.j
 const KEEP_OPEN = 4;
 /** What the overview on the right can hold. */
 const TONES = ['cloud', 'mask', 'local', 'violet', 'rose'];
-const WIDGETS = ['steps', 'context', 'limits', 'usage', 'changes', 'agents', 'people', 'schedule', 'local'];
+const WIDGETS = ['steps', 'context', 'limits', 'usage', 'changes', 'pulls', 'agents', 'people', 'schedule', 'local'];
 
 export async function serve(port = 0) {
   const key = process.env.WADDLE_KEY || randomBytes(24).toString('base64url'); delete process.env.WADDLE_KEY; // not for what the agent starts
@@ -162,8 +162,10 @@ export async function serve(port = 0) {
   const openOutside = (url: string) => { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) throw new Error('Only web addresses'); execFile('/usr/bin/open', [u.href], () => {}); };
 
   const STATE = join(HOME, 'app.json');
-  let kept: { seen: string[]; last?: string; folders: string[]; model?: { provider: string; id: string }; layout?: { mine: string[]; width: number; left: boolean; near: number; shut: string[] }; pinned: string[]; projects?: string[]; tones?: Record<string, string> } = { seen: [], folders: [], pinned: [] };
+  let kept: { seen: string[]; last?: string; folders: string[]; model?: { provider: string; id: string }; layout?: { mine: string[]; width: number; left: boolean; near: number; shut: string[]; pulls?: true }; pinned: string[]; projects?: string[]; tones?: Record<string, string> } = { seen: [], folders: [], pinned: [] };
   try { kept = { ...kept, ...JSON.parse(readFileSync(STATE, 'utf8')) }; } catch { /* first start */ }
+  // Pull requests came later: an overview from before gets them once, and what you take out after that stays out.
+  if (kept.layout && !kept.layout.pulls) { const mine = kept.layout.mine.filter((w) => w !== 'pulls'), after = mine.indexOf('changes'); mine.splice(after < 0 ? mine.length : after + 1, 0, 'pulls'); kept.layout = { ...kept.layout, mine, pulls: true }; }
   chosen = kept.model;
   const keep = (o: Partial<typeof kept>) => { kept = { ...kept, ...o }; mkdirSync(HOME, { recursive: true, mode: 0o700 }); writeFileSync(STATE, JSON.stringify(kept), { mode: 0o600 }); };
   const remember = (cwd: string) => isLoose(cwd) || keep({ folders: [cwd, ...kept.folders.filter((f) => f !== cwd)].slice(0, 12), last: cwd });
@@ -334,7 +336,7 @@ export async function serve(port = 0) {
     set(a) { set(String(a.key), a.value); send({ type: 'settings', settings: all() }); send({ type: 'models', models: models() }); tellLimits(); for (const r of rooms.values()) if (share.shared(r)) { r.touch(); share.tellPeople(r); } },
     updateCheck() { void updates.check(); },
     limits, relay(a) { const r = need(a.room); if (![null, 'ask', 'auto', 'off'].includes(a.how)) throw new Error('No such choice'); setRelay(r.session.sessionManager, a.how ?? undefined); r.touch(); },
-    layout(a) { keep({ layout: { mine: [...new Set<string>(a.mine)].filter((w) => WIDGETS.includes(w)), width: Math.round(Math.max(160, Math.min(10_000, Number(a.width) || 340))), left: a.left !== false, near: Math.round(Math.max(200, Math.min(420, Number(a.near) || 248))), shut: (Array.isArray(a.shut) ? a.shut : []).filter((f: unknown) => typeof f === 'string').slice(-60) } }); },
+    layout(a) { keep({ layout: { pulls: true, mine: [...new Set<string>(a.mine)].filter((w) => WIDGETS.includes(w)), width: Math.round(Math.max(160, Math.min(10_000, Number(a.width) || 340))), left: a.left !== false, near: Math.round(Math.max(200, Math.min(420, Number(a.near) || 248))), shut: (Array.isArray(a.shut) ? a.shut : []).filter((f: unknown) => typeof f === 'string').slice(-60) } }); },
     schedule: () => schedule.list, scheduleSave(a) { return schedule.save({ ...a, cwd: dir(a.cwd) }); }, scheduleRemove: (a) => schedule.remove(a.id), scheduleRun: (a) => schedule.run(a.id),
     commit: (a) => commit(where(a), String(a.message ?? ''), { push: a.push === true, sure: a.sure === true }),
     push: (a) => push(where(a)), bring: (a) => bring(where(a)), subject: (a) => lastSubject(where(a)), pull: (a) => pull(where(a), String(a.title ?? ''), String(a.body ?? '')),
@@ -348,7 +350,10 @@ export async function serve(port = 0) {
     paper: (a) => readPaper(at(a), agentDir, String(a.path)),
     async savePaper(a) { const when = writePaper(at(a), agentDir, String(a.path), String(a.text ?? ''), Number(a.at) || 0); await reread(); return { at: when }; },
     async removePaper(a) { await removePaper(at(a), agentDir, String(a.path)); await reread(); },
-    changes: (a) => project.changes(where(a)), diff: (a) => project.diff(where(a), String(a.file)), pulls: (a) => project.pulls(where(a)), files: (a) => project.files(where(a), String(a.query ?? '').slice(0, 200)),
+    changes: (a) => project.changes(where(a)), diff: (a) => project.diff(where(a), String(a.file)), pulls(a) { const cwd = where(a); return project.pulls(cwd, trees()[cwd]?.parent ?? cwd); },
+    // The signs of a project. At Local nothing asks GitHub by itself, only the panel you open.
+    async signs(a) { const cwd = dir(a.cwd), list = isLoose(cwd) ? null : await project.signs(cwd, { quiet: state.level === 'Local', fresh: a.fresh === true }); return { branch: list ? await project.branchOf(cwd) : '', list }; },
+    files: (a) => project.files(where(a), String(a.query ?? '').slice(0, 200)),
     terms: () => terms.list(), termOpen(a) { const cwd = at(a); return terms.open({ cwd, run: a.run && String(a.run).slice(0, 4000), name: a.name && String(a.name), cols: a.cols, rows: a.rows }); }, termRead: (a) => terms.read(a.id), termType(a) { terms.type(a.id, a.data); }, termSize(a) { terms.resize(a.id, a.cols, a.rows); }, termShut(a) { terms.shut(a.id); }, actions: (a) => actions(at(a)),
     phones: async () => ({ tools: tools(), list: await phones() }), phoneLook: async (a) => phoneLook(await phone(a.id)), phoneDo: async (a) => { await act(await phone(a.id), a); return {}; },
     plugins: () => plugins(),

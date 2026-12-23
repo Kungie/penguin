@@ -11,6 +11,7 @@ import { badge, mine, myBadge, way } from './ranks.js';
 import { icon, SPECIES, speciesOf } from './species.js';
 import { link } from './text.js';
 import { leftOver, marks, review, sendMarks } from './review.js';
+import { keepPulls, pullRow } from './pulls.js';
 
 let opening = false;
 export const PANELS = { mine: 'Overview', context: 'Context', changes: 'Changes', files: 'Files', terminal: 'Terminal', browser: 'Browser', phone: 'Phone', github: 'GitHub', usage: 'Usage', people: 'People and agents', local: 'This machine', plugins: 'Plugins' };
@@ -100,6 +101,8 @@ export const WIDGETS = {
   limits: ['Limits', 'usage', () => limitsView()],
   usage: ['Usage', 'usage', async () => { const u = await ask('usage', { days: 7 }), tokens = S.settings['usage.unit'] === 'tokens', v = (k) => (tokens ? count(u.tokens[k]) : money(u[k])); return [h('div.kv', h('span.dim', 'Today'), h('span', v('today'))), h('div.kv', h('span.dim', '7 days'), h('span', v('week')))]; }],
   changes: ['Changes', 'changes', async () => { const c = hosted() ? null : await ask('changes', { room: S.current }); return !c ? h('p.dim', 'No git repository') : !c.files.length ? h('p.dim', 'Nothing changed') : [c.files.slice(0, 5).map((f) => h('div.file', { title: f.file }, h('span.cut.grow', h('bdi', base(f.file))), h('small', f.state === 'changed' ? `+${f.plus} −${f.minus}` : f.state))), c.files.length > 5 && h('p.dim', `${c.files.length - 5} more`)]; }],
+  // Nothing to say about a folder without GitHub, so the part is left out there.
+  pulls: ['Pull requests', 'github', () => { const list = !hosted() && S.pulls.get(ofProject(meta().cwd))?.list; return list?.length ? list.slice(0, 5).map((p) => pullRow(p)) : null; }],
   agents: ['Agents', 'people', () => { const on = meta()?.agents?.filter((a) => a.state === 'works') ?? []; return on.length ? on.map((a) => worker(a)) : h('div.flock', Object.entries(SPECIES).map(([id, s]) => h('button', { title: `${s.name}  ${s.does}`, disabled: hosted() || !S.settings[`agent.${id}`], onclick: () => setDraft(`${s.name}: `) }, hosted() ? raw(icon(id, 26)) : myBadge(id, 26), !hosted() && mine(id) > 0 && way(id), h('span', s.name)))); }],
   people: ['People', 'people', () => { const all = room()?.visit?.people ?? meta()?.people ?? []; return all.length ? all.map((p) => h('div.kv', raw(icon(p.bird, 20, p.tone ?? 'ink')), h('span.cut', p.name ? own(p.name) : 'Invited'), h('span.dim', p.typing ? 'typing' : p.here ? cap(p.role) : 'not here'))) : h('p.dim', 'Only you'); }],
   schedule: ['Scheduled', null, () => { const l = S.tasks.filter((t) => t.on && t.next).sort((a, b) => a.next - b.next); return l.length ? l.slice(0, 4).map((t) => h('div.kv', h('span.cut', own(t.name)), h('span.dim', `in ${until(t.next)}`))) : h('p.dim', 'Nothing planned'); }],
@@ -112,7 +115,7 @@ const draw = {
   async mine(put, live) {
     const head = h('h2.split', 'Overview', h('button.link', { onclick() { editing = !editing; showSide(true); } }, editing ? 'Done' : 'Edit'));
     if (editing) return put(head, h('p.dim', 'Drag to change the order'), orderList([...S.mine, ...Object.keys(WIDGETS).filter((w) => !S.mine.includes(w))].map((id) => ({ id, name: WIDGETS[id][0], on: S.mine.includes(id) })), (rows) => { S.mine = rows.filter((x) => x.on).map((x) => x.id); void keepLayout(); }));
-    const parts = await Promise.all(S.mine.map(async (id) => { const [name, panel, body] = WIDGETS[id]; return h('section.widget', h('button.wname', { onclick: () => (panel ? tell('panel', panel) : tell('page', 'schedule')) }, name, line('next', 12)), await Promise.resolve().then(body).catch((e) => h('p.dim', e.message))); }));
+    const parts = await Promise.all(S.mine.map(async (id) => { const [name, panel, body] = WIDGETS[id], what = await Promise.resolve().then(body).catch((e) => h('p.dim', e.message)); return what !== null && h('section.widget', h('button.wname', { onclick: () => (panel ? tell('panel', panel) : tell('page', 'schedule')) }, name, line('next', 12)), what); }));
     if (live()) put(head, parts.length ? parts : h('p.dim', 'Nothing chosen. Edit adds something'));
   },
 
@@ -176,7 +179,8 @@ const draw = {
   async github(put, live) {
     if (!meta() || room().visit) return put(nothing('GitHub', 'The files are on the host\'s machine'));
     put(h('h2', 'GitHub'), h('p.dim', 'Loading'));
-    let g; try { g = await call('pulls', { room: S.current }); } catch (e) { return put(nothing('GitHub', /not installed/.test(e.message) ? 'The gh command is not installed' : /auth|log ?in/i.test(e.message) ? 'Sign in with gh auth login in a terminal' : 'This folder has no GitHub repository')); }
+    const at = ofProject(meta().cwd); let g; try { g = await call('pulls', { room: S.current }); } catch (e) { return put(nothing('GitHub', /not installed/.test(e.message) ? 'The gh command is not installed' : /auth|log ?in/i.test(e.message) ? 'Sign in with gh auth login in a terminal' : 'This folder has no GitHub repository')); }
+    keepPulls(at, { ...S.pulls.get(at), list: g.pulls });
     if (!live()) return;
     const row = (p, state, tone, next) => h('div', { style: 'padding:7px 0' }, h('div.cut', link(p.url, own(p.title))), h('div.dim', { style: 'display:flex;gap:8px;align-items:center;font-size:.93em' }, tone && sq(tone), h('span.cut.grow', state), next));
     const act = (words, text) => h('button.link', { onclick: () => setDraft(text) }, words);
@@ -186,7 +190,7 @@ const draw = {
       if (!live()) return; return put(h('h2.crumb', h('button.link', { onclick: back }, 'GitHub'), h('span', 'New pull request')), title, body, h('div.btns', send, h('button.btn', { onclick() { opening = false; setDraft('Open a pull request for this branch.'); refresh(); } }, 'Let the agent')));
     }
     put(h('h2', 'GitHub'), h('p', link(g.repo.url, own(g.repo.nameWithOwner))),
-      h('p.dim', 'Pull requests'), g.pulls.length ? g.pulls.map((p) => row(p, `#${p.number}  ${p.branch}  ${[p.state, p.checks && `checks ${p.checks}`].filter(Boolean).join(', ')}`, { failed: 'rose', passed: 'local', running: 'mask' }[p.checks], p.checks === 'failed' && act('Fix', `The checks of pull request #${p.number} failed. Read them with gh pr checks ${p.number} and gh run view --log-failed, then fix the cause.`))) : h('p', 'None open'),
+      h('p.dim', 'Pull requests'), g.pulls.length ? g.pulls.map((p) => pullRow(p, [p.review && h('span', p.review, '  '), own(p.branch)], p.checks === 'failed' && act('Fix', `The checks of pull request #${p.number} failed. Read them with gh pr checks ${p.number} and gh run view --log-failed, then fix the cause.`))) : h('p', 'None yet'),
       h('div.gap'), h('p.dim', 'Issues'), g.issues.length ? g.issues.map((p) => row(p, `#${p.number}  ${ago(p.updatedAt ? +new Date(p.updatedAt) : Date.now())}`, null, act('Start', `Work on issue #${p.number}. Read it with gh issue view ${p.number} --comments first.`))) : h('p', 'None open'),
       h('div.btns', h('button.btn', { onclick() { opening = true; refresh(); } }, 'New pull request')));
   },
@@ -340,5 +344,6 @@ on('worked', () => { held.clear(); if (S.panel === 'mine' && !editing) { clearTi
 on('settled', () => { held.clear(); if (!/^(mine|changes|usage)$/.test(S.panel)) return; if (side.querySelector('textarea')) late = true; else refresh(); });
 for (const e of ['panel', 'go', 'new']) on(e, (id) => { if (id !== 'mine') editing = false; });
 on('settings', () => { if (S.panel === 'people' || (S.panel === 'mine' && !editing)) refresh(); });
+on('pulls', () => { if (S.panel === 'mine' && !editing && S.mine.includes('pulls')) refresh(); });
 on('limits', () => { if (S.panel === 'usage' || (S.panel === 'mine' && !editing && S.mine.includes('limits'))) refresh(); });
 on('tasks', () => { if (S.panel === 'mine' && !editing && S.mine.includes('schedule')) refresh(); });

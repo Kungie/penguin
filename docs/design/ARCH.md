@@ -29,7 +29,7 @@ Active = `ink`. Inactive = `dim`. Selected row = `panel` behind it, text in `ink
 
 ## 3. Signals
 
-Color answers one question at a glance: where does my data go, how full is it, what does it cost, how hard is it working, which agent speaks. Code has it too. It is never used for buttons, headings, icons, backgrounds or decoration.
+Color answers one question at a glance: where does my data go, how full is it, what does it cost, how hard is it working, which agent speaks. Code has it too. It is never used for buttons, headings, icons, backgrounds or decoration, with one exception: the sign of a pull request.
 
 | Token | Dark | Light | Means |
 |---|---|---|---|
@@ -45,6 +45,7 @@ The first four, in this order, were checked for color blindness on `bg`. Charts 
 - Effort: off and minimal `dim`, low `local`, medium `mask`, high `violet`, xhigh `cloud`, max `rose`, agentic is all of them moving (the aurora).
 - Mode: ask `ink`, auto `cloud`, plan `violet`.
 - Usage: each provider keeps one tone in every chart: Claude `cloud`, Gemini `mask`, ChatGPT `local`, anything else `violet`. This machine costs nothing and is not in the price chart.
+- Pull requests: open `local`, merged `violet`, closed `rose`, draft `dim`. Added lines `local`, removed ones `rose`.
 - Agents: Emperor `cloud`, Little `mask`, Gentoo `local`, Macaroni `violet`, Rockhopper `rose`. Only the drawing and the name take the tone, what the agent says stays `ink`. A person's penguin is white until they choose one of the five.
 - A signal is a word, a 2 px line, a 6 px square or a bar. Text in a list keeps `ink` or `dim` with a colored square next to it. The word is always there too, so nothing depends on seeing color.
 
@@ -119,6 +120,8 @@ Code: comment `dim`, string `local`, number `cloud`, keyword `violet`, type `ros
 **Projects.** A folder you added is a project and holds its sessions. A new session never adds one by itself. Sessions without a folder stand under Sessions, those from folders that are no project under Other folders. The heading has a plus for another folder. A project row is a small arrow, the name of the folder and, on hover, a plus for a new session there; a click folds it. Under it a 1 px `line` runs down from the arrow with a short branch to each session, so what belongs together is seen without reading; it ends at the last one. A folded project keeps the sign of its most urgent session at the right. Pinned sessions stand above the projects under their own heading. A session on its own branch stays under its project, with the branch in `dim`. You can give a project one of the five signal tones from its menu, a row of small squares: it colors the arrow, the line to the sessions and a square before the name, and nothing else. It is a mark of yours and has no meaning.
 
 **Session row.** The mark of the provider in its tone, the title, and at the right what it is doing: three small squares taking turns while it works, a breathing `cloud` square when it waits for you, a still `local` one when it finished and you have not looked, a `rose` one when it failed. Nothing when there is nothing to say. The provider marks are the providers' real logos as one flat shape in their tone, 14 px, stored in `src/app/web/logos.js`; never redraw them and never fetch them while the app runs. On hover three dots, or a right click, open the list right under the row, not above the composer: rename, pin, move, fork, own branch, delete. A new name is typed in the row itself. Delete asks once and moves the session to the Trash.
+
+**Pull request.** A sign of two lines and circles, 16 px, whose shape says the same as its tone: an arrow for open, a dashed line for a draft, a joining line for merged, a cross for closed. In a list it stands before the title; under the title in `dim` the number, `+55 −21`, and at the right the checks with their square: `1/3`, or `checks failed`. The open ones come first. The overview shows five, the GitHub panel all. In the left side the sign and the number stand at the end of a project, for the branch the folder is on, and at the end of a session on its own branch. At Local nothing asks GitHub until you open the panel.
 
 **Overview.** The first utility at the right: small versions of the others, split by `line`. You choose which and in what order. A name opens the whole one. Steps is the agent's own to-do list, and it stops when the agent is stopped. In the bar above them a short piece slides through the step at work; it keeps its place when the panel is drawn again.
 

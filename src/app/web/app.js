@@ -3,6 +3,7 @@ import { $, about, ago, base, call, clock, fill, h, isMac, line, listen, mark, n
 import { asks, extreme, keep, loose, meta, ofProject, on, room, S, tell } from './state.js';
 import { addItems, beat, jump, reach, showLive, showTalk, showWaits, talk } from './talk.js';
 import { show as preview } from './files.js';
+import { askPulls, pullOf, pullSign } from './pulls.js';
 import { chooseFolder, heard, addFiles, addImages, buttons, closeList, dictate, dock, efforts, focus, folders, halt, listKeys, models, nextMode, notice, openList, say, setDraft, showDock } from './composer.js';
 import { openPlug, plugged } from './plug.js';
 import { aimed, divider, keepLayout, PANELS, placeWeb, showSide, side, webMoved, wide as setWide, WIDGETS, work as webWork } from './side.js';
@@ -41,8 +42,9 @@ function drawRooms() {
   const alone = all.filter((s) => loose(s.cwd)).sort((a, b) => b.at - a.at), by = new Map(); for (const s of all.filter((s) => !loose(s.cwd)).sort((a, b) => b.at - a.at)) { const at = ofProject(s.cwd); by.set(at, [...(by.get(at) ?? []), s]); }
   const others = [...by].filter(([at]) => !S.projects.includes(at)).flatMap(([, list]) => list).sort((a, b) => b.at - a.at);
   const row = (id, name, m, more, by, where, group = '') => {
+    const tree = S.trees[all.find((s) => s.id === id)?.cwd];
     const key = `${group}${id}`, opened = more && menu?.key === key;
-    const main = h(`button.room${S.current === id ? '.on' : ''}`, { onclick: () => go(id), title: where ? `${name}, ${where}` : null, 'data-id': id, oncontextmenu(e) { e.preventDefault(); if (more) options(id, key); } }, mark(by ?? 'none'), h('span.cut.grow', name ? own(name) : 'New session', where && h('span.dim', own(`  ${where}`))), status(id, m));
+    const main = h(`button.room${S.current === id ? '.on' : ''}`, { onclick: () => go(id), title: where ? `${name}, ${where}` : null, 'data-id': id, oncontextmenu(e) { e.preventDefault(); if (more) options(id, key); } }, mark(by ?? 'none'), h('span.cut.grow', name ? own(name) : 'New session', where && h('span.dim', own(`  ${where}`))), tree && pullSign(pullOf(tree.parent, tree.branch)), status(id, m));
     return more ? h('div.limb', h(`div.head${opened ? '.opened' : ''}`, main, h('button.add', { title: 'More', 'aria-label': 'More', 'aria-expanded': opened, onclick: () => options(id, key) }, line('more', 14))), opened && drawMenu()) : main;
   };
   const pinned = S.pinned.map((id) => all.find((s) => s.id === id)).filter(Boolean);
@@ -65,7 +67,7 @@ function project(cwd, name, list, row) {
   const flip = () => { S.shut = S.shut.includes(cwd) ? S.shut.filter((f) => f !== cwd) : [...S.shut, cwd]; opening = shut ? cwd : ''; drawRooms(); opening = ''; [...rooms.querySelectorAll('.head > .room')].find((b) => b.dataset.cwd === cwd)?.focus({ preventScroll: true }); void keepLayout(); };
   const tone = S.tones[cwd];
   return h(`div.project${shut ? '.shut' : ''}${opening === cwd ? '.opens' : ''}${tone ? '.toned' : ''}`, { c: tone },
-    h(`div.head${opened ? '.opened' : ''}`, h(`button.room${other ? '.dim' : ''}`, { title: other ? null : cwd, 'data-cwd': cwd, 'aria-expanded': !shut, onclick: flip, oncontextmenu(e) { e.preventDefault(); if (!other) projectMenu(cwd, key); } }, line('next', 12), tone && sq(tone), h('span.cut.grow', other ? name : own(name)), shut && loudest(list)),
+    h(`div.head${opened ? '.opened' : ''}`, h(`button.room${other ? '.dim' : ''}`, { title: other ? null : cwd, 'data-cwd': cwd, 'aria-expanded': !shut, onclick: flip, oncontextmenu(e) { e.preventDefault(); if (!other) projectMenu(cwd, key); } }, line('next', 12), tone && sq(tone), h('span.cut.grow', other ? name : own(name)), !other && pullSign(pullOf(cwd)), shut && loudest(list)),
       !other && h('button.add.second', { title: 'More', 'aria-label': 'More', 'aria-expanded': opened, onclick: () => projectMenu(cwd, key) }, line('more', 14)), !other && h('button.add', { title: 'New session here', 'aria-label': 'New session here', onclick: () => fresh(cwd) }, line('plus', 14))),
     opened && drawMenu(),
     !shut && h('div.kids', all.map((s) => row(s.id, s.title, s.meta, true, s.by, S.trees[s.cwd]?.branch ?? (other ? base(s.cwd) : ''))), list.length > all.length && h('button.room.dim', { onclick() { wide.add(cwd); drawRooms(); } }, `${list.length - all.length} more`)));
@@ -131,7 +133,7 @@ function drawGreet() {
   fill(words, h('h1', `What are we building${name}?`), h('p', [m && !loose(m.cwd) && own(base(ofProject(m.cwd))), a?.branch && own(a.branch), a?.changed && `${a.changed} ${a.changed === 1 ? 'file' : 'files'} changed`].filter(Boolean).map((x) => h('span', x))));
 }
 /** Branch, changes and notes of the folder, for the greeting and the grey hint. */
-async function look() { const r = room(); if (!r?.meta || r.visit) return; const a = await call('around', { room: r.id }).catch(() => null); if (a) { S.around.set(r.meta.cwd, a); if (S.current === r.id) { drawGreet(); tell('around'); } } }
+async function look() { const r = room(); if (!r?.meta || r.visit) return; if (!loose(r.meta.cwd)) void askPulls([ofProject(r.meta.cwd)]); const a = await call('around', { room: r.id }).catch(() => null); if (a) { S.around.set(r.meta.cwd, a); if (S.current === r.id) { drawGreet(); tell('around'); } } }
 const drawLater = () => { const n = S.tasks.filter((t) => t.on).length; later.lastChild.textContent = n || ''; };
 const tick = () => { beat(); const m = meta(); if (m?.busy && m.since) time.textContent = [clock(Date.now() - m.since), m.left > 0 && !asks(m) && about(m.left)].filter(Boolean).join('   '); };
 setInterval(() => { if (!document.hidden) tick(); }, 1000);
@@ -186,7 +188,10 @@ let squeezed = false;
 let thin = false;
 const thinner = () => { const n = innerWidth < 640; if (n === thin || only) return; thin = n; if (n && S.left) { S.left = false; setLeft(); folded = true; } else if (!n && folded) { S.left = true; setLeft(); folded = false; } };
 let folded = false; addEventListener('resize', thinner);
-addEventListener('focus', () => looked());
+addEventListener('focus', () => { looked(); if (!only) void askPulls(S.projects); });
+// While checks run, their count moves on by itself.
+setInterval(() => { if (!document.hidden && !only) void askPulls([...S.pulls].filter(([, p]) => p.list?.some((x) => x.checks === 'running')).map(([cwd]) => cwd)); }, 61_000);
+on('pulls', () => drawRooms());
 // A newer Waddle: a note above your profile at the bottom left, or above the composer while the left side is folded.
 const newer = h('div.newer', { role: 'status', hidden: true }); let put = '';
 function placeNewer() { if (only) return; if (S.left) left.querySelector('.foot').before(newer); else dock.prepend(newer); drawNewer(); }
@@ -279,7 +284,7 @@ function hear(e) {
     case 'meta': {
       if (!r) return;
       const old = r.meta; r.meta = e.meta;
-      if (old?.busy && !e.meta.busy) { r.at = Date.now(); if (!here || away()) S.ends.set(r.id, e.meta.failed ? 'failed' : 'done'); if (away()) void native('attention'); if (!r.visit) sing('done'); void refresh(); if (here) { tell('settled'); void look(); } }
+      if (old?.busy && !e.meta.busy) { r.at = Date.now(); if (!here || away()) S.ends.set(r.id, e.meta.failed ? 'failed' : 'done'); if (away()) void native('attention'); if (!r.visit) { sing('done'); if (!loose(e.meta.cwd)) void askPulls([ofProject(e.meta.cwd)], true); } void refresh(); if (here) { tell('settled'); void look(); } }
       if (old?.busy !== e.meta.busy) void native('busy', { count: [...S.rooms.values()].filter((x) => !x.visit && x.meta?.busy).length });
       if ((e.meta.ask?.rows && !old?.ask) || (e.meta.hand && !old?.hand)) { if (away()) void native('attention'); if (old) sing('ask'); }
       if (here) { if (old?.effort !== e.meta.effort && old && e.meta.effort === 'agentic') sweep('violet'); if (old && old.mode !== e.meta.mode) sweep({ ask: 'ink', auto: 'cloud', plan: 'violet' }[e.meta.mode]); tell('meta'); drawBar(); showWaits(); }
@@ -365,7 +370,7 @@ async function start(again) {
   setWide(); near(); setLeft(); tell('tasks'); tell('me'); tell('inbox'); drawNewer();
   const old = S.rooms; S.rooms = new Map(); for (const r of [...b.rooms, ...b.visits]) { const o = old.get(r.meta?.id ?? r.visit.id); const n = keep(r); if (o) Object.assign(n, { draft: o.draft, pics: o.pics, files: o.files }); }
   tell('settings'); tell('level');
-  void againTerms().catch(say);
+  void againTerms().catch(say); if (!only) void askPulls(S.projects);
   if (again && $('.veil')) return;
   if (again) { if (!S.rooms.has(S.current)) await fresh(S.last ?? undefined); else show(); return; }
   if (only) { if (onlyPanel) S.panel = onlyPanel; return go(only); }
