@@ -3,12 +3,14 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { after, test } from 'node:test';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'waddle-test-')));
 process.env.WADDLE_HOME = join(root, 'home');
 after(() => rmSync(root, { recursive: true, force: true }));
 const { judge } = await import('../src/features/gate.ts');
+const { attached, peek } = await import('../src/app/look.ts');
 const { Checkpoints } = await import('../src/features/rewind.ts');
 const { Tasks } = await import('../src/features/tasks.ts');
 const { vault, isLocal } = await import('../src/membrane/guard.ts');
@@ -69,11 +71,35 @@ test('web, MCP and screen follow the permissions', () => {
 });
 
 test('links cannot lead tools out of the folder or into the sign-ins', () => {
-  symlinkSync(root, join(cwd, 'up'));
+  mode = 'ask'; symlinkSync(root, join(cwd, 'up'), 'junction');
   assert.equal(does('read', { path: 'up/x' }), 'ask');
   assert.equal(does('read', { path: 'up/home/agent/auth.json' }), 'block');
   assert.equal(does('write', { path: 'up/new/file', content: '' }, new Set(['edits'])), 'ask');
   rmSync(join(cwd, 'up'));
+});
+
+test('another spelling of a path is the same path', () => {
+  mode = 'auto'; const home = join(root, 'home'), sign = join(home, 'agent', 'auth.json');
+  mkdirSync(join(home, 'agent'), { recursive: true }); writeFileSync(sign, '{}'); mkdirSync(join(cwd, '.git', 'hooks'), { recursive: true }); writeFileSync(join(root, 'near.txt'), '');
+  // An address of a file, as pi understands it.
+  assert.equal(does('read', { path: pathToFileURL(sign).href }), 'block'); assert.equal(does('write', { path: pathToFileURL(join(home, 'x')).href }), 'block');
+  mode = 'ask'; assert.equal(does('read', { path: pathToFileURL(join(root, 'near.txt')).href }), 'ask'); mode = 'auto';
+  // Capitals, where the disk does not tell them apart. On Linux these are other files.
+  if (existsSync(join(root, 'HOME'))) {
+    assert.equal(does('read', { path: '../HOME/agent/AUTH.json' }), 'block'); assert.equal(does('write', { path: join(root, 'Home', 'new') }), 'block');
+    assert.throws(() => peek(join(root, 'HOME', 'agent', 'auth.json')), /not shown/); assert.throws(() => attached([join(root, 'HOME', 'agent', 'auth.json')]), /sign-ins/);
+  }
+  assert.equal(does('bash', { command: 'cat ~/.WADDLE/agent/AUTH.JSON' }), 'ask'); assert.equal(does('bash', { command: `cat ${home.toUpperCase()}/x` }), 'ask');
+  // What runs code later always gets a question.
+  for (const path of ['.git/hooks/pre-commit', '.GIT/hooks/pre-commit', '.git./config', '.git::$INDEX_ALLOCATION/config', 'sub/.Git/config', 'sub/.git']) assert.equal(does('write', { path, content: '' }, new Set(['edits'])), 'ask', path);
+  for (const path of ['.gitignore', '.github/workflows/a.yml', 'a.git/x', '..notes']) assert.equal(does('write', { path, content: '' }), 'allow', path);
+  // A name that pi finds under another spelling.
+  writeFileSync(join(cwd, 'own.txt'), ''); if (process.platform !== 'win32') { symlinkSync(sign, join(cwd, 'Ada\u2019s')); assert.equal(does('read', { path: "Ada's" }), 'block'); rmSync(join(cwd, 'Ada\u2019s')); symlinkSync(sign, join(cwd, '@own.txt')); assert.equal(does('read', { path: '@own.txt' }), 'block'); rmSync(join(cwd, '@own.txt')); }
+  // A link to something that is not there yet, and one to itself.
+  if (process.platform !== 'win32') { symlinkSync('../later.txt', join(cwd, 'later')); assert.equal(does('write', { path: 'later', content: '' }), 'ask'); symlinkSync('loop', join(cwd, 'loop')); assert.throws(() => does('write', { path: 'loop', content: '' }), /nowhere/); rmSync(join(cwd, 'later')); rmSync(join(cwd, 'loop')); }
+  // A search from above would read the sign-ins on its way.
+  assert.equal(does('grep', { pattern: 'x', path: '..' }), 'block'); assert.equal(does('grep', { pattern: 'x' }), 'allow');
+  mode = 'ask'; rmSync(join(cwd, '.git'), { recursive: true }); rmSync(join(cwd, 'own.txt')); rmSync(join(home, 'agent'), { recursive: true });
 });
 
 test('only loopback addresses count as local', () => {

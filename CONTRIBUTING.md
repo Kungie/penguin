@@ -59,6 +59,7 @@ The app is two parts. A Node server, `src/app/`, does the work and serves the wi
 | `src/app/editors.ts` | find and open editors |
 | `src/app/update.ts` | unpack, check the signature, put in place. Until then updates stay off |
 | `src/app/main.ts` | the `PATH` of a login shell |
+| `src/features/gate.ts` | a rule for network paths, `\\\\server\\share`: opening one signs in to that server |
 | `src/loose.ts` | the folder for sessions without a project |
 | `src/features/phones.ts`, `mac/hand.swift` | simulators and control of apps; may stay Mac only |
 

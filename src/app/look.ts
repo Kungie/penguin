@@ -7,7 +7,8 @@ import { HOME } from '../state.ts';
 const PICTURE: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.avif': 'image/avif', '.ico': 'image/x-icon' };
 const ATTACHED = join(HOME, 'attached');
 const inside = (path: string, dir: string) => { const r = relative(dir, path); return r === '' || (!r.startsWith('..') && !isAbsolute(r)); };
-const own = (path: string) => { try { return inside(path, realpathSync(HOME)); } catch { return false; } };
+const real = realpathSync.native; // the name as it is on the disk, whatever letters were used
+const own = (path: string) => { try { return inside(path, real(HOME)); } catch { return false; } };
 
 /** One level of a folder, folders first. */
 export function tree(dir: string) {
@@ -18,12 +19,12 @@ export function tree(dir: string) {
 
 /** What the preview shows. Only the window asks for this, never an agent. */
 export function peek(path: string) {
-  const real = realpathSync(path), s = statSync(real), type = extname(real).toLowerCase(), about = { path, size: s.size };
-  if (own(real) && !inside(real, realpathSync(HOME) + '/attached')) throw new Error("Waddle's own folder is not shown here");
+  const at = real(path), s = statSync(at), type = extname(at).toLowerCase(), about = { path, size: s.size };
+  if (own(at) && !inside(at, join(real(HOME), 'attached'))) throw new Error("Waddle's own folder is not shown here");
   if (!s.isFile()) throw new Error('That is not a file');
-  if (PICTURE[type]) return s.size > 12e6 ? { ...about, kind: 'big' } : { ...about, kind: 'picture', type: PICTURE[type], data: readFileSync(real).toString('base64') };
-  if (type === '.pdf') return s.size > 24e6 ? { ...about, kind: 'big' } : { ...about, kind: 'pdf', data: readFileSync(real).toString('base64') };
-  const part = Buffer.alloc(Math.min(s.size, 400_000)), fd = openSync(real, 'r');
+  if (PICTURE[type]) return s.size > 12e6 ? { ...about, kind: 'big' } : { ...about, kind: 'picture', type: PICTURE[type], data: readFileSync(at).toString('base64') };
+  if (type === '.pdf') return s.size > 24e6 ? { ...about, kind: 'big' } : { ...about, kind: 'pdf', data: readFileSync(at).toString('base64') };
+  const part = Buffer.alloc(Math.min(s.size, 400_000)), fd = openSync(at, 'r');
   try { readSync(fd, part, 0, part.length, 0); } finally { closeSync(fd); }
   if (part.subarray(0, 8000).includes(0)) return { ...about, kind: 'other' };
   return { ...about, kind: /\.(?:md|markdown)$/.test(type) ? 'markdown' : 'text', text: part.toString('utf8'), cut: s.size > part.length };
@@ -41,8 +42,8 @@ export function attached(list: unknown): { path: string; dir: boolean }[] {
   return (Array.isArray(list) ? list : []).slice(0, 20).map((p) => {
     const path = String(p); let s;
     try { if (!isAbsolute(path) || /[\n\r]/.test(path)) throw 0; s = statSync(path); } catch { throw new Error(`${basename(path)} is not there`); }
-    const real = realpathSync(path), home = own(real);
-    if ((home && !inside(real, join(realpathSync(HOME), 'attached'))) || (s.isDirectory() && inside(realpathSync(HOME), real))) throw new Error('That holds your sign-ins and is not attached');
+    const at = real(path), home = own(at);
+    if ((home && !inside(at, join(real(HOME), 'attached'))) || (s.isDirectory() && inside(real(HOME), at))) throw new Error('That holds your sign-ins and is not attached');
     return { path, dir: s.isDirectory() };
   });
 }
