@@ -8,9 +8,14 @@ import { ago } from './rewind.ts';
 type Task = { id: number; command: string; child: ChildProcess; output: string; started: number; code?: number | string };
 const KEEP = 48 * 1024;
 
+const every = new Set<Tasks>();
+/** A command runs in the background of some session. */
+export const running = () => [...every].some((t) => t.list.some((x) => x.code === undefined));
+
 export class Tasks {
   #all = new Map<number, Task>();
   #next = 1;
+  constructor() { every.add(this); }
 
   start(command: string, cwd: string, reach: Reach = 'folder'): Task {
     const { bin, args, env } = shellFor(command, cwd, reach);
@@ -41,7 +46,7 @@ const status = (t: Task) => (t.code === undefined ? 'running' : t.code === 0 ? '
 export function tasks(pi: ExtensionAPI) {
   const all = new Tasks();
   process.once('exit', () => all.stopAll(true));
-  pi.on('session_shutdown', (event) => { if (event.reason === 'quit') all.stopAll(); });
+  pi.on('session_shutdown', (event) => { if (event.reason === 'quit') { all.stopAll(); every.delete(all); } });
 
   const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }], details: undefined });
   pi.registerTool({

@@ -199,6 +199,7 @@ const draw = {
 
   people(put) {
     const m = meta(), r = room(); if (!m) return put(nothing('People and agents', 'No session'));
+    if (m.host) return put(h('h2', 'People'), h('p.dim', 'Only a session on this Mac can be shared'), h('div.gap'), h('h2', 'Agents'), m.agents.filter((a) => a.state === 'works').map(worker));
     const v = r.visit, all = v ? v.people : m.people ?? [], bird = (p) => { const b = badge(p.bird, 26, { level: p.level, tone: p.tone ?? 'ink' }); if (!p.here) b.classList.add('away'); return b; };
     const role = (p) => (v || p.role === 'host' ? h('span.dim', { style: 'margin-left:auto' }, p.role === 'host' ? 'Host' : cap(p.role)) : select([['viewer', 'Viewer'], ['editor', 'Editor']], p.role, (x) => call('role', { id: p.id, role: x }).catch(say)));
     const invite = async () => { try { const code = await call('invite', { room: m.id, role: S.settings['share.role'] }); await copy(code); notice('The invite is copied. It is for one person', 'local'); } catch (e) { say(e); } };

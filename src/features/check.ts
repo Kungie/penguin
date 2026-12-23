@@ -7,7 +7,10 @@ import { delimiter, dirname, extname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { get } from '../settings.ts';
-import { canBox, inBox } from './box.ts';
+import { canBox as any, inBox } from './box.ts';
+
+/** Only the sandbox of macOS keeps a language server from reading what is yours. */
+const canBox = any && process.platform === 'darwin';
 import { inside, real, target } from './gate.ts';
 
 export type Fault = { file: string; line: number; at: number; text: string; code?: string };

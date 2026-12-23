@@ -1,6 +1,6 @@
 // The composer, the list above it, questions, and the status row.
 import { ago, base, call, cap, count, EFFORT, FAMILY, fill, h, later, line, MODE, money, native, isMac, own, SIGNAL, sq, t } from './kit.js';
-import { extreme, loose, meta, ofProject, on, room, S, tell } from './state.js';
+import { extreme, loose, meta, modelsOf, ofProject, on, room, S, tell, tidy } from './state.js';
 import { diff } from './text.js';
 import { egg } from './fx.js';
 
@@ -225,9 +225,9 @@ function drawPics() { const list = room()?.pics ?? [], files = room()?.files ?? 
 // Lists behind the buttons.
 export function models() {
   const set = (m) => () => call('model', { room: S.current, provider: m.provider, id: m.id }).catch(say), now = room()?.visit ? null : meta()?.model;
-  const rowOf = (m, tone) => ({ name: m.name, also: m.provider, sq: now?.id === m.id && now.provider === m.provider ? 'ink' : tone, note: m.local ? 'This machine' : [m.window && `${count(m.window)} context`, m.in && `${money(m.in)} in, ${money(m.out)} out`].filter(Boolean).join('   '), run: set(m) });
-  const { families, local, other } = S.models, rows = [];
-  if (S.level !== 'Local') for (const f of families) rows.push(...(f.ready ? (f.allow === 'off' ? [] : f.models.map((m) => rowOf(m, FAMILY[f.id]))) : [{ name: { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini' }[f.id], sq: FAMILY[f.id], note: 'Sign in', run: () => tell('login', f.id) }]));
+  const rowOf = (m, tone) => ({ name: m.name, also: m.provider, sq: now?.id === m.id && now.provider === m.provider ? 'ink' : tone, note: m.local ? here?.host ? own(here.host) : 'This machine' : [m.window && `${count(m.window)} context`, m.in && `${money(m.in)} in, ${money(m.out)} out`].filter(Boolean).join('   '), run: set(m) });
+  const here = room()?.visit ? null : meta(), { families, local, other } = modelsOf(here), rows = [];
+  if (S.level !== 'Local') for (const f of families) rows.push(...(f.ready ? (f.allow === 'off' ? [] : f.models.map((m) => rowOf(m, FAMILY[f.id]))) : [{ name: { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini' }[f.id], sq: FAMILY[f.id], note: 'Sign in', run: () => tell('login', { id: f.id, host: here?.host }) }]));
   rows.push(...local.map((m) => rowOf(m, 'dim')), ...(S.level === 'Local' ? [] : other.map((m) => rowOf(m, 'violet'))));
   openList({ id: 'model', rows, at: Math.max(0, rows.findIndex((r) => r.sq === 'ink')), empty: S.level === 'Local' ? 'No local model runs. Start Ollama, llama.cpp or LM Studio' : 'No model' });
 }
@@ -239,7 +239,7 @@ export async function level(l) {
   try { const r = await call('level', { level: l, room: S.current }); notice(NOTE[l], SIGNAL[l]); if (r?.none) { notice('No local model runs. Start Ollama, llama.cpp or LM Studio', 'local'); tell('panel', 'local'); } } catch (e) { say(e); }
 }
 export async function chooseFolder() { return isMac ? native('folder') : call('folder'); }
-export function folders() { openList({ id: 'folder', title: 'New session in', rows: [...S.projects.map((f) => ({ name: own(base(f)), note: own(f.replace(S.home, '~')), run: () => tell('new', f) })), { name: 'No folder', note: 'Only a conversation', run: () => tell('new', null) }, ...(meta() && !room().visit && !loose(meta().cwd) ? [{ name: 'Own branch', note: 'A copy of this project', run: () => tell('branch') }] : []), { name: 'New project', note: 'Choose a folder', run: () => tell('new-project') }] }); }
+export function folders() { openList({ id: 'folder', title: 'New session in', rows: [...S.projects.map((f) => ({ name: own(base(f)), note: own(tidy(f)), run: () => tell('new', f) })), { name: 'No folder', note: 'Only a conversation', run: () => tell('new', null) }, ...(meta() && !room().visit && !loose(meta().cwd) ? [{ name: 'Own branch', note: 'A copy of this project', run: () => tell('branch') }] : []), { name: 'New project', note: 'Choose a folder', run: () => tell('new-project') }] }); }
 export async function rewind() {
   const id = S.current, list = await call('points', { room: id }).catch(() => []);
   openList({ id: 'rewind', title: 'Back to before', empty: 'Nothing to go back to', rows: list.map((p) => ({ name: p.text, note: ago(p.at), async run() {
@@ -263,7 +263,7 @@ export const COMMANDS = [
   { name: '/changes', note: 'What changed on disk', run: () => tell('panel', 'changes') }, { name: '/context', note: 'What the model sees', run: () => tell('panel', 'context') },
   { name: '/usage', note: 'Tokens, price and time', run: () => tell('panel', 'usage') }, { name: '/share', note: 'Work with others', run: () => tell('panel', 'people') }, { name: '/join', note: 'Enter a friend\'s session', run: (code) => tell('join', code) },
   { name: '/limits', note: 'What happens at a limit', run: relays }, { name: '/schedule', note: 'Tasks for later', run: () => tell('page', 'schedule') },
-  { name: '/files', note: 'Files of the folder', run: () => tell('panel', 'files') }, { name: '/terminal', note: 'A shell and the project\'s scripts', run: () => tell('panel', 'terminal') }, { name: '/beside', note: 'Two at a time', run: () => tell('beside') }, { name: '/new', note: 'New session', run: () => tell('new') }, { name: '/branch', note: 'New session on its own branch', run: () => tell('branch') }, { name: '/login', note: 'Sign in to a model', run: () => tell('page', 'models') }, { name: '/settings', note: 'Everything else', run: () => tell('page', 'general') },
+  { name: '/files', note: 'Files of the folder', run: () => tell('panel', 'files') }, { name: '/terminal', note: 'A shell and the project\'s scripts', run: () => tell('panel', 'terminal') }, { name: '/beside', note: 'Two at a time', run: () => tell('beside') }, { name: '/new', note: 'New session', run: () => tell('new') }, { name: '/branch', note: 'New session on its own branch', run: () => tell('branch') }, { name: '/machine', note: 'Work on another machine', run: () => tell('machine') }, { name: '/login', note: 'Sign in to a model', run: () => tell('page', meta()?.host ? 'machines' : 'models') }, { name: '/settings', note: 'Everything else', run: () => tell('page', 'general') },
 ];
 
 export function buttons() {
@@ -278,7 +278,7 @@ export function buttons() {
   tell('extreme', !v && extreme(m) && !!S.settings.effects);
   for (const b of seg.children) { const now = b.dataset.level === S.level; b.classList.toggle('on', now); b.setAttribute('aria-checked', now); }
   const halt = busyEmpty(); send.replaceChildren(line(halt ? 'stop' : 'up')); send.setAttribute('aria-label', t(halt ? 'Stop' : 'Send')); send.disabled = !halt && !text.value.trim() && !r?.pics.length && !r?.files.length;
-  fill(folder, !m ? 'Choose a folder' : loose(m.cwd) ? 'No folder' : own(m.cwd.replace(S.home, '~')));
+  fill(folder, !m ? 'Choose a folder' : loose(m.cwd) ? (m.host ? own(m.host) : 'No folder') : own(tidy(m.cwd)));
   hint();
   const c = m?.context; fill(used, c?.percent >= 80 && h('i.sq', { c: 'rose', style: 'display:inline-block;margin-right:8px;transform:translateY(-1px)' }), `${c?.percent ?? 0}%`);
 }

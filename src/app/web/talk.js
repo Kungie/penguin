@@ -41,7 +41,7 @@ function shots(id) {
   const at = shown, el = h('div.shots'); SHOTS.observe(el);
   el.load = async () => {
     const got = await ask('shown', { room: at, id }).catch(() => []); if (!got.length) return el.remove();
-    fill(el, got.map((f) => { const open = async () => { f.path ??= await ask('attach', { name: `${f.name}.${f.type.split('/')[1]?.replace('jpeg', 'jpg') ?? 'png'}`, data: f.data }).catch(() => null); if (f.path) tell('preview', f.path); };
+    fill(el, got.map((f) => { const open = async () => { f.path ??= await ask('attach', { name: `${f.name}.${f.type.split('/')[1]?.replace('jpeg', 'jpg') ?? 'png'}`, data: f.data }).catch(() => null); if (f.path) tell('preview', f.data ? `file://${f.path}` : f.path); };
       return f.data ? h('button.shot', { title: own(f.name), 'aria-label': own(f.name), onclick: open }, h('img', { src: `data:${f.type};base64,${f.data}`, alt: '', onload: settle })) : h('button.att', { title: own(f.path), onclick: open }, line('file', 14), h('span.cut', own(f.name))); }));
     settle();
   };

@@ -1,6 +1,7 @@
 // Puts the window together: sessions on the left, the conversation in the middle, one utility on the right.
 import { $, about, ago, base, call, clock, fill, h, isMac, line, listen, mark, native, only, onlyPanel, own, raw, spoken, sq, steady, t } from './kit.js';
-import { asks, extreme, keep, loose, meta, ofProject, on, room, S, tell } from './state.js';
+import { asks, extreme, hostOf, keep, loose, machineOf, meta, ofProject, on, room, S, tell, tidy } from './state.js';
+import { addMachine, again as reconnect, byHand, chooseFar, heading, standing } from './machines.js';
 import { addItems, beat, jump, reach, showLive, showTalk, showWaits, talk } from './talk.js';
 import { show as preview } from './files.js';
 import { askPulls, pullOf, pullSign } from './pulls.js';
@@ -23,11 +24,12 @@ const rooms = h('div.rooms'), me = h('button.me', { onclick: () => tell('page', 
 const nav = (id, sign, name, ...more) => h('button.nav', { 'data-page': id, onclick: () => tell('page', S.page === id ? null : id) }, line(sign), name, ...more);
 const later = nav('schedule', 'clock', 'Scheduled', h('small')), files = nav('files', 'context', 'Context'), extras = nav('extensions', 'extensions', 'Extensions'), post = h('button.gear', { title: 'Inbox', 'aria-label': 'Inbox', onclick: () => tell('page', S.page === 'inbox' ? null : 'inbox') }, line('inbox'), h('i'));
 const left = h('div.left', h('div.top', brand, fold()), h('button.nav.search', { onclick: () => find() }, line('find'), 'Search', h('kbd', '⌘K')), h('button.nav', { onclick: () => fresh() }, line('plus'), 'New session', h('kbd', '⌘N')), files, extras, later, rooms, h('div.foot', me, post, gear));
+const far = h('button.far-sign', { hidden: true, onclick: () => tell('page', 'machines') });
 const title = h('div.title.cut', { title: 'Rename', ondblclick: () => rename(S.current) }), track = h('div.track'), now = h('span.cut'), time = h('span', { style: 'flex:none;font-variant-numeric:tabular-nums' });
 const work = h('button.work', { title: 'Steps', onclick: () => tell('panel', 'context') }, track, now, time), crowd = h('button.tool', { title: 'People', 'aria-label': 'People', onclick: () => tell('panel', 'people') }, line('share'));
 const sideBtn = h('button.tool', { title: 'Right side  ⌘\\', 'aria-label': 'Right side', onclick: () => openSide(!S.open) }, line('side'));
 const words = h('div'), greet = h('div.greet', art(false), words);
-const mid = h('div.mid', h('div.bar', fold(), title, work, crowd, only ? h('button.tool', { title: 'Close  ⌘D', 'aria-label': 'Close', onclick: () => parent.waddle.beside(null) }, line('close')) : sideBtn), talk, greet, dock);
+const mid = h('div.mid', h('div.bar', fold(), title, far, work, crowd, only ? h('button.tool', { title: 'Close  ⌘D', 'aria-label': 'Close', onclick: () => parent.waddle.beside(null) }, line('close')) : sideBtn), talk, greet, dock);
 const near = (to = S.near) => { S.near = Math.round(Math.max(200, Math.min(420, to))); document.documentElement.style.setProperty('--near', `${S.near}px`); };
 const next = h('div.beside');
 if (only) app.classList.add('solo', ...(onlyPanel ? ['panel'] : []));
@@ -40,12 +42,12 @@ function drawRooms() {
   const seen = new Set(), all = [];
   for (const r of S.rooms.values()) if (!r.visit && r.meta && (r.items.size || r.meta.busy)) { seen.add(r.id); const old = S.sessions.find((s) => s.id === r.id); all.push({ id: r.id, title: r.meta.title, cwd: r.meta.cwd, at: r.meta.busy ? Date.now() : old?.at ?? r.at ?? Date.now(), by: r.meta.model?.family, meta: r.meta }); }
   for (const s of S.sessions) if (!seen.has(s.id)) all.push(s);
-  const alone = all.filter((s) => loose(s.cwd)).sort((a, b) => b.at - a.at), by = new Map(); for (const s of all.filter((s) => !loose(s.cwd)).sort((a, b) => b.at - a.at)) { const at = ofProject(s.cwd); by.set(at, [...(by.get(at) ?? []), s]); }
-  const others = [...by].filter(([at]) => !S.projects.includes(at)).flatMap(([, list]) => list).sort((a, b) => b.at - a.at);
+  const alone = all.filter((s) => loose(s.cwd) && !hostOf(s.cwd)).sort((a, b) => b.at - a.at), by = new Map(); for (const s of all.filter((s) => !loose(s.cwd)).sort((a, b) => b.at - a.at)) { const at = ofProject(s.cwd); by.set(at, [...(by.get(at) ?? []), s]); }
+  const others = [...by].filter(([at]) => !S.projects.includes(at) && !hostOf(at)).flatMap(([, list]) => list).sort((a, b) => b.at - a.at);
   const row = (id, name, m, more, by, where, group = '') => {
     const tree = S.trees[all.find((s) => s.id === id)?.cwd];
     const key = `${group}${id}`, opened = more && menu?.key === key;
-    const main = h(`button.room${S.current === id ? '.on' : ''}`, { onclick: () => go(id), title: where ? `${name}, ${where}` : null, 'data-id': id, oncontextmenu(e) { e.preventDefault(); if (more) options(id, key); } }, mark(by ?? 'none'), h('span.cut.grow', name ? own(name) : 'New session', where && h('span.dim', own(`  ${where}`))), tree && pullSign(pullOf(tree.parent, tree.branch)), status(id, m));
+    const main = h(`button.room${S.current === id ? '.on' : ''}`, { onclick: () => go(id), title: where ? `${name}, ${where}` : null, 'data-id': id, oncontextmenu(e) { e.preventDefault(); if (more) options(id, key); } }, mark(by ?? 'none'), h('span.cut.grow', name ? own(name) : 'New session', where && h('span.dim', own(`  ${where}`))), tree && pullSign(pullOf(tree.parent, tree.branch)), group && hostOf(all.find((s) => s.id === id)?.cwd) && h('span.sign.dim', { title: hostOf(all.find((s) => s.id === id).cwd) }, line('server', 12)), status(id, m));
     return more ? h('div.limb', h(`div.head${opened ? '.opened' : ''}`, main, h('button.add', { title: 'More', 'aria-label': 'More', 'aria-expanded': opened, onclick: () => options(id, key) }, line('more', 14))), opened && drawMenu()) : main;
   };
   const pinned = S.pinned.map((id) => all.find((s) => s.id === id)).filter(Boolean);
@@ -55,9 +57,13 @@ function drawRooms() {
     pinned.length > 0 && [h('h3', 'Pinned'), pinned.map((s) => row(s.id, s.title, s.meta, true, s.by, loose(s.cwd) ? '' : base(ofProject(s.cwd)), 'pin '))],
     alone.length > 0 && [h('h3.split', 'Sessions', h('button.add', { title: 'New session without a folder', 'aria-label': 'New session without a folder', onclick: () => fresh(null) }, line('plus', 14))), alone.slice(0, wide.has(S.loose) ? 200 : 8).map((s) => row(s.id, s.title, s.meta, true, s.by)), alone.length > 8 && !wide.has(S.loose) && h('button.room.dim', { onclick() { wide.add(S.loose); drawRooms(); } }, `${alone.length - 8} more`)],
     h('h3.split', 'Projects', h('button.add', { title: 'New project', 'aria-label': 'New project', onclick: () => newProject() }, line('plus', 14))),
-    S.projects.map((cwd) => project(cwd, base(cwd), by.get(cwd) ?? [], row)),
+    S.projects.filter((cwd) => !hostOf(cwd)).map((cwd) => project(cwd, base(cwd), by.get(cwd) ?? [], row)),
     // Sessions that began somewhere else, in the terminal for one. They never make a project of themselves.
-    others.length > 0 && project(OTHERS, 'Other folders', others, row));
+    others.length > 0 && project(OTHERS, 'Other folders', others, row),
+    // Each other machine has a heading of its own, so that where a session works is seen before it is read.
+    S.machines.map((m) => { const key = `machine ${m.host}`, rest = all.filter((s) => hostOf(s.cwd) === m.host && !S.projects.includes(ofProject(s.cwd))).sort((a, b) => b.at - a.at); return [heading(m, menu?.key === key, () => machineMenu(m, key), drawMenu),
+      S.projects.filter((cwd) => hostOf(cwd) === m.host).map((cwd) => project(cwd, base(cwd), by.get(cwd) ?? [], row)), rest.slice(0, 8).map((s) => row(s.id, s.title, s.meta, true, s.by, loose(s.cwd) ? '' : base(s.cwd)))]; }),
+    !S.machines.length && h('h3.split', 'Another machine', h('button.add', { title: 'Add a machine', 'aria-label': 'Add a machine', onclick: () => addMachine().catch(say) }, line('plus', 14))));
   rooms.scrollTop = top;
   if (menu) { const all = [...rooms.querySelectorAll('.menu button')]; if (!all.length) menu = null; else if (menu.at >= 0) (all[menu.at] ?? all[0]).focus({ preventScroll: true }); }
 }
@@ -100,11 +106,20 @@ function drawMenu() {
     menu.rows.map((x) => (x.pick ? h('div.swatches', { role: 'group', 'aria-label': x.name }, Object.entries(TONES).map(([id, name]) => h('button', { role: 'menuitemradio', 'aria-checked': (x.now ?? 'ink') === id, 'aria-label': name, title: name, onfocus() { menu.at = place(this); }, onclick: () => x.pick(id) }, h('i', { c: id === 'ink' ? 'dim' : id })))) : h(`button${x.c ? '.loud' : ''}`, { role: 'menuitem', c: x.c, title: x.note, onfocus() { menu.at = place(this); }, onclick() { if (!x.stays) menu = null; if (!x.stays) drawRooms(); void x.run?.(); } }, h('span.cut', x.name)))));
 }
 addEventListener('mousedown', (e) => { if (menu && !e.target.closest('.menu, .head.opened')) closeMenu(); });
+function machineMenu(m, key) {
+  const drop = (all) => async () => { try { S.machines = await call('machineDrop', { host: m.host, all }); S.projects = S.projects.filter((p) => hostOf(p) !== m.host); S.sessions = S.sessions.filter((s) => s.host !== m.host); drawRooms(); tell('machines'); } catch (e) { say(e); } };
+  openMenu(key, [
+    m.state === 'here' && { name: 'New project there', run: () => newProject(m.host) }, m.state === 'here' && { name: 'New session without a folder', run: () => fresh(m.loose) },
+    m.state !== 'here' && m.state !== 'connects' && { name: 'Connect again', run: () => reconnect(m.host) }, m.state === 'refused' && { name: 'Open ssh in a terminal', run: () => byHand(m.host) },
+    { name: 'Add another machine', run: () => addMachine().catch(say) },
+    { name: 'Remove', stays: true, run: () => openMenu(key, [{ name: 'From this list', note: 'What is there stays', run: drop(false) }, m.state === 'here' && { name: 'With everything there', c: 'rose', run: drop(true) }, { name: 'Cancel' }], 'Your project folders stay in any case') },
+  ]);
+}
 function projectMenu(cwd, key) {
   openMenu(key, [
     { name: 'New session', run: () => fresh(cwd) },
     { name: 'New session on a branch', run: () => branch(cwd) },
-    isMac && { name: 'Show in Finder', run: () => call('reveal', { path: cwd }).catch(say) },
+    isMac && !hostOf(cwd) && { name: 'Show in Finder', run: () => call('reveal', { path: cwd }).catch(say) },
     { name: 'Color', now: S.tones[cwd], async pick(tone) { try { S.tones = await call('projectTone', { cwd, tone }); menu = null; drawRooms(); } catch (e) { say(e); } } },
     S.projects.indexOf(cwd) > 0 && { name: 'Up', run: () => shift(cwd, -1) },
     S.projects.indexOf(cwd) < S.projects.length - 1 && { name: 'Down', run: () => shift(cwd, 1) },
@@ -112,8 +127,8 @@ function projectMenu(cwd, key) {
   ]);
 }
 /** Only this adds a project: you choose a folder. Its first session starts empty and shows once you write. */
-async function newProject() {
-  try { const cwd = await chooseFolder(); if (!cwd) return; S.projects = await call('project', { cwd, on: true }); S.shut = S.shut.filter((f) => f !== cwd); await fresh(ofProject(cwd)); } catch (e) { say(e); }
+async function newProject(host) {
+  try { const cwd = await (host ? chooseFar(host) : chooseFolder()); if (!cwd) return; S.projects = await call('project', { cwd, on: true }); S.shut = S.shut.filter((f) => f !== cwd); await fresh(ofProject(cwd)); } catch (e) { say(e); }
 }
 /** A folded project says what its most urgent session is doing. */
 function loudest(list) {
@@ -141,6 +156,7 @@ function drawBar() {
     fill(now, asks(m) ? 'Waits for you' : step ? own(step.text) : m.now, step && !asks(m) && h('span', { style: 'opacity:.7' }, `  ${m.now}`));
     tick();
   }
+  const at = machineOf(m), says = at && standing(at); far.hidden = !m?.host; if (m?.host) { far.title = at?.text || (at?.state === 'here' ? 'This session runs there, also while this Mac sleeps' : 'What runs there goes on'); fill(far, line('server', 14), h('span.cut', own(m.host)), at && at.state !== 'here' && [sq(at.state === 'refused' ? 'rose' : 'cloud'), h('span.cut', says)]); }
   const people = (r?.visit?.people ?? m?.people ?? []).filter((p) => p.here);
   fill(crowd, people.length > 1 ? h('span', { style: 'display:flex;gap:2px' }, people.slice(0, 4).map((p) => raw(icon(p.bird, 20, p.tone ?? 'ink')))) : line('share')); crowd.style.width = people.length > 1 ? 'auto' : '';
   const bare = !(r && (r.items.size || r.live.length)); app.classList.toggle('bare', bare); art(bare); drawGreet();
@@ -149,7 +165,7 @@ function drawBar() {
 /** An empty session asks what to do and says where you are. */
 function drawGreet() {
   const m = meta(), a = m && S.around.get(m.cwd), name = S.settings.name === 'Me' ? '' : `, ${S.settings.name}`;
-  fill(words, h('h1', `What are we building${name}?`), h('p', [m && !loose(m.cwd) && own(base(ofProject(m.cwd))), a?.branch && own(a.branch), a?.changed && `${a.changed} ${a.changed === 1 ? 'file' : 'files'} changed`].filter(Boolean).map((x) => h('span', x))));
+  fill(words, h('h1', `What are we building${name}?`), h('p', [m?.host && own(m.host), m && !loose(m.cwd) && own(base(ofProject(m.cwd))), a?.branch && own(a.branch), a?.changed && `${a.changed} ${a.changed === 1 ? 'file' : 'files'} changed`].filter(Boolean).map((x) => h('span', x))));
 }
 /** Branch, changes and notes of the folder, for the greeting and the grey hint. */
 async function look() { const r = room(); if (!r?.meta || r.visit) return; if (!loose(r.meta.cwd)) void askPulls([ofProject(r.meta.cwd)]); const a = await call('around', { room: r.id }).catch(() => null); if (a) { S.around.set(r.meta.cwd, a); if (S.current === r.id) { drawGreet(); tell('around'); } } }
@@ -186,8 +202,10 @@ function chooseBeside() {
 async function fresh(cwd, stay) {
   // null is a session without a folder; nothing at all is one where you are now.
   const now = room()?.visit ? null : meta()?.cwd;
-  if (cwd === undefined) cwd = now ? (loose(now) ? null : ofProject(now)) : S.projects.includes(S.last) ? S.last : S.projects[0] ?? null;
-  const spare = [...S.rooms.values()].find((r) => !r.visit && r.meta && (cwd ? r.meta.cwd === cwd : loose(r.meta.cwd)) && !r.items.size && !r.meta.busy && !(r.meta.people ?? []).length);
+  if (cwd === undefined) cwd = now ? (loose(now) ? (hostOf(now) ? S.machines.find((m) => m.host === hostOf(now))?.loose ?? null : null) : ofProject(now)) : S.projects.includes(S.last) ? S.last : S.projects[0] ?? null;
+  // The place of a machine itself stands for a session without a folder there.
+  const free = cwd && S.machines.find((m) => m.loose === cwd); if (free) { try { const r = keep(await call('new', { host: free.host })); S.current = r.id; tell('page', null); show(); } catch (e) { say(e); } return; }
+  const spare = [...S.rooms.values()].find((r) => !r.visit && r.meta && (cwd ? r.meta.cwd === cwd : loose(r.meta.cwd) && !r.meta.host) && !r.items.size && !r.meta.busy && !(r.meta.people ?? []).length);
   try { const r = spare ?? keep(await call('new', { cwd })); if (cwd) S.last = cwd; S.current = r.id; if (!stay) tell('page', null); show(); } catch (e) { say(e); }
 }
 function show() { closeList(); showTalk(); showDock(); buttons(); drawBar(); drawRooms(); showSide(); void look(); if (!only) guide(); }
@@ -230,10 +248,10 @@ function options(id, key = id) {
   openMenu(key, [
     { name: 'Rename', run: () => rename(id) },
     { name: on ? 'Unpin' : 'Pin', run: () => pin(id, !on) },
-    { name: 'Move', stays: true, run: () => moveTo(id, key, cwd) },
+    !hostOf(cwd) && { name: 'Move', stays: true, run: () => moveTo(id, key, cwd) },
     { name: 'Copy', async run() { try { const r = keep(await call('fork', { id })); await refresh(); void go(r.id); } catch (e) { say(e); } } },
     id !== S.current && { name: 'Open beside', run: () => beside({ id }) },
-    isMac && loose(cwd) && { name: 'Show in Finder', run: () => call('reveal', { path: cwd }).catch(say) },
+    isMac && loose(cwd) && !hostOf(cwd) && { name: 'Show in Finder', run: () => call('reveal', { path: cwd }).catch(say) },
     { name: 'Delete', stays: true, run: () => openMenu(key, [{ name: 'Delete', c: 'rose', run: () => bin(id) }, { name: 'Cancel' }], S.trees[cwd] ? 'Its branch stays if it has commits' : 'It goes to the Trash, files stay') },
   ]);
 }
@@ -249,7 +267,7 @@ function moveTo(id, key, from) {
     const here = S.current === id;
     try { S.sessions = await call('move', { id, cwd }); S.projects = await call('project', { cwd, on: true }); S.rooms.delete(id); S.shut = S.shut.filter((f) => f !== cwd); drawRooms(); if (here) await go(id); notice(`Now in ${base(cwd)}`, 'dim'); } catch (e) { say(e); }
   };
-  openMenu(key, [...S.projects.filter((f) => f !== from).map((f) => ({ name: own(base(f)), note: f.replace(S.home, '~'), run: () => move(f) })), { name: 'Another folder', async run() { try { const f = await chooseFolder(); if (f && f !== from) await move(f); } catch (e) { say(e); } } }], 'Move to');
+  openMenu(key, [...S.projects.filter((f) => f !== from && !hostOf(f)).map((f) => ({ name: own(base(f)), note: tidy(f), run: () => move(f) })), { name: 'Another folder', async run() { try { const f = await chooseFolder(); if (f && f !== from) await move(f); } catch (e) { say(e); } } }], 'Move to');
 }
 function rename(id) {
   const old = asName(id), at = [...rooms.querySelectorAll('.room[data-id]')].find((b) => b.dataset.id === id), here = id === S.current;
@@ -261,7 +279,7 @@ function rename(id) {
 function find() {
   let at = 0, hits = []; const field = h('input', { placeholder: 'Search sessions, files and commands', 'aria-label': 'Search' }), list = h('div.list'), veil = h('div.veil', { onclick: () => close() }), card = h('div.card.find', { role: 'dialog' }, field, list);
   const close = () => { veil.remove(); card.remove(); finding = false; placeWeb(); focus(); };
-  const all = [...[...S.rooms.values()].filter((r) => r.visit).map((r) => ({ name: r.meta?.title || 'A friend', note: 'With others', run: () => go(r.id) })), ...S.sessions.map((s) => ({ name: s.title, note: `${base(s.cwd)}   ${ago(s.at)}`, run: () => go(s.id) })), ...Object.entries(PANELS).map(([id, name]) => ({ name, note: 'Right side', run: () => tell('panel', id) })), ...plugged().map((p) => ({ name: p.name, note: `Plugin   ${p.of}`, run: () => openPlug(p.id) })), ...S.terms.map((t) => ({ name: t.name, note: `Terminal   ${base(t.cwd)}`, run: () => showTerm(t.id) })), { name: 'New shell', note: 'Terminal', run: () => openTerm() }, { name: 'Beside', note: '⌘D', run: chooseBeside }, { name: 'New session', note: '⌘N', run: () => fresh() }, { name: 'New project', note: 'Choose a folder', run: () => newProject() }, { name: 'Context', note: 'Files that go along', run: () => tell('page', 'files') }, { name: 'Extensions', note: 'Servers and plugins', run: () => tell('page', 'extensions') }, { name: 'Scheduled', note: 'Tasks for later', run: () => tell('page', 'schedule') }, { name: 'Inbox', note: 'Invitations and news', run: () => tell('page', 'inbox') }, { name: 'Settings', note: '⌘,', run: () => tell('page', 'general') }];
+  const all = [...[...S.rooms.values()].filter((r) => r.visit).map((r) => ({ name: r.meta?.title || 'A friend', note: 'With others', run: () => go(r.id) })), ...S.sessions.map((s) => ({ name: s.title, note: `${s.host ? `${s.host}   ` : ''}${loose(s.cwd) ? '' : `${base(s.cwd)}   `}${ago(s.at)}`, run: () => go(s.id) })), ...Object.entries(PANELS).map(([id, name]) => ({ name, note: 'Right side', run: () => tell('panel', id) })), ...plugged().map((p) => ({ name: p.name, note: `Plugin   ${p.of}`, run: () => openPlug(p.id) })), ...S.terms.map((t) => ({ name: t.name, note: `Terminal   ${base(t.cwd)}`, run: () => showTerm(t.id) })), { name: 'New shell', note: 'Terminal', run: () => openTerm() }, { name: 'Beside', note: '⌘D', run: chooseBeside }, { name: 'New session', note: '⌘N', run: () => fresh() }, { name: 'New project', note: 'Choose a folder', run: () => newProject() }, { name: 'Context', note: 'Files that go along', run: () => tell('page', 'files') }, { name: 'Extensions', note: 'Servers and plugins', run: () => tell('page', 'extensions') }, { name: 'Scheduled', note: 'Tasks for later', run: () => tell('page', 'schedule') }, { name: 'Inbox', note: 'Invitations and news', run: () => tell('page', 'inbox') }, { name: 'Settings', note: '⌘,', run: () => tell('page', 'general') }];
   // Titles and commands answer at once; what was said in old conversations follows below them.
   let said = [], paths = [], timer = 0;
   const ask = () => { clearTimeout(timer); const q = field.value.trim(); said = []; paths = []; if (q.length > 1) timer = setTimeout(async () => { const own = meta() && !room().visit, [got, near] = await Promise.all([call('search', { q }).catch(() => []), own ? call('files', { room: S.current, query: q }).catch(() => []) : []]); if (field.value.trim() !== q || !card.isConnected) return; paths = near.map((f) => ({ name: base(f), note: f, run: () => tell('preview', `${meta().cwd}/${f}`) })); said = got.map((x) => ({ name: x.title || 'New session', note: base(x.cwd), said: x, run: () => go(x.id, x.item) })); draw(); }, 160); };
@@ -286,7 +304,8 @@ on('panel', (id) => { if (S.page) tell('page', null); if (S.open && S.panel === 
 on('page', (id) => { if (id === S.page) return; if (id && !S.page) document.activeElement?.blur(); S.page = id; showPage(app); setLeft(); me.classList.toggle('on', id === 'profile'); for (const b of [later, files, extras]) b.classList.toggle('on', b.dataset.page === id); post.classList.toggle('on', id === 'inbox'); gear.classList.toggle('on', !!id && !['profile', 'schedule', 'files', 'extensions', 'inbox'].includes(id)); placeWeb(); if (id) guide(); else focus(); });
 on('go', (id) => void go(id)); on('tasks', drawLater);
 on('inbox', () => post.classList.toggle('news', S.inbox.new > 0));
-on('beside', () => chooseBeside()); on('new', (cwd) => void fresh(cwd)); on('new-project', () => void newProject()); on('look', () => void look()); on('branch', () => void branch()); on('login', signIn); on('join', join); on('jump', jump); on('guide', guide); on('guided', placeWeb);
+on('beside', () => chooseBeside()); on('new', (cwd) => void fresh(cwd)); on('new-project', () => void newProject()); on('far-project', (host) => void newProject(host)); on('machine', () => void addMachine().catch(say)); on('opened-card', placeWeb); on('closed-card', () => { placeWeb(); focus(); });
+on('machines', () => { if (only && !meta()?.host) return; drawRooms(); drawBar(); if (meta()?.host) tell('models'); }); on('look', () => void look()); on('branch', () => void branch()); on('login', (x) => (x.id ? signIn(x.id, 'oauth', x.host) : signIn(x))); on('join', join); on('jump', jump); on('guide', guide); on('guided', placeWeb);
 on('extreme', snow);
 let theme = '';
 on('settings', () => {
@@ -323,6 +342,14 @@ function hear(e) {
     case 'visit': { const v = S.rooms.get(e.visit.id); if (!v) keep({ visit: e.visit, items: [], live: [] }); else { v.visit = e.visit; } drawRooms(); if (S.current === e.visit.id) { tell('meta'); drawBar(); } return; }
     case 'notice': if (!e.room || here) notice(e.text, { error: 'rose', warning: 'cloud' }[e.tone], e.page); return;
     case 'servers': tell('servers'); return;
+    case 'machines': S.machines = e.machines; tell('machines'); return;
+    // A machine is back: its lists, and the sessions that are open there, as they are now.
+    case 'far': {
+      S.sessions = [...S.sessions.filter((s) => s.host !== e.host), ...e.sessions].sort((a, b) => b.at - a.at); for (const w of e.rooms) keep(w);
+      const now = room(), gone = now?.meta?.host === e.host && !e.rooms.some((w) => w.meta.id === now.id);
+      for (const [id, r] of S.rooms) if (r.meta?.host === e.host && !e.rooms.some((w) => w.meta.id === id)) S.rooms.delete(id);
+      if (gone) void (e.sessions.some((s) => s.id === now.id) ? go(now.id) : fresh(undefined, true)); else if (now?.meta?.host === e.host) show(); else drawRooms(); return;
+    }
     case 'level': { const was = S.level; S.level = e.level; if (was !== e.level) sweep({ Cloud: 'cloud', Mask: 'mask', Local: 'local' }[e.level]); tell('level'); return; }
     case 'update': S.update = { ...e.update, asked: e.update.state === 'none' }; tell('update'); return;
     case 'settings': S.settings = e.settings; tell('settings'); return;
@@ -332,8 +359,8 @@ function hear(e) {
     case 'schedule': S.tasks = e.tasks; tell('tasks'); tell('tasks-heard'); return;
     case 'me': S.me = e.me; tell('me'); return;
     case 'inbox': S.inbox = e.inbox; tell('inbox'); return;
-    case 'room': if (!S.rooms.has(e.meta.id)) keep(e); drawRooms(); return;
-    case 'login': tell('login-step', e.step); return;
+    case 'room': if (!S.rooms.has(e.meta.id) || !S.rooms.get(e.meta.id).meta) keep(e); drawRooms(); return;
+    case 'login': tell('login-step', { ...e.step, host: e.host }); return;
     case 'web': void webWork(e); return;
     case 'term': case 'terms': hearTerms(e); return;
     case 'show': void go(e.id); return;
@@ -385,17 +412,17 @@ document.documentElement.classList.toggle('lights', isMac);
 
 async function start(again) {
   const b = await call('boot');
-  Object.assign(S, { loose: b.loose, levels: b.levels ?? S.levels, spec: b.spec, settings: b.settings, level: b.level, seen: b.seen, folders: b.folders, last: S.last ?? b.last, home: b.home, models: b.models, limits: b.limits, tasks: b.tasks, me: b.me ?? S.me, phone: b.phone, plugins: b.plugins, trees: b.trees, update: b.update, projects: b.projects, tones: b.tones ?? {}, inbox: b.inbox ?? S.inbox, sessions: b.sessions, pinned: b.pinned, ...b.layout }); S.mine = S.mine.filter((id) => WIDGETS[id]);
+  Object.assign(S, { machines: b.machines ?? [], loose: b.loose, levels: b.levels ?? S.levels, spec: b.spec, settings: b.settings, level: b.level, seen: b.seen, folders: b.folders, last: S.last ?? b.last, home: b.home, models: b.models, limits: b.limits, tasks: b.tasks, me: b.me ?? S.me, phone: b.phone, plugins: b.plugins, trees: b.trees, update: b.update, projects: b.projects, tones: b.tones ?? {}, inbox: b.inbox ?? S.inbox, sessions: b.sessions, pinned: b.pinned, ...b.layout }); S.mine = S.mine.filter((id) => WIDGETS[id]);
   setWide(); near(); setLeft(); tell('tasks'); tell('me'); tell('inbox'); drawNewer();
   const old = S.rooms; S.rooms = new Map(); for (const r of [...b.rooms, ...b.visits]) { const o = old.get(r.meta?.id ?? r.visit.id); const n = keep(r); if (o) Object.assign(n, { draft: o.draft, pics: o.pics, files: o.files }); }
   tell('settings'); tell('level');
   void againTerms().catch(say); if (!only) void askPulls(S.projects);
   if (again && $('.veil')) return;
-  if (again) { if (!S.rooms.has(S.current)) await fresh(S.last ?? undefined); else show(); return; }
+  if (again) { if (!S.rooms.has(S.current)) await (S.sessions.some((s) => s.id === S.current && s.host) ? go(S.current) : fresh(S.last ?? undefined)); else show(); return; }
   if (only) { if (onlyPanel) S.panel = onlyPanel; return go(only); }
   sideBtn.classList.add('on');
   const back = JSON.parse(sessionStorage.getItem('back') ?? 'null'); sessionStorage.removeItem('back');
-  if (back) { if (S.rooms.has(back.id)) await go(back.id); else await fresh(S.last ?? undefined, true); return void tell('page', back.page); }
+  if (back) { if (S.rooms.has(back.id) || S.sessions.some((s) => s.id === back.id)) await go(back.id); else await fresh(S.last ?? undefined, true); return void tell('page', back.page); }
   if (!S.seen.includes('setup')) { S.last = await setup(); if (S.last && !loose(S.last)) S.projects = await call('project', { cwd: S.last, on: true }).catch(() => S.projects); }
   await fresh(S.last ?? undefined, true);
 }

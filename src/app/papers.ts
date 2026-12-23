@@ -1,7 +1,8 @@
 // The files that go along with every request: yours, the system prompt's and the project's.
 import { execFile } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, extname, join } from 'node:path';
 import { list as notesOf, folder, ready } from '../context/rookery.ts';
 
 /** The names pi reads, the first one found in a folder counts. */
@@ -50,6 +51,16 @@ export function writePaper(cwd: string, agentDir: string, path: string, text: st
 export async function removePaper(cwd: string, agentDir: string, path: string) { if (known(cwd, agentDir, path).there) await trash(path); }
 
 export function trash(file: string) {
+  if (process.platform !== 'darwin') return Promise.resolve().then(() => bin(file));
   const own = existsSync('/usr/bin/trash'), script = ['-e', 'on run a', '-e', 'tell application "Finder" to delete (POSIX file (item 1 of a) as alias)', '-e', 'end run'];
   return new Promise<void>((ok, no) => execFile(own ? '/usr/bin/trash' : '/usr/bin/osascript', [...(own ? [] : script), file], (e) => (e ? no(new Error('It could not be moved to the Trash')) : ok())));
+}
+
+/** The Trash of a Linux desktop, which is a folder on a server as well: https://specifications.freedesktop.org/trash-spec */
+function bin(file: string) {
+  const root = join(process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'Trash'), [name, end] = [basename(file, extname(file)), extname(file)];
+  for (const d of ['files', 'info']) mkdirSync(join(root, d), { recursive: true, mode: 0o700 });
+  let as = name + end; for (let i = 2; existsSync(join(root, 'files', as)) || existsSync(join(root, 'info', `${as}.trashinfo`)); i++) as = `${name}.${i}${end}`;
+  writeFileSync(join(root, 'info', `${as}.trashinfo`), `[Trash Info]\nPath=${encodeURI(file)}\nDeletionDate=${new Date().toISOString().slice(0, 19)}\n`, { mode: 0o600 });
+  try { renameSync(file, join(root, 'files', as)); } catch (e: any) { if (e.code !== 'EXDEV') throw new Error('It could not be moved to the Trash'); cpSync(file, join(root, 'files', as), { recursive: true }); rmSync(file, { recursive: true }); }
 }

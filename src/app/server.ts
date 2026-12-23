@@ -48,6 +48,8 @@ import { Door } from './door.ts';
 import { editors, openIn } from './editors.ts';
 import { bring, commit, fell, lastSubject, plant, pull, push, trees } from './git.ts';
 import { Updater } from './update.ts';
+import { Far } from '../far/far.ts';
+import { running } from '../features/tasks.ts';
 
 const WEB = new URL('./web/', import.meta.url);
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
@@ -56,14 +58,20 @@ const KEEP_OPEN = 4;
 const TONES = ['cloud', 'mask', 'local', 'violet', 'rose'];
 const WIDGETS = ['steps', 'context', 'limits', 'usage', 'changes', 'pulls', 'agents', 'people', 'schedule', 'local'];
 
-export async function serve(port = 0) {
+/** For one window on this Mac, or with `sock` for a window that comes over SSH, see src/far. */
+export async function serve(on: number | { sock: string } = 0) {
+  const sock = typeof on === 'object' ? on.sock : undefined;
   const key = process.env.WADDLE_KEY || randomBytes(24).toString('base64url'); delete process.env.WADDLE_KEY; // not for what the agent starts
   const runtime = await ModelRuntime.create({ authPath: join(agentDir, 'auth.json'), modelsPath: join(agentDir, 'models.json') });
   await runtime.refresh({ allowNetwork: false });
   void discover(runtime).then(() => send({ type: 'models', models: models() })).catch(() => {});
 
   const windows = new Set<ServerResponse>(), rooms = new Map<string, Room>(), visits = new Map<string, Guest>();
-  const send = (event: object) => { const data = `${JSON.stringify(event)}\n`; for (const w of windows) w.write(data); };
+  const far = sock ? undefined : new Far((e) => send(e), (url) => openOutside(url));
+  const send = (event: any) => {
+    // Three lists hold what is here and what is on other machines.
+    if (far && event.type === 'terms') event = { type: 'terms', terms: far.terms(terms.list()) }; else if (far && event.type === 'trees') event = { type: 'trees', trees: far.trees(trees()) }; else if (far && event.type === 'schedule') event = { type: 'schedule', tasks: far.tasks(schedule.list) };
+    const data = `${JSON.stringify(event)}\n`; for (const w of windows) w.write(data); };
   const wasBusy = new Set<string>(), stale = new Set<string>();
   /** The files that go with every request changed: rooms read them again, a busy one when it is done. */
   const reread = async () => { for (const r of rooms.values()) if (r.busy) stale.add(r.id); else await r.session.reload().catch(() => {}); };
@@ -159,7 +167,7 @@ export async function serve(port = 0) {
       if (signing === mineNow) { signing = undefined; send({ type: 'login', step: { provider, kind: 'failed', text: mineNow.stop.signal.aborted ? '' : e instanceof Error ? e.message : String(e) } }); }
     }
   }
-  const openOutside = (url: string) => { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) throw new Error('Only web addresses'); execFile('/usr/bin/open', [u.href], () => {}); };
+  const openOutside = (url: string) => { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) throw new Error('Only web addresses'); if (sock) return send({ type: 'outside', url: u.href }); execFile('/usr/bin/open', [u.href], () => {}); };
 
   const STATE = join(HOME, 'app.json');
   let kept: { seen: string[]; last?: string; folders: string[]; model?: { provider: string; id: string }; layout?: { mine: string[]; width: number; left: boolean; near: number; shut: string[] }; /** The overview was given pull requests. */ pulls?: true; pinned: string[]; projects?: string[]; tones?: Record<string, string> } = { seen: [], folders: [], pinned: [] };
@@ -184,7 +192,7 @@ export async function serve(port = 0) {
   /** The projects in the left side. Only you add one; at the first start they are the folders you already worked in. */
   async function projects(): Promise<string[]> {
     if (!kept.projects) { const t = trees(); await sessions(); keep({ projects: [...new Set([...places.map((p) => t[p.cwd]?.parent ?? p.cwd), ...kept.folders.map((f) => t[f]?.parent ?? f)])].filter((f) => existsSync(f) && !isLoose(f)) }); }
-    return kept.projects!.filter((f) => existsSync(f));
+    return kept.projects!.filter((f) => far?.has(f) || existsSync(f));
   }
   /** A session that is on disk, with where it is. */
   async function saved(id: unknown) {
@@ -229,7 +237,7 @@ export async function serve(port = 0) {
   const door = new Door({ rooms, schedule, send, dir, list: sessions, tell: (r) => send({ type: 'room', ...whole(r) }), open: awake, start: (cwd) => { remember(cwd); return openRoom({ cwd }); } });
 
   const calls: Record<string, (a: any) => unknown> = {
-    async boot() { const has = tools(); return { phone: has.iphone || has.android, plugins: plugins(), trees: trees(), projects: await projects(), tones: kept.tones ?? {}, loose: LOOSE, spec: SPEC, settings: all(), level: state.level, seen: kept.seen, folders: kept.folders.filter(existsSync), last: kept.last && existsSync(kept.last) ? kept.last : null, home: homedir(), models: models(), limits: await limits(), levels: levels(), tasks: schedule.list, me: me.list(), inbox: inbox.list(), update: updates.now, layout: kept.layout ?? null, pinned: kept.pinned, sessions: await sessions(), rooms: [...rooms.values()].map(whole), visits: [...visits.values()].map((g) => ({ visit: g.visit, items: [...g.items.values()], live: g.live })) }; },
+    async boot(a) { if (a?.small) return { spec: SPEC }; const has = tools(); return { machines: far?.list() ?? [], phone: has.iphone || has.android, plugins: plugins(), trees: far ? far.trees(trees()) : trees(), projects: await projects(), tones: kept.tones ?? {}, loose: LOOSE, spec: SPEC, settings: all(), level: state.level, seen: kept.seen, folders: kept.folders.filter(existsSync), last: kept.last && existsSync(kept.last) ? kept.last : null, home: homedir(), models: models(), limits: await limits(), levels: levels(), tasks: far ? far.tasks(schedule.list) : schedule.list, me: me.list(), inbox: inbox.list(), update: updates.now, layout: kept.layout ?? null, pinned: kept.pinned, sessions: await sessions(), rooms: [...rooms.values()].map(whole), visits: [...visits.values()].map((g) => ({ visit: g.visit, items: [...g.items.values()], live: g.live })) }; },
     sessions,
     // A new search ends the one before it.
     search(a) { const mine = ++hunt; return search(String(a.q ?? '').slice(0, 200), places, () => mine === hunt); },
@@ -256,8 +264,8 @@ export async function serve(port = 0) {
     /** The color you gave a project. White takes it away. */
     projectTone(a) { const { [String(a.cwd)]: _old, ...rest } = kept.tones ?? {}; keep({ tones: TONES.includes(a.tone) && kept.projects?.includes(a.cwd) ? { ...rest, [a.cwd]: a.tone } : rest }); return kept.tones; },
     async project(a) {
-      const cwd = String(a.cwd), all = await projects(), at = a.on === true ? trees()[dir(cwd)]?.parent ?? dir(cwd) : cwd;
-      keep({ projects: a.on === true ? (all.includes(at) ? all : [at, ...all]) : all.filter((p) => p !== at) }); if (a.on === true) remember(at);
+      const cwd = String(a.cwd), all = await projects(), at = a.on !== true ? cwd : far?.has(cwd) ? far.trees({})[cwd]?.parent ?? cwd : trees()[dir(cwd)]?.parent ?? dir(cwd);
+      keep({ projects: a.on === true ? (all.includes(at) ? all : [at, ...all]) : all.filter((p) => p !== at) }); if (a.on === true && !far?.has(at)) remember(at);
       return kept.projects;
     },
     /** Your order. A project that the window did not name keeps its place at the end. */
@@ -307,7 +315,7 @@ export async function serve(port = 0) {
     async level(a) {
       if (!LEVELS.includes(a.level)) throw new Error('No such level');
       state.setLevel(a.level as Level); send({ type: 'level', level: state.level });
-      await me.sync(); send({ type: 'me', me: me.list() });
+      const there = await far?.level(a.room); await me.sync(); send({ type: 'me', me: me.list() }); if (there) return there;
       const r = rooms.get(a.room);
       if (a.level !== 'Local' || !r || (r.session.model && isLocal(r.session.model))) return;
       await discover(runtime);
@@ -338,7 +346,7 @@ export async function serve(port = 0) {
       else throw new Error('Unknown');
       return sessions();
     },
-    set(a) { set(String(a.key), a.value); send({ type: 'settings', settings: all() }); send({ type: 'models', models: models() }); tellLimits(); for (const r of rooms.values()) if (share.shared(r)) { r.touch(); share.tellPeople(r); } },
+    set(a) { set(String(a.key), a.value); far?.setting(String(a.key), a.value); send({ type: 'settings', settings: all() }); send({ type: 'models', models: models() }); tellLimits(); for (const r of rooms.values()) if (share.shared(r)) { r.touch(); share.tellPeople(r); } },
     updateCheck() { void updates.check(); },
     limits, relay(a) { const r = need(a.room); if (![null, 'ask', 'auto', 'off'].includes(a.how)) throw new Error('No such choice'); setRelay(r.session.sessionManager, a.how ?? undefined); r.touch(); },
     layout(a) { keep({ pulls: true, layout: { mine: [...new Set<string>(a.mine)].filter((w) => WIDGETS.includes(w)), width: Math.round(Math.max(160, Math.min(10_000, Number(a.width) || 340))), left: a.left !== false, near: Math.round(Math.max(200, Math.min(420, Number(a.near) || 248))), shut: (Array.isArray(a.shut) ? a.shut : []).filter((f: unknown) => typeof f === 'string').slice(-60) } }); },
@@ -359,7 +367,7 @@ export async function serve(port = 0) {
     // The signs of a project. At Local nothing asks GitHub by itself, only the panel you open.
     async signs(a) { const cwd = dir(a.cwd), list = isLoose(cwd) ? null : await project.signs(cwd, { quiet: state.level === 'Local', fresh: a.fresh === true }); return { branch: list ? await project.branchOf(cwd) : '', list }; },
     files: (a) => project.files(where(a), String(a.query ?? '').slice(0, 200)),
-    terms: () => terms.list(), termOpen(a) { const cwd = at(a); return terms.open({ cwd, run: a.run && String(a.run).slice(0, 4000), name: a.name && String(a.name), cols: a.cols, rows: a.rows }); }, termRead: (a) => terms.read(a.id), termType(a) { terms.type(a.id, a.data); }, termSize(a) { terms.resize(a.id, a.cols, a.rows); }, termShut(a) { terms.shut(a.id); }, actions: (a) => actions(at(a)),
+    terms: () => (far ? far.terms(terms.list()) : terms.list()), termOpen(a) { const cwd = at(a); return terms.open({ cwd, run: a.run && String(a.run).slice(0, 4000), name: a.name && String(a.name), cols: a.cols, rows: a.rows }); }, termRead: (a) => terms.read(a.id), termType(a) { terms.type(a.id, a.data); }, termSize(a) { terms.resize(a.id, a.cols, a.rows); }, termShut(a) { terms.shut(a.id); }, actions: (a) => actions(at(a)),
     phones: async () => ({ tools: tools(), list: await phones() }), phoneLook: async (a) => phoneLook(await phone(a.id)), phoneDo: async (a) => { await act(await phone(a.id), a); return {}; },
     plugins: () => plugins(),
     async pluginAdd(a) { await addPlugin(String(a.from ?? '')); return changed(); }, async pluginSet(a) { setPlugin(String(a.name), a.on === true); return changed(); }, async pluginRemove(a) { removePlugin(String(a.name)); return changed(); },
@@ -383,6 +391,11 @@ export async function serve(port = 0) {
     async accept(a) { const v = await calls.join!({ code: inbox.codeOf(String(a.id)) }); inbox.take(String(a.id)); return v; },
     leave(a) { visits.get(a.room)?.leave(); visits.delete(a.room); send({ type: 'closed', room: a.room }); }, typing(a) { visits.get(a.room)?.typing(a.on === true); },
     outside(a) { openOutside(String(a.url)); },
+    /** Other machines, see src/far. */
+    machines: () => ({ list: far?.list() ?? [], known: far?.hosts() ?? [] }), machineAdd: (a) => far!.add(String(a.host ?? '')), machineNow(a) { far!.now(String(a.host)); }, machineDrop: (a) => far!.drop(String(a.host), a.all === true),
+    /** The folders in a folder, to choose one on a machine that has no window. */
+    here(a) { const path = String(a.path || homedir()); if (!isAbsolute(path)) throw new Error('That folder is not there'); const list = tree(dir(path)).filter((f) => f.dir && (a.hidden || !f.name.startsWith('.'))); return { path, home: homedir(), dirs: list.map((f) => f.name) }; },
+    still: () => still(),
     folder: () => new Promise((ok) => execFile('/usr/bin/osascript', ['-e', 'POSIX path of (choose folder with prompt "Open a folder in Waddle")'], (e, out) => ok(e ? null : out.trim().replace(/\/$/, '')))),
   };
 
@@ -393,8 +406,11 @@ export async function serve(port = 0) {
   // A new version, only for the installed app. Nothing leaves this Mac on its own while the level is Local.
   const bundle = process.env.WADDLE_BUNDLE; delete process.env.WADDLE_BUNDLE; // not for what the agent starts
   const updates = new Updater(bundle, (update) => { send({ type: 'update', update }); if (update.state === 'ready') void inbox.look(update.next); }), newest = () => updates.now.next ?? updates.now.version;
-  const lookNew = () => { if (get<boolean>('update') && state.level !== 'Local') { void updates.check(); if (bundle) void inbox.look(newest()); } };
+  const lookNew = () => { if (!sock && get<boolean>('update') && state.level !== 'Local') { void updates.check(); if (bundle) void inbox.look(newest()); } };
   const soon = setTimeout(lookNew, 20_000), daily = setInterval(lookNew, 24 * 3600_000); soon.unref(); daily.unref();
+
+  /** What keeps it going when nobody looks: work, commands in the background, and tasks for later. */
+  const still = () => ({ watched: windows.size > 0, works: [...rooms.values()].some((r) => r.busy) || running() || terms.list().some((t) => t.code === undefined && t.run), later: schedule.list.some((t) => t.on) });
 
   let origin = '';
   const allowed = (given: unknown) => typeof given === 'string' && given.length === key.length && timingSafeEqual(Buffer.from(given), Buffer.from(key));
@@ -412,7 +428,13 @@ export async function serve(port = 0) {
       try {
         let size = 0; const parts: Buffer[] = [];
         for await (const part of req) { size += part.length; if (size > 40e6) throw new Error('Too large'); parts.push(part); }
-        const out = await call(parts.length ? JSON.parse(Buffer.concat(parts).toString('utf8')) : {});
+        const args = parts.length ? JSON.parse(Buffer.concat(parts).toString('utf8')) : {}, took = outside ? undefined : await far?.take(name, args);
+        let out: any = took ? took.out : await call(args);
+        if (far && !outside) {
+          if (name === 'sessions') await Promise.race([far.refresh(), new Promise((ok) => setTimeout(ok, 1500))]);
+          if (/^(?:sessions|remove|move|wipe)$/.test(name)) out = far.sessions(took ? await sessions() : out); else if (/^schedule/.test(name)) out = far.tasks(schedule.list);
+          else if (name === 'boot') out = { ...out, sessions: far.sessions(out.sessions) }; else if (name === 'search') out = [...out, ...(await far.search(String(args.q ?? '').slice(0, 200)))].sort((a, b) => b.at - a.at).slice(0, 40);
+        }
         res.writeHead(200, { ...head, 'content-type': 'application/json' }).end(JSON.stringify(out ?? null));
       } catch (e) { res.writeHead(400, { ...head, 'content-type': 'application/json' }).end(JSON.stringify({ error: e instanceof Error ? e.message : String(e) })); }
       return;
@@ -425,11 +447,12 @@ export async function serve(port = 0) {
     // The first picture is already in the right light and language.
     res.writeHead(200, { ...head, 'content-type': TYPES[extname(name)]! }).end(name === 'index.html' ? file.toString('utf8').replace('<html lang="en">', `<html lang="${get('language')}" data-theme="${get('theme')}">`) : file);
   });
-  await new Promise<void>((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });
-  origin = `http://127.0.0.1:${(server.address() as any).port}`;
-  door.opened(origin);
+  await new Promise<void>((ok, no) => { server.once('error', no); sock ? server.listen(sock, ok) : server.listen(on as number, '127.0.0.1', ok); });
+  origin = sock ? 'http://waddle' : `http://127.0.0.1:${(server.address() as any).port}`;
+  // The command `waddle do` finds only a window's own Waddle.
+  if (!sock) door.opened(origin); far?.begin();
   return {
-    url: `${origin}/#${key}`, origin, key, rooms, updates,
-    async close() { door.close(); terms.close(); clearTimeout(soon); clearInterval(daily); me.close(); schedule.close(); onLimits.delete(tellLimits); clearTimeout(telling); share.revokeAll(); for (const g of visits.values()) g.leave(); for (const r of rooms.values()) await r.close().catch(() => {}); for (const w of windows) w.end(); server.closeAllConnections(); server.close(); },
+    url: `${origin}/#${key}`, origin, key, rooms, updates, still,
+    async close() { far?.close(); door.close(); terms.close(); clearTimeout(soon); clearInterval(daily); me.close(); schedule.close(); onLimits.delete(tellLimits); clearTimeout(telling); share.revokeAll(); for (const g of visits.values()) g.leave(); for (const r of rooms.values()) await r.close().catch(() => {}); for (const w of windows) w.end(); server.closeAllConnections(); server.close(); },
   };
 }

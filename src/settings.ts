@@ -1,6 +1,7 @@
 // Every setting in one table. The settings page is drawn from it, and only what is in it can be saved.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { canBox } from './features/canbox.ts';
 import { HOME } from './state.ts';
 
 type Choice = { value: string; label: string };
@@ -40,10 +41,10 @@ export const SPEC: Spec[] = [
   { key: 'may.outside', page: 'permissions', group: 'Files', label: 'Read outside the folder', kind: 'choice', options: ASK_OFF, def: 'ask' },
   { key: 'may.edit', page: 'permissions', group: 'Files', label: 'Change files in the folder', help: 'In ask mode', kind: 'choice', options: ASK, def: 'ask' },
   { key: 'may.run', page: 'permissions', group: 'Computer', label: 'Run commands', help: 'In ask mode', kind: 'choice', options: ASK_OFF, def: 'ask' },
-  // Only macOS has the sandbox, see features/box.ts.
-  ...(process.platform === 'darwin' ? [
+  // Not every system can hold a command, see features/canbox.ts.
+  ...(canBox ? [
     { key: 'box', page: 'permissions', group: 'Computer', label: 'Sandbox for commands', help: 'They write only in the folder and have no network', kind: 'switch', def: true },
-    { key: 'check', page: 'general', label: 'Check code after an edit', help: 'The agent sees the errors at once. The language server of the project ends after two minutes', kind: 'switch', def: true },
+    ...(process.platform === 'darwin' ? [{ key: 'check', page: 'general', label: 'Check code after an edit', help: 'The agent sees the errors at once. The language server of the project ends after two minutes', kind: 'switch', def: true } satisfies Spec] : []),
     { key: 'may.net', page: 'permissions', group: 'Computer', label: 'Commands on the network', help: 'With the sandbox on', kind: 'choice', options: ASK_OFF, def: 'ask' },
   ] satisfies Spec[] : []),
   { key: 'may.computer', page: 'permissions', group: 'Computer', label: 'See and use the screen', help: 'Asks before every step', kind: 'choice', options: c('ask:Ask', 'off:Off'), def: 'off' },

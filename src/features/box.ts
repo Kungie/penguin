@@ -1,4 +1,4 @@
-// The sandbox for commands: macOS itself keeps them to the folder they work in and off the network, whatever they start.
+// The sandbox for commands: the system itself keeps them to the folder they work in and off the network, whatever they start.
 // The gate asks before a command gets more. If the box cannot be made, the command does not run.
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, statSync } from 'node:fs';
@@ -8,10 +8,11 @@ import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { createBashToolDefinition, getShellConfig } from '@earendil-works/pi-coding-agent';
 import { get } from '../settings.ts';
 import { HOME } from '../state.ts';
+import { canBox, LINUX_BOX, MAC_BOX } from './canbox.ts';
 import { inside, real } from './gate.ts';
 
-const BIN = '/usr/bin/sandbox-exec';
-export const canBox = process.platform === 'darwin' && existsSync(BIN);
+const MAC = process.platform === 'darwin';
+export { canBox };
 export const boxed = () => canBox && get<boolean>('box');
 
 export type Reach = 'folder' | 'network' | 'mac';
@@ -44,7 +45,7 @@ export function gitOf(cwd: string): string | undefined {
 
 /** Temporary files and caches, apart for each folder, so that one project cannot leave something for another. macOS clears it. */
 function scratch(cwd: string) {
-  const dir = join(tmpdir(), 'waddle-box', createHash('sha256').update(cwd).digest('hex').slice(0, 16));
+  const dir = join(tmpdir(), MAC ? 'waddle-box' : `waddle-box-${process.getuid?.()}`, createHash('sha256').update(cwd).digest('hex').slice(0, 16));
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const s = lstatSync(dir); if (!s.isDirectory() || s.uid !== process.getuid?.()) throw new Error('The sandbox has no folder for temporary files');
   return real(dir);
@@ -81,13 +82,27 @@ export function profile(cwd: string, kind: Kind, tmp: string, reads: string[] = 
   ].join('\n');
 }
 
+/**
+ * The same on Linux, with bubblewrap. Everything is there to read, only the folder and its own temporary place to write. `/tmp` and `/run` are
+ * empty, because the sockets of other programs in them would act for the command. A command has a `localhost` of its own unless it has the network.
+ * Bubblewrap cannot forbid a name that is not there yet, so in a folder without git a command can make a `.git`; it cannot change one that is there.
+ */
+export function wrap(cwd: string, kind: Exclude<Kind, 'look'>, tmp: string): string[] {
+  const at = real(cwd), own = real(HOME), git = gitOf(at), agent = process.env.SSH_AUTH_SOCK, fixed = git ? ['hooks', 'config', 'config.worktree', 'commondir', 'modules'].map((n) => join(git, n)).filter(existsSync) : [];
+  const read = (p: string) => ['--ro-bind-try', p, p], write = (p: string) => ['--bind', p, p];
+  return ['--die-with-parent', '--new-session', '--unshare-pid', '--unshare-ipc', '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp', '--tmpfs', '/run', ...(existsSync(own) ? ['--tmpfs', own, ...read(join(own, 'bin')), ...read(join(own, 'door.json'))] : []),
+    ...write(at), ...write(tmp), ...(git ? write(git) : []), ...fixed.flatMap(read),
+    ...(kind === 'network' ? [...read('/run/systemd/resolve'), ...read('/run/resolvconf'), ...(agent ? ['--bind-try', agent, agent] : [])] : ['--unshare-net']), '--chdir', at];
+}
+
 export type Start = { bin: string; args: string[]; env: NodeJS.ProcessEnv };
 /** The same program, started inside the box. */
 export function inBox(cwd: string, kind: Kind, bin: string, args: string[], env: NodeJS.ProcessEnv = process.env, reads?: string[]): Start {
   if (!canBox) throw new Error('There is no sandbox on this system');
   if (!statSync(cwd).isDirectory()) throw new Error('The folder is gone');
   const tmp = scratch(real(cwd)), cache = (name: string) => join(tmp, 'cache', name);
-  return { bin: BIN, args: ['-p', profile(cwd, kind, tmp, reads), bin, ...args], env: { ...env, TMPDIR: `${tmp}/`, npm_config_cache: cache('npm'), PIP_CACHE_DIR: cache('pip'), UV_CACHE_DIR: cache('uv'), GOCACHE: cache('go'), CLANG_MODULE_CACHE_PATH: cache('clang'),
+  if (!MAC && kind === 'look') throw new Error('There is no such sandbox on this system');
+  return { ...(MAC ? { bin: MAC_BOX, args: ['-p', profile(cwd, kind, tmp, reads), bin, ...args] } : { bin: LINUX_BOX, args: [...wrap(cwd, kind as 'folder' | 'network', tmp), bin, ...args] }), env: { ...env, TMPDIR: `${tmp}/`, npm_config_cache: cache('npm'), PIP_CACHE_DIR: cache('pip'), UV_CACHE_DIR: cache('uv'), GOCACHE: cache('go'), CLANG_MODULE_CACHE_PATH: cache('clang'),
     // Without a network npm would try again for most of a minute.
     ...(kind !== 'network' && { npm_config_fetch_retries: '0' }) } };
 }
@@ -97,7 +112,7 @@ export function shellFor(command: string, cwd: string, reach: Reach, env?: NodeJ
   return boxed() && reach !== 'mac' ? inBox(cwd, reach, shell, [...args, command], env) : { bin: shell, args: [...args, command], env: env ?? process.env };
 }
 
-const STOPPED = /operation not permitted|\bEPERM\b|sandbox_apply|could not resolve host|\bENOTFOUND\b|\bEAI_AGAIN\b|nodename nor servname|name resolution|network is unreachable|failed to connect to|dial tcp|connection error/i;
+const STOPPED = /operation not permitted|\bEPERM\b|sandbox_apply|could not resolve host|\bENOTFOUND\b|\bEAI_AGAIN\b|nodename nor servname|name resolution|network is unreachable|failed to connect to|dial tcp|connection error|read-only file system/i;
 /** Said after a command that failed the way the box makes commands fail, so that the model does not look for the reason elsewhere. */
 export const hint = (out: string, reach: Reach) => (boxed() && reach !== 'mac' && STOPPED.test(out) ? `\n\nThe sandbox may have stopped this. Here a command writes only in this folder and in $TMPDIR${reach === 'folder' ? ', and has no network' : ''}. If it needs more, run it again with reach ${reach === 'folder' ? '"network" or ' : ''}"mac", and the user is asked.` : '');
 
@@ -120,6 +135,6 @@ export function box(pi: ExtensionAPI) {
     },
   } as any);
   pi.on('before_agent_start', (event) => {
-    if (boxed()) (event.systemPromptOptions.sections ??= {}).sandbox = 'Commands run in a sandbox: they write only in the working folder and $TMPDIR, and reach only this machine, not the internet. Set reach to "network" for a command that needs the internet, and to "mac" for one that must write elsewhere, change git settings, clone or start an app. The user is asked each time. Do not try to get around it.';
+    if (boxed()) (event.systemPromptOptions.sections ??= {}).sandbox = `Commands run in a sandbox: they write only in the working folder and $TMPDIR, and reach only this machine, not the internet.${MAC ? '' : ' Each command has its own localhost, and /tmp is empty: use $TMPDIR.'} Set reach to "network" for a command that needs the internet, and to "mac" for one that must write elsewhere, change git settings, clone or start an app. The user is asked each time. Do not try to get around it.`;
   });
 }

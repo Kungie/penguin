@@ -1,6 +1,7 @@
 // Settings: sections on the left, rows on the right, drawn from the table in src/settings.ts.
 import { ago, base, call, cap, FAMILY, fill, h, native, raw, sq, t, until, own, spoken } from './kit.js';
-import { on, S, tell } from './state.js';
+import { hostOf, on, S, tell, tidy } from './state.js';
+import { addMachine, again, byHand, standing } from './machines.js';
 import { asksFirst, chooseFolder, notice, say } from './composer.js';
 import { badge, me, mine, way } from './ranks.js';
 import { icon, SPECIES } from './species.js';
@@ -11,7 +12,7 @@ import { drawExtensions, leaveExtensions } from './extensions.js';
 import { noot } from './sound.js';
 import { link } from './text.js';
 
-const PAGES = { profile: 'Profile', app: 'App', general: 'General', models: 'Models', accounts: 'Accounts', permissions: 'Permissions', agents: 'Agents', sharing: 'Sharing', context: 'Context', usage: 'Usage' };
+const PAGES = { profile: 'Profile', app: 'App', general: 'General', models: 'Models', accounts: 'Accounts', machines: 'Machines', permissions: 'Permissions', agents: 'Agents', sharing: 'Sharing', context: 'Context', usage: 'Usage' };
 let el = null, main = null;
 const save = (key, value) => { S.settings[key] = value; return call('set', { key, value }).catch((e) => { say(e); fillPage(); }); };
 export const setRow = (name, help, control) => h('div.set', h('div', name, help && h('p', help)), control);
@@ -36,6 +37,9 @@ const draw = {
     return [h('h4', 'Used so far'), limitsView(true), h('h4', 'Switching'), first, own, h('h4', 'Who goes on, from the top'),
       orderList(order.map(({ id, on }) => { const l = of(id), signs = { anthropic: 'claude', 'openai-codex': 'chatgpt', openai: 'chatgpt', 'google-ai-ultra': 'gemini', google: 'gemini' }[id]; return { id, on, name: l?.name ?? id, note: l?.rest ? `Rests for ${until(l.rest)}` : l?.ready ? 'Ready' : id === 'local' ? 'No local model runs' : 'Not signed in', more: !l?.ready && signs && h('button.link', { onclick: () => signIn(signs, /^(openai|google)$/.test(id) ? 'key' : 'oauth') }, 'Sign in') }; }), (list) => save('relay.order', list.map((x) => (x.on ? '' : '-') + x.id).join())),
       rows('accounts', (s) => !s.key.startsWith('budget.')), h('p.dim', { style: 'margin-top:22px' }, 'One session can differ: /limits. Waddle keeps one account for each line.')]; },
+  machines: () => [h('p.dim', 'Sessions on another machine go on while this Mac sleeps. Models, keys and files of such a session are over there. Your level and your rights count there too.'),
+    S.machines.map((m) => [h('h4', own(m.host)), setRow(standing(m) || 'Connected', m.text || (m.state === 'here' ? 'Over SSH, with your own key' : null), h('div', { style: 'display:flex;gap:10px' }, m.state === 'refused' && h('button.btn', { onclick: () => byHand(m.host) }, 'Open ssh in a terminal'), !/^(?:here|connects)$/.test(m.state) && h('button.btn', { onclick: () => again(m.host) }, 'Connect again'))), m.state === 'here' && accounts(m.host)]),
+    h('div.btns', { style: 'margin-top:22px' }, h('button.btn.go', { onclick: () => addMachine().catch(say) }, 'Add a machine'))],
   permissions: () => [rows('permissions'), h('p.dim', { style: 'margin-top:22px' }, 'Plan mode changes nothing. Auto mode still asks before it writes outside the folder, opens a page or uses a server.')],
   agents: () => [rows('agents', (s) => s.key !== 'levels'), Object.entries(SPECIES).map(([id, s]) => { const of = (k) => control(S.spec.find((x) => x.key === `agent.${id}${k}`)); const l = S.levels[id]; return h('div.set.grown', badge(id, 30, { level: l?.level, own: true }), h('div.grow', s.name, h('p', s.does), l && way(id, true)), h('div', { style: 'display:flex;gap:10px;align-items:center' }, of('.model'), of('.effort'), of(''))); })],
   sharing: () => rows('sharing'),
@@ -73,22 +77,23 @@ export { birds };
 const grown = () => S.levels.you && h('div.set.grown', me(34), h('div.grow', `Level ${S.levels.you.level}`, h('p', 'The average of your five agents'), way('you', true)), h('span'));
 
 // Sign-in. pi talks to the provider; what it asks is shown here.
-let step = null, box = null;
+let step = null; const boxes = new Map(); // where the accounts are drawn, for this Mac ('') and each machine
 const LABEL = { claude: ['Claude', 'Pro or Max', 'anthropic', 'anthropic'], chatgpt: ['ChatGPT', 'Plus or Pro', 'openai-codex', 'openai'], gemini: ['Gemini', 'Google AI Ultra', 'google-ai-ultra', 'google'] };
-export function accounts() { box = h('div'); drawAccounts(); return box; }
-export const signIn = (id, kind = 'oauth') => { tell('page', 'models'); start(id, kind); };
-function start(id, kind) { step = { family: id, kind: 'wait' }; drawAccounts(); void call('login', { provider: LABEL[id][kind === 'key' ? 3 : 2], kind }).catch(say); }
-function drawAccounts() {
-  if (!box) return;
-  fill(box, S.models.families.map((f) => {
-    const [name, plan] = LABEL[f.id], mine = step?.family === f.id;
+export function accounts(host = '') { boxes.set(host, h('div')); drawAccounts(); return boxes.get(host); }
+export const signIn = (id, kind = 'oauth', host = '') => { tell('page', host ? 'machines' : 'models'); start(id, kind, host); };
+function start(id, kind, host) { step = { family: id, kind: 'wait', host }; drawAccounts(); void call('login', { provider: LABEL[id][kind === 'key' ? 3 : 2], kind, ...(host && { host }) }).catch(say); }
+function drawAccounts() { for (const [host, box] of boxes) drawIn(host, box); }
+function drawIn(host, box) {
+  const on = host ? { host } : {}, of = host ? S.machines.find((m) => m.host === host)?.models : S.models; if (!of) return;
+  fill(box, of.families.map((f) => {
+    const [name, plan] = LABEL[f.id], mine = step?.family === f.id && step.host === host;
     return [h('div.set', h('div', h('span', { style: 'display:flex;align-items:center;gap:10px' }, sq(f.ready ? FAMILY[f.id] : 'line'), name), h('p', f.ready ? f.rests ? 'Limit reached, rests for now' : f.plan ? 'Signed in with your subscription' : 'Signed in with a key' : plan)),
-      h('div', { style: 'display:flex;gap:10px' }, f.ready ? h('button.btn', { onclick: () => call('logout', { provider: f.provider }).catch(say) }, 'Sign out') : mine ? h('button.btn', { onclick() { step = null; drawAccounts(); void call('loginStop').catch(() => {}); } }, 'Cancel') : [h('button.btn', { onclick: () => start(f.id, 'key') }, 'Use a key'), h('button.btn', { onclick: () => start(f.id, 'oauth') }, 'Sign in')])), mine && h('div', { style: 'padding:14px 0 18px' }, question())];
+      h('div', { style: 'display:flex;gap:10px' }, f.ready ? h('button.btn', { onclick: () => call('logout', { provider: f.provider, ...on }).catch(say) }, 'Sign out') : mine ? h('button.btn', { onclick() { step = null; drawAccounts(); void call('loginStop', on).catch(() => {}); } }, 'Cancel') : [h('button.btn', { onclick: () => start(f.id, 'key', host) }, 'Use a key'), h('button.btn', { onclick: () => start(f.id, 'oauth', host) }, 'Sign in')])), mine && h('div', { style: 'padding:14px 0 18px' }, question())];
   }));
   box.querySelector('input')?.focus();
 }
 function question() {
-  const p = step.prompt, reply = (v) => { step = { ...step, prompt: null, kind: 'wait' }; drawAccounts(); void call('loginAnswer', { value: v }).catch(say); };
+  const p = step.prompt, reply = (v) => { step = { ...step, prompt: null, kind: 'wait' }; drawAccounts(); void call('loginAnswer', { value: v, ...(step.host && { host: step.host }) }).catch(say); };
   const above = [step.code && h('p', 'Type this code on the page that opened: ', h('button.mono', { style: 'font-size:1.3em', title: 'Copy', onclick: () => copy(step.code).then(() => notice('Copied')) }, step.code)), step.url && h('p.dim', 'The page opened in your browser. ', link(step.url, 'Open it again')), step.text && h('p.dim', step.text)];
   if (!p) return [above, !step.url && !step.code && h('p.dim', 'Waiting')];
   if (p.type === 'select') return [above, h('p', p.message), p.options.map((o) => h('button.row', { style: 'padding-left:0', onclick: () => reply(o.id) }, h('span', o.label), h('span', o.description ?? '')))];
@@ -96,14 +101,14 @@ function question() {
   return [above, h('p', { style: 'margin:8px 0' }, p.message), h('div', { style: 'display:flex;gap:8px' }, field, h('button.btn.go', { onclick: () => reply(field.value.trim()) }, 'Continue'))];
 }
 on('login-step', (s) => {
-  if (!step) return;
+  if (!step || (s.host ?? '') !== step.host) return;
   if (s.kind === 'done') { const n = LABEL[step.family][0]; step = null; notice(`${n} is ready`, 'local'); }
   else if (s.kind === 'failed') { step = null; if (s.text) notice(s.text, 'rose'); }
   else if (s.kind === 'auth_url') step = { ...step, url: s.url, text: s.instructions }; else if (s.kind === 'device_code') step = { ...step, code: s.userCode, url: s.verificationUri };
   else if (s.kind === 'prompt') step = { ...step, prompt: s.prompt }; else step = { ...step, text: s.message };
   drawAccounts();
 });
-on('models', drawAccounts);
+on('models', drawAccounts); on('machines', () => { if (S.page === 'machines' && !el?.contains(document.activeElement?.closest('input'))) fillPage(); });
 on('limits', () => { if ((S.page === 'accounts' || S.page === 'usage') && !el.contains(document.activeElement)) fillPage(); });
 
 // Scheduled tasks: a page of its own, opened from the left.
@@ -113,14 +118,14 @@ const when = (t) => (t.every === 'once' ? `${new Date(`${t.date}T12:00`).toLocal
 const stored = (list) => { S.tasks = list; fillPage(); tell('tasks'); };
 function taskRow(t) {
   const l = t.last, says = l && { runs: 'Runs now', done: `Done ${ago(l.at)} ago`, failed: `Failed ${ago(l.at)} ago`, missed: `Missed ${ago(l.at)} ago` }[l.state].replace('now ago', 'just now');
-  return h('div.set.task', h('div.grow', h('button', { onclick() { form = { ...t }; fillPage(); }, title: 'Edit' }, own(t.name)), h('p.cut', [when(t), base(t.cwd), t.on && t.next && `next in ${until(t.next)}`].filter(Boolean).join('   ')), l && h('p.last', { title: l.text }, sq({ runs: 'ink', done: 'local', failed: 'rose', missed: 'cloud' }[l.state]), l.session ? h('button.link', { onclick: () => tell('go', l.session) }, says) : h('span', says), l.text && h('span.cut', l.text))),
+  return h('div.set.task', h('div.grow', h('button', { onclick() { form = { ...t }; fillPage(); }, title: 'Edit' }, own(t.name)), h('p.cut', [when(t), t.host, base(t.cwd), t.on && t.next && `next in ${until(t.next)}`].filter(Boolean).join('   ')), l && h('p.last', { title: l.text }, sq({ runs: 'ink', done: 'local', failed: 'rose', missed: 'cloud' }[l.state]), l.session ? h('button.link', { onclick: () => tell('go', l.session) }, says) : h('span', says), l.text && h('span.cut', l.text))),
     h('div', { style: 'display:flex;gap:18px;align-items:center' }, h('button.link', { disabled: l?.state === 'runs', onclick: () => call('scheduleRun', { id: t.id }).then(stored, say) }, 'Run now'), toggle(t.on, (on) => call('scheduleSave', { ...t, on }).then(stored, (e) => { say2(e); fillPage(); }), t.name)));
 }
 let wrong = '';
 const say2 = (e) => { wrong = e.message; fillPage(); };
 function taskForm() {
   const f = form, set = (k) => (v) => { f[k] = v; fillPage(); }, day = new Date(), typed = (k) => (e) => { f[k] = e.target.value; };
-  const places = [...new Set([f.cwd, ...S.folders].filter(Boolean))].map((x) => [x, x.replace(S.home, '~')]);
+  const places = [...new Set([f.cwd, ...S.folders, ...S.projects.filter((p) => hostOf(p))].filter(Boolean))].map((x) => [x, tidy(x)]);
   f.date ||= `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
   const save = () => { wrong = ''; call('scheduleSave', f).then((l) => { form = null; stored(l); }, say2); };
   return [h('textarea.field.prompt', { rows: 5, value: f.prompt, placeholder: 'What should it do? Update the dependencies, run the tests and tell me what broke', 'aria-label': 'Task', oninput: typed('prompt') }),
@@ -136,7 +141,7 @@ draw.schedule = () => (form ? taskForm() : [
   S.tasks.map(taskRow), !S.tasks.length && h('p.dim', 'Nothing planned. A task is a message, a folder and a time.'),
   wrong && h('p', { style: 'display:flex;gap:10px;align-items:baseline;margin-top:16px' }, sq('rose'), wrong),
   h('div.btns', { style: 'margin-top:22px' }, h('button.btn.go', { onclick() { wrong = ''; form = { name: '', prompt: '', cwd: S.last ?? S.folders[0] ?? '', every: 'day', at: '09:00', day: 1, date: '', mode: 'ask', on: true, late: true }; fillPage(); main.querySelector('textarea')?.focus(); } }, 'New task')),
-  h('p.dim', { style: 'margin-top:22px' }, 'Each run is a session of its own, with the level and the rights you set. Tasks run while Waddle is open.')]);
+  h('p.dim', { style: 'margin-top:22px' }, 'Each run is a session of its own, with the level and the rights you set. Tasks run while Waddle is open. In a folder on another machine they also run while this Mac sleeps.')]);
 on('tasks-heard', () => { if (S.page === 'schedule' && !form) fillPage(); });
 
 draw.files = () => drawPapers(fillPage);
@@ -150,7 +155,7 @@ let turn = 0;
 export function showPage(holder) {
   if (S.page === 'inbox') openInbox(); if (S.page !== 'profile') leaveFriends(); if (S.page !== 'extensions') leaveExtensions();
   const kind = SOLO[S.page] ? 'solo' : 'page';
-  if (!S.page || (el && el.dataset.kind !== kind)) { el?.remove(); el = main = box = form = null; wrong = ''; if (!S.page) return; }
+  if (!S.page || (el && el.dataset.kind !== kind)) { el?.remove(); el = main = form = null; boxes.clear(); wrong = ''; if (!S.page) return; }
   if (!el) {
     main = h('main');
     el = h(`div.page${kind === 'solo' ? '.solo' : ''}`, { role: 'dialog', 'data-kind': kind, 'aria-label': SOLO[S.page] ?? 'Settings' }, kind === 'page' && h('nav', Object.entries(PAGES).map(([id, name]) => h('button', { 'data-page': id, onclick: () => tell('page', id) }, name))), main, h('button.tool.shut', { title: 'Close  Esc', 'aria-label': 'Close', onclick: () => tell('page', null) }, raw('<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M3.5 3.5l9 9M12.500 3.500l-9 9"/></svg>')));
@@ -158,7 +163,7 @@ export function showPage(holder) {
   }
   el.setAttribute('aria-label', SOLO[S.page] ?? 'Settings');
   for (const b of el.querySelectorAll('nav button[data-page]')) b.classList.toggle('on', b.dataset.page === S.page);
-  box = form = null; main.scrollTop = 0; main.dataset.of = S.page; fillPage();
+  form = null; boxes.clear(); main.scrollTop = 0; main.dataset.of = S.page; fillPage();
 }
 export function fillPage() {
   if (!main) return;
