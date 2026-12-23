@@ -55,7 +55,7 @@ export function more(pi: ExtensionAPI) {
       try {
         const { DOING, enter, prepare } = await import('../far/tui.ts'), there = await prepare(host, (s) => ctx.ui.notify(`${host}: ${DOING[s]}`, 'info'));
         // The screen is theirs until it ends there, then it is ours again.
-        const code = await ctx.ui.custom<number>((tui, _t, _k, done) => { tui.stop(); let c = 1; try { c = enter(host, there.node, folder); } finally { tui.start(); tui.requestRender(true); done(c); } return { render: () => [], invalidate() {} }; });
+        const code = await ctx.ui.custom<number>((tui, _t, _k, done) => { tui.stop(); void enter(host, there.node, folder).catch((e) => { say(ctx, e); return 0; }).then((c) => { tui.start(); tui.requestRender(true); done(c); }); return { render: () => [], invalidate() {} }; });
         if (code) ctx.ui.notify(code === 255 ? `The connection to ${host} ended. /machine ${host} ${folder} goes back` : `It ended there with ${code}`, 'warning');
       } catch (e) { say(ctx, e); }
     },
