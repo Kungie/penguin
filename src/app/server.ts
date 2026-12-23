@@ -260,6 +260,11 @@ export async function serve(port = 0) {
       keep({ projects: a.on === true ? (all.includes(at) ? all : [at, ...all]) : all.filter((p) => p !== at) }); if (a.on === true) remember(at);
       return kept.projects;
     },
+    /** Your order. A project that the window did not name keeps its place at the end. */
+    async projectOrder(a) {
+      await projects(); const all = kept.projects!, first = [...new Set<string>(Array.isArray(a.projects) ? a.projects : [])].filter((p) => all.includes(p));
+      keep({ projects: [...first, ...all.filter((p) => !first.includes(p))] }); return projects();
+    },
     pin(a) { pin(String(a.id), a.on === true); return kept.pinned; },
     async move(a) {
       const cwd = dir(a.cwd), s = await resting(a.id, 'moved');

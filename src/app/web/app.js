@@ -35,6 +35,7 @@ app.append(left, mid, next, side, divider('Left side', 1, () => S.near, near, 24
 
 // Drawing the parts that belong to no other file.
 function drawRooms() {
+  if (dragged) return; // drawn when it is put down
   if (rooms.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; // a title is being written
   const seen = new Set(), all = [];
   for (const r of S.rooms.values()) if (!r.visit && r.meta && (r.items.size || r.meta.busy)) { seen.add(r.id); const old = S.sessions.find((s) => s.id === r.id); all.push({ id: r.id, title: r.meta.title, cwd: r.meta.cwd, at: r.meta.busy ? Date.now() : old?.at ?? r.at ?? Date.now(), by: r.meta.model?.family, meta: r.meta }); }
@@ -66,12 +67,28 @@ function project(cwd, name, list, row) {
   const other = cwd === OTHERS, shut = other ? !S.shut.includes(OTHERS) : S.shut.includes(cwd), all = shut ? [] : list.slice(0, wide.has(cwd) ? 200 : 6), key = `project ${cwd}`, opened = menu?.key === key;
   const flip = () => { S.shut = S.shut.includes(cwd) ? S.shut.filter((f) => f !== cwd) : [...S.shut, cwd]; opening = shut ? cwd : ''; drawRooms(); opening = ''; [...rooms.querySelectorAll('.head > .room')].find((b) => b.dataset.cwd === cwd)?.focus({ preventScroll: true }); void keepLayout(); };
   const tone = S.tones[cwd];
-  return h(`div.project${shut ? '.shut' : ''}${opening === cwd ? '.opens' : ''}${tone ? '.toned' : ''}`, { c: tone },
-    h(`div.head${opened ? '.opened' : ''}`, h(`button.room${other ? '.dim' : ''}`, { title: other ? null : cwd, 'data-cwd': cwd, 'aria-expanded': !shut, onclick: flip, oncontextmenu(e) { e.preventDefault(); if (!other) projectMenu(cwd, key); } }, line('next', 12), tone && sq(tone), h('span.cut.grow', other ? name : own(name)), !other && pullSign(pullOf(cwd)), shut && loudest(list)),
+  return h(`div.project${shut ? '.shut' : ''}${opening === cwd ? '.opens' : ''}${tone ? '.toned' : ''}`, { c: tone, 'data-project': other ? null : cwd },
+    h(`div.head${opened ? '.opened' : ''}`, h(`button.room${other ? '.dim' : ''}`, { title: other ? null : cwd, 'data-cwd': cwd, 'aria-expanded': !shut, onclick: flip, ...(!other && drag(cwd)), oncontextmenu(e) { e.preventDefault(); if (!other) projectMenu(cwd, key); } }, line('next', 12), tone && sq(tone), h('span.cut.grow', other ? name : own(name)), !other && pullSign(pullOf(cwd)), shut && loudest(list)),
       !other && h('button.add.second', { title: 'More', 'aria-label': 'More', 'aria-expanded': opened, onclick: () => projectMenu(cwd, key) }, line('more', 14)), !other && h('button.add', { title: 'New session here', 'aria-label': 'New session here', onclick: () => fresh(cwd) }, line('plus', 14))),
     opened && drawMenu(),
     !shut && h('div.kids', all.map((s) => row(s.id, s.title, s.meta, true, s.by, S.trees[s.cwd]?.branch ?? (other ? base(s.cwd) : ''))), list.length > all.length && h('button.room.dim', { onclick() { wide.add(cwd); drawRooms(); } }, `${list.length - all.length} more`)));
 }
+// A project is dragged by its row and takes its sessions along.
+let dragged = null;
+const drag = (cwd) => ({
+  draggable: 'true',
+  ondragstart(e) { const el = e.target.closest('.project'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', base(cwd)); setTimeout(() => { dragged = el; el.classList.add('held'); }); },
+  ondragend() { dragged?.classList.remove('held'); dragged = null; void order([...rooms.querySelectorAll('[data-project]')].map((p) => p.dataset.project)); },
+});
+rooms.addEventListener('dragover', (e) => {
+  if (!dragged) return; e.preventDefault(); const over = e.target.closest('[data-project]'); if (!over || over === dragged) return;
+  const b = over.getBoundingClientRect(); if (e.clientY < b.y + b.height / 2) over.before(dragged); else over.after(dragged);
+});
+async function order(list) {
+  const old = S.projects; if (list.join('\n') === old.join('\n')) return drawRooms();
+  S.projects = list; drawRooms(); try { S.projects = await call('projectOrder', { projects: list }); } catch (e) { S.projects = old; say(e); } drawRooms();
+}
+async function shift(cwd, by) { const list = S.projects.filter((p) => p !== cwd); list.splice(S.projects.indexOf(cwd) + by, 0, cwd); await order(list); [...rooms.querySelectorAll('.head > .room')].find((b) => b.dataset.cwd === cwd)?.focus({ preventScroll: true }); }
 // What can be done with a row opens under that row, in the left side, and nowhere else.
 let menu = null;
 function openMenu(key, rows, title = '') { const same = menu?.key === key && !title; menu = same ? null : { key, rows: rows.filter(Boolean), title, at: 0 }; drawRooms(); rooms.querySelector('.menu')?.scrollIntoView({ block: 'nearest' }); }
@@ -89,6 +106,8 @@ function projectMenu(cwd, key) {
     { name: 'New session on a branch', run: () => branch(cwd) },
     isMac && { name: 'Show in Finder', run: () => call('reveal', { path: cwd }).catch(say) },
     { name: 'Color', now: S.tones[cwd], async pick(tone) { try { S.tones = await call('projectTone', { cwd, tone }); menu = null; drawRooms(); } catch (e) { say(e); } } },
+    S.projects.indexOf(cwd) > 0 && { name: 'Up', run: () => shift(cwd, -1) },
+    S.projects.indexOf(cwd) < S.projects.length - 1 && { name: 'Down', run: () => shift(cwd, 1) },
     { name: 'Remove from the list', note: 'Its files and sessions stay', async run() { try { S.projects = await call('project', { cwd, on: false }); drawRooms(); } catch (e) { say(e); } } },
   ]);
 }

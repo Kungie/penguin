@@ -71,6 +71,14 @@ test('signs of pull requests: open first, asked once a minute, and nobody is ask
   await p.call('signs', { cwd: p.cwd }); assert.equal(asked(), 2, 'once a minute'); await p.call('signs', { cwd: p.cwd, fresh: true }); assert.equal(asked(), 4);
 });
 
+test('projects stand in your order, and none gets lost', async () => {
+  const p = await waddle('order', 1), [a, b, c] = ['a', 'b', 'c'].map((n) => { const d = join(root, 'order', n); mkdirSync(d); return realpathSync(d); }) as [string, string, string];
+  for (const cwd of [c, b, a]) await p.call('project', { cwd, on: true });
+  const now = async () => (await p.call('boot')).projects; assert.deepEqual(await now(), [a, b, c]);
+  assert.deepEqual(await p.call('projectOrder', { projects: [c, a, b] }), [c, a, b]); assert.deepEqual(await now(), [c, a, b]);
+  assert.deepEqual(await p.call('projectOrder', { projects: [b, b, '/nowhere'] }), [b, c, a], 'only what is there, once, and the rest stays');
+});
+
 test('an overview from before gets pull requests once', async () => {
   const home = join(root, 'older', 'home'); mkdirSync(home, { recursive: true }); writeFileSync(join(home, 'app.json'), JSON.stringify({ layout: { mine: ['steps', 'changes', 'local'], width: 340, left: true, near: 248, shut: [] } }));
   const p = await waddle('older', 1), mine = async () => (await p.call('boot')).layout.mine;
