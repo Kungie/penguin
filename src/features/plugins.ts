@@ -3,7 +3,7 @@
 import { execFile } from 'node:child_process';
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, sep } from 'node:path';
+import { isAbsolute, join, sep } from 'node:path';
 import { HOME } from '../state.ts';
 import { hooks, saveHooks, WHEN, type Hook } from './hooks.ts';
 import { saveServer, servers } from './mcp.ts';
@@ -57,7 +57,7 @@ export async function addPlugin(from: string): Promise<string> {
     if (/^https:\/\/\S+$/.test(from)) {
       source = join(temp, 'git');
       await new Promise<void>((ok, no) => execFile('git', ['-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always', '-c', 'core.hooksPath=/dev/null', 'clone', '--quiet', '--depth', '1', '--', from, source], { timeout: 60_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }, (e, _o, err) => (e ? no(new Error(err.trim().split('\n').at(-1) || 'git could not get it')) : ok())));
-    } else if (!from.startsWith('/') || !existsSync(join(from, 'plugin.json'))) throw new Error('Give a folder with a plugin.json, or an https:// git address');
+    } else if (!isAbsolute(from) || !existsSync(join(from, 'plugin.json'))) throw new Error('Give a folder with a plugin.json, or an https:// git address');
     let size = 0;
     cpSync(source, got, { recursive: true, filter: (f) => { const s = lstatSync(f); if (/(?:^|\/)(?:\.git|node_modules)$/.test(f.slice(source.length))) return false; if (f !== source && !s.isDirectory() && !s.isFile()) return false; size += s.size; if (size > 20e6) throw new Error('A plugin is at most 20 MB'); return true; } });
     const { name } = parse(got), to = join(DIR, name);
