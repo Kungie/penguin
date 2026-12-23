@@ -1,8 +1,8 @@
 // /tasks: commands that keep running while the work goes on, such as a dev server.
 import { spawn, type ChildProcess } from 'node:child_process';
 import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent';
-import { getShellConfig } from '@earendil-works/pi-coding-agent';
 import { ask } from '../ask.ts';
+import { canBox, hint, REACH, reachOf, shellFor, type Reach } from './box.ts';
 import { ago } from './rewind.ts';
 
 type Task = { id: number; command: string; child: ChildProcess; output: string; started: number; code?: number | string };
@@ -12,9 +12,9 @@ export class Tasks {
   #all = new Map<number, Task>();
   #next = 1;
 
-  start(command: string, cwd: string): Task {
-    const { shell, args } = getShellConfig();
-    const child = spawn(shell, [...args, command], { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  start(command: string, cwd: string, reach: Reach = 'folder'): Task {
+    const { bin, args, env } = shellFor(command, cwd, reach);
+    const child = spawn(bin, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     const task: Task = { id: this.#next++, command, child, output: '', started: Date.now() };
     const add = (data: Buffer) => { task.output = (task.output + data.toString('utf8')).slice(-KEEP); };
     child.stdout!.on('data', add); child.stderr!.on('data', add);
@@ -49,13 +49,13 @@ export function tasks(pi: ExtensionAPI) {
     label: 'task',
     description: 'Run a shell command in the background, for servers, watchers and long jobs. "start" returns an id at once; "read" gives the newest output; "stop" ends it. Background tasks end when Waddle closes.',
     promptSnippet: 'Run, read and stop background commands',
-    parameters: { type: 'object', properties: { action: { type: 'string', enum: ['start', 'read', 'stop'] }, command: { type: 'string', description: 'For start' }, id: { type: 'integer', description: 'For read and stop' } }, required: ['action'] } as any,
+    parameters: { type: 'object', properties: { action: { type: 'string', enum: ['start', 'read', 'stop'] }, command: { type: 'string', description: 'For start' }, id: { type: 'integer', description: 'For read and stop' }, ...(canBox && REACH) }, required: ['action'] } as any,
     async execute(_id, params: any, _signal, _update, ctx) {
       if (params.action === 'start') {
         if (!params.command) throw new Error('start needs a command');
-        const task = all.start(params.command, ctx.cwd);
+        const task = all.start(params.command, ctx.cwd, reachOf(params));
         await new Promise((r) => setTimeout(r, 800));
-        return text(`Task ${task.id}: ${status(task)}\n${task.output}`);
+        return text(`Task ${task.id}: ${status(task)}\n${task.output}${hint(task.output, reachOf(params))}`);
       }
       const task = all.get(params.id);
       if (!task) throw new Error(`No task ${params.id}`);

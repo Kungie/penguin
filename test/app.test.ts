@@ -1,7 +1,7 @@
 // The app's server, driven the way its window drives it, and two Waddles sharing a session.
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -201,6 +201,22 @@ test('a message, a question, a change, a rewind', async () => {
   await p.call('saveNote', { room, title: 'core', text: 'Always use tabs' });
   await p.turn(room, 'hi');
   assert.match(cloud.seen.at(-1)!, /Always use tabs/, 'core.md goes along');
+  cloud.close();
+});
+
+test('auto mode: a command stays in the folder, the network is a question, and an edit brings its errors, masked', { skip: process.platform !== 'darwin' && 'only macOS has the sandbox' }, async () => {
+  const mail = (b: any) => all(b).match(/⟦EMAIL·\d+⟧/)![0], steps: ((b: any) => Reply)[] = [
+    () => ({ tool: 'bash', args: { command: 'echo in > in.txt; echo out > ../out.txt' } }), () => ({ tool: 'bash', args: { command: 'echo online', reach: 'network' } }),
+    (b) => ({ tool: 'write', args: { path: 'a.ts', content: `export const to: 'nobody' = '${mail(b)}';\n` } }), () => 'Done.'];
+  const cloud = await fakeServer((b, n) => steps[n - 1]!(b)), p = await waddle('boxed', cloud.port), { meta: { id: room } } = await p.call('new', { cwd: p.cwd });
+  mkdirSync(join(p.cwd, 'node_modules')); symlinkSync(fileURLToPath(new URL('../node_modules/typescript', import.meta.url)), join(p.cwd, 'node_modules/typescript'));
+  await p.call('model', { room, provider: 'fake', id: 'fake' }); await p.call('mode', { room, mode: 'auto' }); await p.call('send', { room, text: `Write to ${EMAIL}` });
+  const ask = await p.until('a question', () => p.metas.get(room)?.ask); assert.deepEqual([ask.title, ask.body], ['Run on the network', 'echo online']);
+  assert.ok(existsSync(join(p.cwd, 'in.txt')) && !existsSync(join(p.cwd, '../out.txt')), 'the first one ran without a question, in the folder only');
+  await p.call('answer', { room, id: ask.id, at: 0 }); await p.quiet(room);
+  assert.match(cloud.seen[0]!, /Commands run in a sandbox/); assert.match(cloud.seen[1]!, /Operation not permitted[^]*reach \\"network\\" or \\"mac\\"/); assert.match(cloud.seen[2]!, /online/);
+  assert.match(cloud.seen[3]!, /TypeScript finds 1 error after this edit:\\na\.ts:1:14 Type '\\"⟦EMAIL·\d+⟧\\"' is not assignable/); assert.ok(cloud.seen.every((r) => !r.includes(EMAIL)));
+  const row = p.texts(room).find((i) => i.tool === 'write'); assert.deepEqual([row.state, row.faults], ['ok', 1]);
   cloud.close();
 });
 

@@ -103,7 +103,7 @@ Code: comment `dim`, string `local`, number `cloud`, keyword `violet`, type `ros
 
 **Grey hint.** The empty composer holds one grey line: what you will probably write next, if something points to it (changes, failed tests, a question), or else `/ for commands, @ for files`. Tab takes a guess. Rules on this machine decide it, no model is asked.
 
-**Tool call.** One line in `dim`: a square, the tool, its target, and at the right what came of it (`+3 −1`, `12 lines`, `failed`). While it runs it is `ink` and breathes. When it is done the row stays `dim` and only its square tells how it went: `local` as expected, `cloud` when something is missing or was cut short, `rose` failed. Output opens below it. Diffs are in the code font: added lines with a 2 px `local` line and `+`, removed ones at half strength with `rose` and `-`. They stay folded; a click opens them.
+**Tool call.** One line in `dim`: a square, the tool, its target, and at the right what came of it (`+3 −1`, `+3 −1  2 errors`, `12 lines`, `failed`). While it runs it is `ink` and breathes. When it is done the row stays `dim` and only its square tells how it went: `local` as expected, `cloud` when something is missing or was cut short, `rose` failed. Output opens below it. Diffs are in the code font: added lines with a 2 px `local` line and `+`, removed ones at half strength with `rose` and `-`. They stay folded; a click opens them. What the check of the code found after an edit stands under its diff as plain output.
 
 **Picture and paper.** What the agent looked at or made, a screenshot, a picture, a PDF, stands in the conversation as a square-cornered picture at most 320 px wide, or as one row with its name. A click opens it at the right.
 

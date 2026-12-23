@@ -28,7 +28,7 @@ const lines = (t) => (t ? t.replace(/\n$/, '').split('\n').length : 0);
 function came(i, body) {
   if (i.state === 'run') return ['ink', ''];
   if (i.state === 'error') return i.out === 'Stopped' || /aborted$/.test(i.out) ? ['cloud', 'stopped'] : /timed out after/.test(i.out) ? ['cloud', 'timed out'] : ['rose', 'failed'];
-  if (body) { const n = (c) => body.querySelectorAll(c).length, plus = n('.add'), minus = n('.cut2'); return ['local', own([plus && `+${plus}`, minus && `−${minus}`].filter(Boolean).join(' ') || '0')]; }
+  if (body) { const n = (c) => body.querySelectorAll(c).length, plus = n('.add'), minus = n('.cut2'), sum = own([plus && `+${plus}`, minus && `−${minus}`].filter(Boolean).join(' ') || '0'); return i.faults ? ['cloud', [sum, own('\u00a0\u00a0'), i.faults === 1 ? '1 error' : `${i.faults} errors`]] : ['local', sum]; }
   if (i.tool === 'terminal' && /^The user did not run it/.test(i.out)) return ['cloud', 'not run'];
   { const c = i.tool === 'terminal' && /Ended with exit code (\d+)$/.exec(i.out); if (c) return c[1] === '0' ? ['local', 'done'] : ['rose', own(`exit code ${c[1]}`)]; }
   if (/^(grep|find|ls)$/.test(i.tool) && (!i.out.trim() || /^(No \w+ found|\(empty)/.test(i.out))) return ['cloud', 'nothing found'];
@@ -73,7 +73,8 @@ function call(i) {
 function plainCall(i) {
   const body = i.tool === 'edit' ? diff(edits(i.input.edits ?? [])) : i.tool === 'write' ? diff((i.input.content ?? '').replace(/\n$/, '').split('\n').map((l) => `+ ${l}`).join('\n')) : null;
   const more = i.tool === 'bash' && i.input.command?.includes('\n') ? code(i.input.command) : null;
-  const text = body ? (i.state === 'error' ? i.out : '') : i.out;
+  // The errors a check found stand under the change.
+  const text = body ? (i.state === 'error' ? i.out : i.faults ? /^.+ finds \d+ errors? after this edit:\n[^]*/m.exec(i.out)?.[0] ?? '' : '') : i.out;
   const [tone, word] = came(i, body);
   const el = h(`details.call.item.${i.state}`, { open: tone === 'rose' }, h('summary', sq(tone), h('b', own(i.tool.replace(/^mcp__(.+?)__/, '$1 '))), h('span.cut', { title: i.on }, own(i.on)), h('small', { c: tone }, word)));
   let drawn = false;

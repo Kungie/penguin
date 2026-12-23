@@ -919,5 +919,17 @@
 "Waddle {0} is ready": "Waddle {0} hazır",
 "Waddle {0} is out": "Waddle {0} çıktı",
 "Later": "Sonra",
-"macOS did not let Waddle put {0} in place. Drag it in from the disk image": "macOS, Waddle'ın {0} sürümünü yerine koymasına izin vermedi. Disk görüntüsünden sürükle"
+"macOS did not let Waddle put {0} in place. Drag it in from the disk image": "macOS, Waddle'ın {0} sürümünü yerine koymasına izin vermedi. Disk görüntüsünden sürükle",
+"Sandbox for commands": "Komutlar için sandbox",
+"They write only in the folder and have no network": "Yalnız klasöre yazar, ağa çıkamazlar",
+"Commands on the network": "Ağa çıkan komutlar",
+"With the sandbox on": "Sandbox açıkken",
+"Check code after an edit": "Düzenlemeden sonra kodu denetle",
+"The agent sees the errors at once. The language server of the project ends after two minutes": "Ajan hataları hemen görür. Projenin dil sunucusu iki dakika sonra kapanır",
+"Run on the network": "Ağa çıkarak çalıştır",
+"Run outside the sandbox": "Sandbox dışında çalıştır",
+"Run a command that holds private data, on the network": "Kişisel veri içeren bir komutu ağa çıkarak çalıştır",
+"Run a command that holds private data, outside the sandbox": "Kişisel veri içeren bir komutu sandbox dışında çalıştır",
+"1 error": "1 hata",
+"{0} errors": "{0} hata"
 }

@@ -40,6 +40,12 @@ export const SPEC: Spec[] = [
   { key: 'may.outside', page: 'permissions', group: 'Files', label: 'Read outside the folder', kind: 'choice', options: ASK_OFF, def: 'ask' },
   { key: 'may.edit', page: 'permissions', group: 'Files', label: 'Change files in the folder', help: 'In ask mode', kind: 'choice', options: ASK, def: 'ask' },
   { key: 'may.run', page: 'permissions', group: 'Computer', label: 'Run commands', help: 'In ask mode', kind: 'choice', options: ASK_OFF, def: 'ask' },
+  // Only macOS has the sandbox, see features/box.ts.
+  ...(process.platform === 'darwin' ? [
+    { key: 'box', page: 'permissions', group: 'Computer', label: 'Sandbox for commands', help: 'They write only in the folder and have no network', kind: 'switch', def: true },
+    { key: 'check', page: 'general', label: 'Check code after an edit', help: 'The agent sees the errors at once. The language server of the project ends after two minutes', kind: 'switch', def: true },
+    { key: 'may.net', page: 'permissions', group: 'Computer', label: 'Commands on the network', help: 'With the sandbox on', kind: 'choice', options: ASK_OFF, def: 'ask' },
+  ] satisfies Spec[] : []),
   { key: 'may.computer', page: 'permissions', group: 'Computer', label: 'See and use the screen', help: 'Asks before every step', kind: 'choice', options: c('ask:Ask', 'off:Off'), def: 'off' },
   { key: 'may.phone', page: 'permissions', group: 'Computer', label: 'Use a phone or simulator', help: 'Asks until you allow it for the session', kind: 'choice', options: c('ask:Ask', 'off:Off'), def: 'ask' },
   { key: 'may.web', page: 'permissions', group: 'Outside', label: 'Open web pages', kind: 'choice', options: ASK_OFF, def: 'ask' },

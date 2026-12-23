@@ -919,5 +919,17 @@
 "Waddle {0} is ready": "Waddle {0}の準備ができました",
 "Waddle {0} is out": "Waddle {0}が出ました",
 "Later": "あとで",
-"macOS did not let Waddle put {0} in place. Drag it in from the disk image": "macOSがWaddle {0}の置き換えを許可しませんでした。ディスクイメージからドラッグしてください"
+"macOS did not let Waddle put {0} in place. Drag it in from the disk image": "macOSがWaddle {0}の置き換えを許可しませんでした。ディスクイメージからドラッグしてください",
+"Sandbox for commands": "コマンドのサンドボックス",
+"They write only in the folder and have no network": "フォルダ内にのみ書き込み、ネットワークは使えません",
+"Commands on the network": "ネットワークを使うコマンド",
+"With the sandbox on": "サンドボックスがオンのとき",
+"Check code after an edit": "編集後にコードを確認",
+"The agent sees the errors at once. The language server of the project ends after two minutes": "エージェントはエラーをすぐに見られます。プロジェクトの言語サーバーは2分後に終了します",
+"Run on the network": "ネットワークを使って実行",
+"Run outside the sandbox": "サンドボックスの外で実行",
+"Run a command that holds private data, on the network": "個人データを含むコマンドをネットワークを使って実行",
+"Run a command that holds private data, outside the sandbox": "個人データを含むコマンドをサンドボックスの外で実行",
+"1 error": "エラー1件",
+"{0} errors": "エラー{0}件"
 }

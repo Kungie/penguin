@@ -919,5 +919,17 @@
 "Waddle {0} is ready": "Waddle {0} 준비됨",
 "Waddle {0} is out": "Waddle {0} 출시",
 "Later": "나중에",
-"macOS did not let Waddle put {0} in place. Drag it in from the disk image": "macOS가 Waddle {0} 교체를 허용하지 않았습니다. 디스크 이미지에서 끌어다 놓으세요"
+"macOS did not let Waddle put {0} in place. Drag it in from the disk image": "macOS가 Waddle {0} 교체를 허용하지 않았습니다. 디스크 이미지에서 끌어다 놓으세요",
+"Sandbox for commands": "명령용 샌드박스",
+"They write only in the folder and have no network": "폴더 안에만 쓰고 네트워크를 쓸 수 없습니다",
+"Commands on the network": "네트워크를 쓰는 명령",
+"With the sandbox on": "샌드박스가 켜져 있을 때",
+"Check code after an edit": "편집 후 코드 검사",
+"The agent sees the errors at once. The language server of the project ends after two minutes": "에이전트가 오류를 바로 봅니다. 프로젝트의 언어 서버는 2분 뒤 종료됩니다",
+"Run on the network": "네트워크로 실행",
+"Run outside the sandbox": "샌드박스 밖에서 실행",
+"Run a command that holds private data, on the network": "개인 데이터가 든 명령을 네트워크로 실행",
+"Run a command that holds private data, outside the sandbox": "개인 데이터가 든 명령을 샌드박스 밖에서 실행",
+"1 error": "오류 1개",
+"{0} errors": "오류 {0}개"
 }

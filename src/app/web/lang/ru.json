@@ -919,5 +919,17 @@
 "Waddle {0} is ready": "Waddle {0} готов",
 "Waddle {0} is out": "Вышел Waddle {0}",
 "Later": "Позже",
-"macOS did not let Waddle put {0} in place. Drag it in from the disk image": "macOS не дала Waddle установить {0}. Перетащите его из образа диска"
+"macOS did not let Waddle put {0} in place. Drag it in from the disk image": "macOS не дала Waddle установить {0}. Перетащите его из образа диска",
+"Sandbox for commands": "Песочница для команд",
+"They write only in the folder and have no network": "Пишут только в папку и не имеют сети",
+"Commands on the network": "Команды с доступом к сети",
+"With the sandbox on": "При включённой песочнице",
+"Check code after an edit": "Проверять код после правки",
+"The agent sees the errors at once. The language server of the project ends after two minutes": "Агент сразу видит ошибки. Языковой сервер проекта завершается через две минуты",
+"Run on the network": "Выполнить с доступом к сети",
+"Run outside the sandbox": "Выполнить вне песочницы",
+"Run a command that holds private data, on the network": "Выполнить с доступом к сети команду с личными данными",
+"Run a command that holds private data, outside the sandbox": "Выполнить вне песочницы команду с личными данными",
+"1 error": "1 ошибка",
+"{0} errors": "Ошибок: {0}"
 }

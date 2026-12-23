@@ -919,5 +919,17 @@
 "Waddle {0} is ready": "Waddle {0} 已就绪",
 "Waddle {0} is out": "Waddle {0} 已发布",
 "Later": "稍后",
-"macOS did not let Waddle put {0} in place. Drag it in from the disk image": "macOS 不允许 Waddle 安装 {0}。请从磁盘映像拖入"
+"macOS did not let Waddle put {0} in place. Drag it in from the disk image": "macOS 不允许 Waddle 安装 {0}。请从磁盘映像拖入",
+"Sandbox for commands": "命令沙盒",
+"They write only in the folder and have no network": "只能写入该文件夹，且没有网络",
+"Commands on the network": "使用网络的命令",
+"With the sandbox on": "沙盒开启时",
+"Check code after an edit": "编辑后检查代码",
+"The agent sees the errors at once. The language server of the project ends after two minutes": "智能体会立即看到错误。项目的语言服务器在两分钟后结束",
+"Run on the network": "使用网络运行",
+"Run outside the sandbox": "在沙盒外运行",
+"Run a command that holds private data, on the network": "使用网络运行包含私人数据的命令",
+"Run a command that holds private data, outside the sandbox": "在沙盒外运行包含私人数据的命令",
+"1 error": "1 个错误",
+"{0} errors": "{0} 个错误"
 }

@@ -5,6 +5,8 @@ import { truncateToWidth, visibleWidth } from '@earendil-works/pi-tui';
 import { huddle } from './context/huddle.ts';
 import { rookery } from './context/rookery.ts';
 import { agents } from './features/agents.ts';
+import { box } from './features/box.ts';
+import { checks } from './features/check.ts';
 import { computer } from './features/computer.ts';
 import { phone } from './features/phone.ts';
 import { web } from './features/fetch.ts';
@@ -38,7 +40,7 @@ const UPLOADS = /^\/(share|bug)(\s|$)/;
 /** What every session has, an agent's too. */
 function base(pi: ExtensionAPI) {
   install();
-  gate(pi); runHooks(pi); rookery(pi); huddle(pi); search(pi); web(pi); usage(pi);
+  gate(pi); box(pi); runHooks(pi); checks(pi); rookery(pi); huddle(pi); search(pi); web(pi); usage(pi);
 
   pi.on('before_agent_start', (event) => {
     const parts = (event.systemPromptOptions.sections ??= {});

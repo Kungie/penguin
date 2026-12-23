@@ -8,6 +8,7 @@ import { ask, canAsk } from '../ask.ts';
 import { vault } from '../membrane/guard.ts';
 import { get } from '../settings.ts';
 import { HOME, idOf, modeOf, state, type Mode } from '../state.ts';
+import { boxed, reachOf } from './box.ts';
 
 const READS = new Set(['read', 'grep', 'find', 'ls']);
 const WRITES = new Set(['edit', 'write']);
@@ -99,10 +100,15 @@ export function judge(tool: string, input: Record<string, any>, cwd: string, mod
     const command = String(input.command ?? ''), may = get('may.run');
     if (mode === 'plan') return no('Plan mode: commands wait until the plan is approved');
     if (may === 'off') return no('Commands are off in settings');
+    // Where the sandbox is on, more than the folder is always a question of its own, in auto mode too.
+    const reach = boxed() ? reachOf(input) : 'folder', wide = reach !== 'folder', net = get('may.net');
+    if (reach === 'network' && net === 'off') return no('Commands on the network are off in settings');
     const secret = vault.holds(command) || /auth\.json|\.(?:waddle|penguin)\b/i.test(command) || flat(command).includes(flat(HOME));
     const looks = LOOKS.test(command.trim()) && !/(?:^|[ /])\.\.(?:\/|$)| \//.test(command);
-    if (!secret && (mode === 'auto' || may === 'allow' || looks || allowed.has(`run ${command}`))) return yes;
-    return { do: 'ask', title: secret ? 'Run a command that holds private data' : tool === 'task' ? 'Run in the background' : 'Run', body: command, always: secret ? undefined : `run ${command}`, note: 'this exact command' };
+    const key = `${wide ? reach : 'run'} ${command}`;
+    if (!secret && (allowed.has(key) || (wide ? reach === 'network' && net === 'allow' && (mode === 'auto' || may === 'allow') : mode === 'auto' || may === 'allow' || looks))) return yes;
+    const title = reach === 'mac' ? (secret ? 'Run a command that holds private data, outside the sandbox' : 'Run outside the sandbox') : reach === 'network' ? (secret ? 'Run a command that holds private data, on the network' : 'Run on the network') : secret ? 'Run a command that holds private data' : tool === 'task' ? 'Run in the background' : 'Run';
+    return { do: 'ask', title, body: command, always: secret ? undefined : key, note: 'this exact command' };
   }
 
   if (tool === 'fetch') {
@@ -123,9 +129,10 @@ export function judge(tool: string, input: Record<string, any>, cwd: string, mod
     if (may === 'off') return no('Commands are off in settings');
     // The user presses the button, or does not.
     if (action === 'ask') return yes;
-    if (action === 'open') return judge('bash', input, cwd, mode, allowed, theirs);
+    // A terminal is yours, so it has no sandbox.
+    if (action === 'open') return judge('bash', { command: input.command, reach: 'mac' }, cwd, mode, allowed, theirs);
     const words = String(input.text ?? ''), secret = vault.holds(words);
-    if (!secret && (mode === 'auto' || may === 'allow' || allowed.has(`type ${input.id}`))) return yes;
+    if (!secret && ((!boxed() && (mode === 'auto' || may === 'allow')) || allowed.has(`type ${input.id}`))) return yes;
     return { do: 'ask', title: secret ? 'Type private data into the terminal' : 'Type into the terminal', body: words, always: secret ? undefined : `type ${input.id}`, note: 'this terminal' };
   }
 

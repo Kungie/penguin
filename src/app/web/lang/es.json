@@ -919,5 +919,17 @@
 "Waddle {0} is ready": "Waddle {0} está listo",
 "Waddle {0} is out": "Ya salió Waddle {0}",
 "Later": "Más tarde",
-"macOS did not let Waddle put {0} in place. Drag it in from the disk image": "macOS no dejó que Waddle instalara {0}. Arrástralo desde la imagen de disco"
+"macOS did not let Waddle put {0} in place. Drag it in from the disk image": "macOS no dejó que Waddle instalara {0}. Arrástralo desde la imagen de disco",
+"Sandbox for commands": "Sandbox para comandos",
+"They write only in the folder and have no network": "Solo escriben en la carpeta y no tienen red",
+"Commands on the network": "Comandos con red",
+"With the sandbox on": "Con el sandbox activado",
+"Check code after an edit": "Revisar el código tras una edición",
+"The agent sees the errors at once. The language server of the project ends after two minutes": "El agente ve los errores al momento. El servidor de lenguaje del proyecto termina a los dos minutos",
+"Run on the network": "Ejecutar con red",
+"Run outside the sandbox": "Ejecutar fuera del sandbox",
+"Run a command that holds private data, on the network": "Ejecutar con red un comando con datos privados",
+"Run a command that holds private data, outside the sandbox": "Ejecutar fuera del sandbox un comando con datos privados",
+"1 error": "1 error",
+"{0} errors": "{0} errores"
 }
