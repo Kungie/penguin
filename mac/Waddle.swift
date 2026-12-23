@@ -137,11 +137,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     if working > 0, !quitting {
       let a = NSAlert(); a.messageText = working == 1 ? "An agent is still working" : "\(working) sessions are still working"; a.informativeText = "Quitting stops it. The conversation stays."
       a.addButton(withTitle: "Quit"); a.addButton(withTitle: "Cancel")
-      if a.runModal() != .alertFirstButtonReturn { again = false; return .terminateCancel }
+      if a.runModal() != .alertFirstButtonReturn { if again { screens.evaluateJavaScript("window.waddle?.stays()") }; again = false; return .terminateCancel }
     }
     quitting = true
     // Opens Waddle again when this one is gone, also if it has just been replaced by a newer one.
-    if again { let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; open \"$2\"", "sh", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath]; try? p.run() }
+    if again { let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.05; done; for n in 1 2 3 4 5 6 7 8 9 10; do open \"$2\" && exit; sleep 0.3; done", "sh", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath]; try? p.run() }
     guard let node, node.isRunning else { return .terminateNow }
     // Node ends when its input closes. After four seconds it is ended.
     try? input.fileHandleForWriting.close()
@@ -168,7 +168,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     case "theme": let t = m["theme"] as? String ?? "dark"; UserDefaults.standard.set(t, forKey: "theme"); dress(t)
     case "copy": NSPasteboard.general.clearContents(); NSPasteboard.general.setString(m["text"] as? String ?? "", forType: .string)
     case "log": FileHandle.standardError.write(Data("\(m["text"] as? String ?? "")\n".utf8))
-    case "restart": again = true; DispatchQueue.main.async { NSApp.terminate(nil) }
+    case "restart":
+      again = true
+      // Not from the main queue: quitting waits for an answer that comes through that same queue, and would wait forever.
+      RunLoop.main.perform(inModes: [.common]) { NSApp.terminate(nil) }
     case "busy": working = m["count"] as? Int ?? 0
     case "sound": if let s = m["data"] as? String, s.count < 200_000, let d = Data(base64Encoded: s), let sound = NSSound(data: d) { noot?.stop(); sound.volume = 0.5; noot = sound; sound.play() }
     case "attention": if !NSApp.isActive || !window.isKeyWindow { NSApp.requestUserAttention(.informationalRequest); NSApp.dockTile.badgeLabel = "1" }
@@ -221,7 +224,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     if p.frame.isEmpty { p.frame = NSRect(x: 0, y: 0, width: 1024, height: 768) }
     switch what {
     case "run":
-      p.callAsyncJavaScript(m["script"] as? String ?? "", arguments: ["what": m["what"] ?? NSNull()], in: nil, in: .world(name: "waddle")) { done in
+      p.callAsyncJavaScript(m["script"] as? String ?? "", arguments: ["what": m["ask"] ?? NSNull()], in: nil, in: .world(name: "waddle")) { done in
         switch done { case .success(let v): reply(v, nil); case .failure(let e): reply(nil, e.localizedDescription) }
       }
     case "picture":

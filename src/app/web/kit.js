@@ -104,7 +104,7 @@ export async function listen(on, again) {
 // The Mac window, when there is one. It answers with a promise.
 const mac = window === top ? window.webkit?.messageHandlers?.waddle : undefined;
 export const isMac = !!mac;
-export const native = (what, more = {}) => (mac ? mac.postMessage({ what, ...more }) : Promise.resolve(null));
+export const native = (what, more = {}) => (mac ? mac.postMessage({ ...more, what }) : Promise.resolve(null));
 
 // Words for numbers.
 export const count = (n) => (n < 1000 ? `${Math.round(n)}` : n < 1e6 ? `${+(n / 1000).toFixed(n < 1e4 ? 1 : 0)}k` : `${+(n / 1e6).toFixed(1)}M`);

@@ -32,25 +32,27 @@ const offer = (version: string, app: string) => {
   release = { tag_name: `v${version}`, assets: [{ name: `Waddle-${process.arch}.zip`, digest: `sha256:${createHash('sha256').update(zip).digest('hex')}`, browser_download_url: `${base}/files/Waddle.zip` }] };
 };
 const versionOf = (app: string) => /String<\/key><string>([\d.]+)/.exec(readFileSync(join(app, 'Contents/Info.plist'), 'utf8'))?.[1];
-const setup = () => { const states: string[] = [], bundle = make(join(box, 'Applications'), '0.1.0'), dir = join(box, 'update'); asked = []; return { states, bundle, dir, u: new Updater(bundle, (x) => states.push(x.state), { latest: `${base}/latest`, files: `${base}/files/` }, '0.1.0', dir) }; };
+const setup = () => { const states: string[] = [], parts: number[] = [], bundle = make(join(box, 'Applications'), '0.1.0'), dir = join(box, 'update'); asked = []; return { states, parts, bundle, dir, u: new Updater(bundle, (x) => { states.push(x.state); if (x.part !== undefined) parts.push(x.part); }, { latest: `${base}/latest`, files: `${base}/files/` }, '0.1.0', dir) }; };
 
 before(async () => { box = mkdtempSync(join(homedir(), '.waddle-test-')); await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok)); base = `http://127.0.0.1:${(server.address() as any).port}`; });
 after(() => { server.close(); rmSync(box, { recursive: true, force: true }); rmSync(process.env.WADDLE_HOME!, { recursive: true, force: true }); });
 
 test('a new version is loaded, checked and put in place at the end', { skip }, async () => {
-  const { u, states, bundle, dir } = setup(); offer('0.2.0', make(join(box, 'new'), '0.2.0'));
+  const { u, states, parts, bundle, dir } = setup(); offer('0.2.0', make(join(box, 'new'), '0.2.0'));
   await u.check();
-  assert.deepEqual(states, ['checks', 'loads', 'ready']); assert.equal(versionOf(bundle), '0.1.0', 'nothing changes while Waddle runs');
+  assert.deepEqual(states.filter((s, i) => s !== states[i - 1]), ['checks', 'loads', 'opens', 'ready']); assert.equal(parts[0], 0); assert.equal(parts.at(-1), 100, 'the whole way is told'); assert.deepEqual(parts, [...parts].sort((a, b) => a - b)); assert.equal(versionOf(bundle), '0.1.0', 'nothing changes while Waddle runs');
   assert.ok(asked.every((a) => a.agent === 'Waddle'), 'GitHub is told nothing about this Mac');
   assert.equal(u.install(), true); assert.equal(versionOf(bundle), '0.2.0'); execFileSync('/usr/bin/codesign', ['--verify', '--strict', bundle]);
   assert.equal(u.install(), false, 'only once');
-  new Updater(bundle, () => {}, undefined, '0.2.0', dir); assert.ok(!existsSync(dir), 'the old app is gone after the next start');
+  await new Updater(bundle, () => {}, undefined, '0.2.0', dir).cleared; assert.ok(!existsSync(dir), 'the old app is gone after the next start');
 });
 
 test('the old app comes back when the new one cannot be moved in', { skip }, async () => {
   const { u, bundle, dir } = setup(); offer('0.2.0', make(join(box, 'new'), '0.2.0')); await u.check();
   rmSync(join(dir, 'new'), { recursive: true });
   assert.equal(u.install(), false); assert.equal(versionOf(bundle), '0.1.0');
+  const next = new Updater(bundle, () => {}, undefined, '0.1.0', dir); assert.equal(next.now.state, 'failed'); assert.equal(next.now.next, '0.2.0'); assert.match(next.now.text!, /disk image/);
+  await next.cleared; assert.equal(new Updater(bundle, () => {}, undefined, '0.1.0', dir).now.state, 'none', 'it is said once');
 });
 
 test('the same version and an older one are left alone', { skip }, async () => {

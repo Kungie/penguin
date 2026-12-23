@@ -13,9 +13,15 @@ export const talk = h('div.talk');
 const list = h('div'), live = h('div'), waits = h('div'), pulse = h('div.pulse', { hidden: true, role: 'status' }, sq('ink'), h('span.cut'), h('span.dim'));
 let shown = null, nodes = new Map(), from = 0, stick = true;
 talk.append(list, live, waits, pulse);
-talk.onscroll = () => { stick = talk.scrollHeight - talk.scrollTop - talk.clientHeight < 60; $('.bar')?.classList.toggle('lined', talk.scrollTop > 8); };
+// Only you leave the end, with the wheel, the bar at the side or a selection. When the list above the composer takes room,
+// or parts are drawn anew and the height jumps, the conversation still follows.
+let was = 0, hand = 0;
+const byHand = (ms = 600) => { hand = performance.now() + ms; };
+talk.addEventListener('wheel', () => byHand(), { passive: true }); talk.addEventListener('touchmove', () => byHand(), { passive: true });
+talk.onpointerdown = (e) => { if (e.target === talk) byHand(20e3); }; talk.onpointermove = (e) => { if (e.buttons) byHand(); };
+talk.onscroll = () => { if (talk.scrollHeight - talk.scrollTop - talk.clientHeight < 60) stick = true; else if (talk.scrollTop < was - 1 && performance.now() < hand) stick = false; was = talk.scrollTop; $('.bar')?.classList.toggle('lined', talk.scrollTop > 8); };
 const settle = () => { if (stick) talk.scrollTop = talk.scrollHeight; };
-new ResizeObserver(settle).observe(talk);
+const sizes = new ResizeObserver(settle); for (const x of [talk, list, live, waits]) sizes.observe(x);
 
 const lines = (t) => (t ? t.replace(/\n$/, '').split('\n').length : 0);
 /** What came of a call, in two words, and the tone that says how it went: as expected, only in part, or not at all. */
@@ -94,11 +100,13 @@ function agent(i) {
   return el;
 }
 const opened = new Set();
+/** Markdown as it reads: without its marks. */
+const plain = (md) => md.replace(/^\s*```.*$/gm, '').replace(/^#{1,6}\s+/gm, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/(\*\*|__)(.+?)\1/g, '$2').replace(/`([^`\n]+)`/g, '$1').replace(/^(\s*)[*+] /gm, '$1- ');
 /** Under a message, on hover: copy it, or answer it. What you have selected in it goes first. */
 function acts(i) {
   const words = () => { const s = getSelection(), text = String(s).trim(); return text && el.parentNode?.contains(s.anchorNode) ? text : i.text; };
   const again = h('button.tool.small', { title: 'Copy', 'aria-label': 'Copy', onclick: () => { void copy(words()); again.replaceChildren(line('check', 14)); setTimeout(() => again.replaceChildren(line('copy', 14)), 1200); } }, line('copy', 14));
-  const el = h('div.acts', again, h('button.tool.small', { title: 'Reply', 'aria-label': 'Reply', onclick: () => tell('reply', words()) }, line('reply', 14)));
+  const el = h('div.acts', again, h('button.tool.small', { title: 'Reply', 'aria-label': 'Reply', onclick: () => { const w = words(); tell('reply', w === i.text && i.kind !== 'you' ? plain(w) : w); } }, line('reply', 14)));
   return el;
 }
 /** What you said. The part you answered stands above it. */

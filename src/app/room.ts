@@ -17,7 +17,7 @@ import { isLocal } from '../membrane/guard.ts';
 import { familyName, get } from '../settings.ts';
 import { agentic, HOME, modeOf, type Mode } from '../state.ts';
 import { left } from '../usage.ts';
-import { allItems, blocks, entryItems, type Item } from './items.ts';
+import { allItems, blocks, entryItems, short, type Item } from './items.ts';
 
 export const agentDir = join(HOME, 'agent');
 export type Ask = { id: number; title: string; body: string; diff: boolean; rows: { name: string; note?: string; key?: string }[]; many?: boolean; words?: boolean; step?: [number, number] };
@@ -152,7 +152,7 @@ export class Room {
   /** Sends the state soon, many changes at once. */
   touch() { this.#timer ??= setTimeout(() => { this.#timer = undefined; this.#emit({ type: 'meta', room: this.id, meta: this.meta() }); }, 30); }
 
-  title() { const first = [...this.items.values()].find((i) => i.kind === 'you'); return this.session.sessionName ?? (first?.kind === 'you' ? first.text.trim().split('\n')[0]!.slice(0, 60) : ''); }
+  title() { const first = [...this.items.values()].find((i) => i.kind === 'you'); return this.session.sessionName ?? (first?.kind === 'you' ? short(first.text) : ''); }
   meta(): Meta {
     const m = this.session.model, known = m && (m.provider as string) !== 'unknown' ? m : undefined, use = this.session.getContextUsage();
     return {

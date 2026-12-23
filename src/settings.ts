@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { HOME } from './state.ts';
 
 type Choice = { value: string; label: string };
-export type Spec = { key: string; page: string; group?: string; label: string; help?: string; kind: 'choice' | 'switch' | 'text' | 'number' | 'order'; options?: Choice[]; def: string | boolean | number; min?: number; max?: number };
+export type Spec = { key: string; page: string; group?: string; label: string; help?: string; kind: 'choice' | 'switch' | 'text' | 'number' | 'order'; options?: Choice[]; def: string | boolean | number; min?: number; max?: number; /** A choice that also takes a whole number of your own, from min to max. */ own?: string };
 
 const c = (...pairs: string[]): Choice[] => pairs.map((p) => { const [value, label] = p.split(':'); return { value: value!, label: label ?? value! }; });
 const ASK = c('ask:Ask', 'allow:Allow'), ASK_OFF = c('ask:Ask', 'allow:Allow', 'off:Off');
@@ -61,7 +61,7 @@ export const SPEC: Spec[] = [
 
   { key: 'huddle.view', page: 'context', label: 'Context is drawn as', kind: 'choice', options: c('arches:Arches', 'bar:Bar'), def: 'arches' },
   { key: 'huddle.fold', page: 'context', label: 'Fold old tool output from', help: 'Share of the context in use. Folded output can be read again', kind: 'number', def: 35, min: 5, max: 90 },
-  { key: 'huddle.auto', page: 'context', label: 'Compact on its own at', help: 'Share of the context in use. Older turns become a note', kind: 'choice', options: c('50:50%', '60:60%', '70:70%', '80:80%', '90:90%', 'off:Never'), def: '90' },
+  { key: 'huddle.auto', page: 'context', label: 'Compact on its own at', help: 'Share of the context in use. Older turns become a note', kind: 'choice', options: c('30:30%', '40:40%', '50:50%', '60:60%', '70:70%', '80:80%', '90:90%', 'off:Never'), def: '90', own: '%', min: 5, max: 95 },
   { key: 'huddle.near', page: 'context', label: 'Turns kept word for word', kind: 'number', def: 6, min: 2, max: 50 },
 
   { key: 'usage.unit', page: 'usage', label: 'Show', kind: 'choice', options: c('tokens:Tokens', 'price:Price'), def: 'tokens' },
@@ -87,7 +87,7 @@ function fits(spec: Spec, v: unknown) {
   if (spec.kind === 'switch') return typeof v === 'boolean';
   if (spec.kind === 'number') return typeof v === 'number' && Number.isFinite(v) && v >= spec.min! && v <= spec.max!;
   if (spec.kind === 'order') return typeof v === 'string' && orderOf(v).map((x) => x.id).sort().join() === spec.options!.map((o) => o.value).sort().join();
-  if (spec.kind === 'choice') return spec.options!.some((o) => o.value === v);
+  if (spec.kind === 'choice') return spec.options!.some((o) => o.value === v) || (!!spec.own && typeof v === 'string' && /^\d{1,3}$/.test(v) && String(+v) === v && +v >= spec.min! && +v <= spec.max!);
   return typeof v === 'string' && /^[^\x00-\x1f]{1,40}$/.test(v);
 }
 

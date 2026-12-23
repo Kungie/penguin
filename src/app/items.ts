@@ -9,6 +9,12 @@ export type Item =
   | { id: string; kind: 'tool'; tool: string; on: string; input: any; state: 'run' | 'ok' | 'error'; out: string; more?: boolean; part?: boolean; /** Pictures or PDFs belong to it, see pictures.ts. */ pics?: boolean }
   | { id: string; kind: 'note'; text: string; tone?: 'error' };
 
+/** The first line of a message as a title. A long one ends at a word. */
+export function short(text: string, most = 60) {
+  const line = text.trim().split('\n')[0]!; if (line.length <= most) return line;
+  const cut = line.slice(0, most), at = cut.lastIndexOf(' '); return `${(at > most / 2 ? cut.slice(0, at) : cut).trimEnd()} …`;
+}
+
 const OUT = 6000;
 const textOf = (c: any): string => (typeof c === 'string' ? c : Array.isArray(c) ? c.filter((b) => b.type === 'text').map((b) => b.text).join('\n') : '');
 const cut = (s: any, n: number) => (typeof s === 'string' && s.length > n ? `${s.slice(0, n)}…` : s);

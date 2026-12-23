@@ -6,7 +6,9 @@ import { egg } from './fx.js';
 
 const NOTE = { Cloud: 'Sent as written', Mask: 'Personal data stays here', Local: 'Nothing leaves this machine' };
 const THINKS = { off: 'No thinking', minimal: 'A glance', low: 'Quick', medium: 'Balanced', high: 'Careful', xhigh: 'Very careful', max: 'Everything it has', agentic: 'Works through agents' };
-const MODES = { ask: 'Asks before it changes anything', auto: 'Works without asking', plan: 'Plans first, changes nothing' };
+/** What the mode Ask means with your permissions: some things you may have allowed for good. */
+export function asksFirst(all = 'Asks before it changes anything') { const edit = S.settings['may.edit'] === 'allow', run = S.settings['may.run'] === 'allow'; return edit && run ? 'Edits and runs, as you allowed' : edit ? 'Edits, asks before commands' : run ? 'Runs commands, asks before edits' : all; }
+const MODES = { get ask() { return asksFirst(); }, auto: 'Works without asking', plan: 'Plans first, changes nothing' };
 
 const over = h('div'), notices = h('div');
 const text = h('textarea', { rows: 1, spellcheck: 'false', 'aria-label': 'Message' });
@@ -25,7 +27,7 @@ export function openList(list) { L = { at: 0, filter: '', ...list }; draw(); }
 export function closeList() { if (L) { L = null; draw(); } }
 const toggle = (id, open) => { if (L?.id === id) closeList(); else { open(); if (L) L.id = id; } text.focus(); };
 const rowsOf = () => { const q = L.filter.toLowerCase(); return q && !L.driven ? L.rows.filter((r) => `${r.name} ${r.note ?? ''} ${r.also ?? ''}`.toLowerCase().includes(q)) : L.rows; };
-const row = (r, at, i, pick, over) => h(`button.row${i === at ? '.on' : ''}`, { tabindex: -1, onclick: () => pick(i), onmousemove: () => over(i) }, h('span.name', r.icon, r.sq && sq(r.sq), h('span.cut', r.name)), h('span.cut', r.note ?? ''), r.key ? h('kbd', r.key) : h('span'));
+const row = (r, at, i, pick, over) => h(`button.row${i === at ? '.on' : ''}`, { tabindex: -1, onclick: () => pick(i), onmousemove: () => over(i) }, h(`span.name${r.note ? '' : '.alone'}`, r.icon, r.sq && sq(r.sq), h('span.cut', r.name)), r.note && h('span.cut', r.note), r.key ? h('kbd', r.key) : h('span'));
 
 function draw() {
   const a = meta()?.ask;
@@ -35,9 +37,9 @@ function draw() {
     const el = h('div.list', { role: 'listbox' }, (L.title || L.filter) && h('div.q', h('p', L.title ?? '', L.filter && !L.driven ? h('span.dim', `  ${L.filter}`) : null), L.body), rows.length ? rows.map((r, i) => row(r, L.at, i, pick, (n) => { if (L && L.at !== n) { L.at = n; mark(el, n); } })) : h('div.q.dim', L.empty ?? 'Nothing found'));
     swap(el, L.at);
   } else if (a?.rows) {
-    const el = h('div.list', { role: 'dialog', 'aria-label': a.title }, h('div.q', h('div.turn', h('p', own(a.title)), a.step && h('span.dim', `${a.step[0]} of ${a.step[1]}`), a.step?.[0] > 1 && h('button.link', { tabindex: -1, onclick: () => reply({ at: [], back: true }) }, 'Back')), a.body && h('div.body', a.diff ? diff(a.body) : a.body)), a.rows.map((r, i) => row(a.many ? { ...r, icon: h(`i.tickbox${asked.on.has(i) ? '.on' : ''}`) } : r, asked.at, i, answer, (n) => { if (asked && asked.at !== n) { asked.at = n; mark(el, n); } })), a.many && h('div.q.dim', 'Space ticks, Enter confirms', h('button.link', { tabindex: -1, onclick: confirm }, 'Done')));
+    const el = h('div.list.asks', { role: 'dialog', 'aria-label': a.title }, h('div.q', h('div.turn', h('p', own(a.title)), a.step && h('span.dim', `${a.step[0]} of ${a.step[1]}`), a.step?.[0] > 1 && h('button.link', { tabindex: -1, onclick: () => reply({ at: [], back: true }) }, 'Back')), a.body && h('div.body', a.diff ? diff(a.body) : a.body)), a.rows.map((r, i) => row(a.many ? { ...r, icon: h(`i.tickbox${asked.on.has(i) ? '.on' : ''}`) } : r, asked.at, i, answer, (n) => { if (asked && asked.at !== n) { asked.at = n; mark(el, n); } })), a.many && h('div.q.dim', 'Space ticks, Enter confirms', h('button.link', { tabindex: -1, onclick: confirm }, 'Done')));
     swap(el, asked.at);
-  } else if (a) swap(h('div.list', h('div.q.dim', `Waiting for the host: ${a.title}`)), 0);
+  } else if (a) swap(h('div.list.asks', h('div.q.dim', `Waiting for the host: ${a.title}`)), 0);
   else over.replaceChildren();
 }
 const mark = (el, n) => el.querySelectorAll('.row').forEach((r, i) => r.classList.toggle('on', i === n));
@@ -91,7 +93,8 @@ const stop = halt;
 /** Puts something above what you already wrote. */
 const before = (words) => { const old = text.value.trim(); setDraft(old ? `${words}\n\n${old}` : words); };
 on('take', before);
-on('reply', (words) => { const all = words.trim(), part = all.length > 700 ? `${all.slice(0, 700).trimEnd()} …` : all; before(`${part.split('\n').map((l) => `> ${l}`.trimEnd()).join('\n')}\n\n`); });
+// A long answer is quoted by its beginning: the agent knows the rest.
+on('reply', (words) => { const all = words.trim(), some = all.split('\n').filter((l) => l.trim()).slice(0, 4).join('\n'), part = some.length > 280 ? `${some.slice(0, 280).trimEnd()} …` : some.length < all.replace(/\n\s*\n/g, '\n').length ? `${some} …` : some; before(`${part.split('\n').map((l) => `> ${l}`.trimEnd()).join('\n')}\n\n`); });
 async function submit() {
   if (hearing !== null) void dictate();
   const r = room(), words = text.value.trim();
@@ -135,7 +138,7 @@ function guess() {
 let ghost = '';
 function hint() {
   const r = room(), m = r?.meta, v = r?.visit;
-  ghost = m?.busy || m?.ask ? '' : guess();
+  ghost = m?.busy || m?.ask ? '' : t(guess());
   text.placeholder = ghost || t(v ? (v.role === 'editor' ? 'Write to everyone here' : 'You read along') : m?.ask?.words ? 'Or answer in your own words' : m?.ask ? 'Or say what to do instead' : m?.busy ? 'Add something while it works' : '/ for commands, @ for files');
   tab.hidden = !ghost || !!text.value;
 }

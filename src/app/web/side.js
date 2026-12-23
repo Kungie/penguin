@@ -16,8 +16,7 @@ let opening = false;
 export const PANELS = { mine: 'Overview', context: 'Context', changes: 'Changes', files: 'Files', terminal: 'Terminal', browser: 'Browser', phone: 'Phone', github: 'GitHub', usage: 'Usage', people: 'People and agents', local: 'This machine', plugins: 'Plugins' };
 const tabs = h('div.tabs', { role: 'tablist' }, Object.entries(PANELS).map(([id, name]) => h('button.tool', { role: 'tab', title: name, 'aria-label': name, 'data-panel': id, onclick: () => tell('panel', id) }, line(id))));
 /** How full the context may get before older turns become a note. */
-const LIMITS = [['50', '50%'], ['60', '60%'], ['70', '70%'], ['80', '80%'], ['90', '90%'], ['off', 'Never']];
-const autoRow = () => !room()?.visit && h('div.kv', h('span.dim', 'Compact on its own at'), select(LIMITS, S.settings['huddle.auto'] ?? '90', (value) => { S.settings['huddle.auto'] = value; call('set', { key: 'huddle.auto', value }).catch(say); }));
+const autoRow = () => !room()?.visit && h('div.kv', h('span.dim', 'Compact on its own at'), ownPick(S.spec.find((s) => s.key === 'huddle.auto'), S.settings['huddle.auto'], (value) => { S.settings['huddle.auto'] = value; call('set', { key: 'huddle.auto', value }).catch(say); }));
 /** The line between two columns. Drag it, use the arrow keys, or double-click for the usual width. `way` is 1 where dragging right makes the column wider. */
 export function divider(name, way, now, set, usual) {
   const done = () => { document.documentElement.classList.remove('drags'); el.classList.remove('held'); void keepLayout(); refresh(); };
@@ -138,9 +137,9 @@ const draw = {
     if (!c) return put(nothing('Changes', 'This folder is not a git repository'));
     const plus = c.files.reduce((n, f) => n + f.plus, 0), minus = c.files.reduce((n, f) => n + f.minus, 0), touched = new Map(m.touches.map((t) => [t.file, t.who]));
     const go = h('button.btn.go', { onclick: () => sendMarks(r, told) }), rest = c.files.length > 0 ? [h('button.btn', { onclick: () => save(false) }, 'Commit'), h('button.btn', { onclick: () => save(true) }, 'Commit and push'), h('button.btn', { onclick: () => setDraft('Let Emperor review the changes in this folder.') }, 'Review')] : S.trees[m.cwd] ? [h('button.btn', { async onclick() { try { notice(`In ${await call('bring', { room: m.id })} now`, 'local'); } catch (e) { say(e); } } }, `Bring into ${base(ofProject(m.cwd))}`)] : [], bar = h('div.btns', go, rest);
-    const message = h('input.field', { placeholder: 'Message, or empty to let the agent commit', 'aria-label': 'Commit message', value: r.message ?? '', oninput() { r.message = message.value; sure = false; }, onkeydown(e) { if (e.key === 'Enter') void save(false); } }); let sure = false;
+    const message = h('input.field', { placeholder: 'Message, optional', title: 'Left empty, the agent writes it', 'aria-label': 'Commit message', value: r.message ?? '', oninput() { r.message = message.value; sure = false; }, onkeydown(e) { if (e.key === 'Enter') void save(false); } }); let sure = false;
     const save = async (push) => {
-      if (!message.value.trim()) return setDraft(`Commit these changes with a clear message${push ? ' and push' : ''}.`);
+      if (!message.value.trim()) return setDraft(t(`Commit these changes with a clear message${push ? ' and push' : ''}.`));
       for (const b of rest) b.disabled = true;
       try { const a = await call('commit', { room: m.id, message: message.value, push, sure }); if (a.keys) { sure = true; notice(`${a.keys === 1 ? 'A key is' : `${a.keys} keys are`} in these changes. Press again to commit anyway`, 'cloud'); } else { r.message = ''; notice(push ? `${a.done} committed and pushed` : `${a.done} committed`, 'local'); tell('look'); return refresh(); } } catch (e) { say(e); if (/^Committed/.test(e.message)) { r.message = ''; return refresh(); } }
       for (const b of rest) b.disabled = false;
@@ -231,6 +230,18 @@ let late = false;
 export const copy = (words) => (isMac ? native('copy', { text: words }) : navigator.clipboard.writeText(words));
 export const select = (options, value, done, more) => { const el = h('select', { ...more, onchange: () => done(el.value) }, options.map(([v, l]) => h('option', { value: v }, l))); el.value = value; return h('span.pick', { style: 'margin-left:auto' }, el); };
 
+/** A choice that also takes a number of your own. Your own opens a small field in its place: Enter keeps it, Escape does not. */
+export function ownPick(s, value, done) {
+  const box = h('span', { style: 'margin-left:auto' }), list = s.options.map((o) => [o.value, o.label]);
+  const draw = () => { const mine = !list.some(([v]) => v === value); fill(box, select([...list, ...(mine ? [[value, `${value}${s.own}`]] : []), ['own', 'Your own']], value, (v) => { if (v === 'own') return type(); value = v; done(v); }, { 'aria-label': s.label })); };
+  const type = () => {
+    let over = false; const end = (keep) => { if (over) return; over = true; const n = Math.round(+field.value); if (keep && field.value.trim() && Number.isFinite(n)) { value = String(Math.max(s.min, Math.min(s.max, n))); done(value); } draw(); };
+    const field = h('input.field', { type: 'number', min: s.min, max: s.max, value: /^\d+$/.test(value) ? value : '', 'aria-label': s.label, onblur: () => end(true), onkeydown(e) { e.stopPropagation(); if (e.key === 'Enter') end(true); if (e.key === 'Escape') end(false); } });
+    fill(box, h('span.ownfield', field, h('span.dim', s.own))); field.focus(); field.select();
+  };
+  draw(); return box;
+}
+
 // Usage: price by day, stacked by provider. Shown at the side and in settings.
 const ORDER = ['claude', 'gemini', 'chatgpt', 'other'], NAMES = { claude: 'Claude', gemini: 'Gemini', chatgpt: 'ChatGPT', other: 'Other' };
 let scope = 'all', unit = 'tokens', days = 30;
@@ -303,7 +314,7 @@ export function hideWeb() { if (isMac && visible) { visible = false; void native
 let source = '';
 export async function work(e) {
   if (!isMac) return;
-  const w = e.what, run = async (what) => JSON.parse(await native('web', { do: 'run', script: `return JSON.stringify((${source ||= (await (await fetch('hand.js')).text()).replace(/;\s*$/, '')})(what) ?? {})`, what })) ?? {};
+  const w = e.what, run = async (what) => JSON.parse(await native('web', { do: 'run', script: `return JSON.stringify((${source ||= (await (await fetch('hand.js')).text()).replace(/;\s*$/, '')})(what) ?? {})`, ask: what })) ?? {};
   const page = async () => { await native('web', { do: 'settle' }); return run({ do: 'read' }); };
   let result;
   try {
@@ -323,7 +334,7 @@ new ResizeObserver(() => { if (S.panel === 'browser') placeWeb(); }).observe(web
 
 const soon = { mine: 1, context: 1, people: 1 };
 let last = 0, wait = 0;
-on('meta', () => { if (!soon[S.panel] || (editing && S.panel === 'mine') || document.activeElement?.tagName === 'SELECT') return; clearTimeout(wait); const due = Math.max(0, 400 - (Date.now() - last)); wait = setTimeout(() => { last = Date.now(); if (soon[S.panel]) refresh(); }, due); });
+on('meta', () => { if (!soon[S.panel] || (editing && S.panel === 'mine') || /^(SELECT|INPUT)$/.test(document.activeElement?.tagName) && side.contains(document.activeElement)) return; clearTimeout(wait); const due = Math.max(0, 400 - (Date.now() - last)); wait = setTimeout(() => { last = Date.now(); if (soon[S.panel]) refresh(); }, due); });
 /** A tool may have changed files, so what the overview knows is old. */
 on('worked', () => { held.clear(); if (S.panel === 'mine' && !editing) { clearTimeout(wait); wait = setTimeout(refresh, 400); } });
 on('settled', () => { held.clear(); if (!/^(mine|changes|usage)$/.test(S.panel)) return; if (side.querySelector('textarea')) late = true; else refresh(); });

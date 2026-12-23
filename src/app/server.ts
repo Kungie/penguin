@@ -35,6 +35,7 @@ import { budget, clearUsage, summary } from '../usage.ts';
 import { lastProvider, look as search, type Place } from './find.ts';
 import { papers, readPaper, removePaper, trash, writePaper } from './papers.ts';
 import * as project from './project.ts';
+import { short } from './items.ts';
 import { agentDir, Room } from './room.ts';
 import { Schedule } from './schedule.ts';
 import { setDesk, plain, type Ran } from '../features/desk.ts';
@@ -52,6 +53,7 @@ const WEB = new URL('./web/', import.meta.url);
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
 const KEEP_OPEN = 4;
 /** What the overview on the right can hold. */
+const TONES = ['cloud', 'mask', 'local', 'violet', 'rose'];
 const WIDGETS = ['steps', 'context', 'limits', 'usage', 'changes', 'agents', 'people', 'schedule', 'local'];
 
 export async function serve(port = 0) {
@@ -160,7 +162,7 @@ export async function serve(port = 0) {
   const openOutside = (url: string) => { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) throw new Error('Only web addresses'); execFile('/usr/bin/open', [u.href], () => {}); };
 
   const STATE = join(HOME, 'app.json');
-  let kept: { seen: string[]; last?: string; folders: string[]; model?: { provider: string; id: string }; layout?: { mine: string[]; width: number; left: boolean; near: number; shut: string[] }; pinned: string[]; projects?: string[] } = { seen: [], folders: [], pinned: [] };
+  let kept: { seen: string[]; last?: string; folders: string[]; model?: { provider: string; id: string }; layout?: { mine: string[]; width: number; left: boolean; near: number; shut: string[] }; pinned: string[]; projects?: string[]; tones?: Record<string, string> } = { seen: [], folders: [], pinned: [] };
   try { kept = { ...kept, ...JSON.parse(readFileSync(STATE, 'utf8')) }; } catch { /* first start */ }
   chosen = kept.model;
   const keep = (o: Partial<typeof kept>) => { kept = { ...kept, ...o }; mkdirSync(HOME, { recursive: true, mode: 0o700 }); writeFileSync(STATE, JSON.stringify(kept), { mode: 0o600 }); };
@@ -197,7 +199,7 @@ export async function serve(port = 0) {
     return s;
   }
   const pin = (id: string, on: boolean) => keep({ pinned: [...(on ? [id] : []), ...kept.pinned.filter((p) => p !== id)].slice(0, 40) });
-  const titleOf = (s: { name?: string; firstMessage: string }) => s.name ?? s.firstMessage.replace(/^From [^\n]*:\n/, '').split('\n')[0]!.slice(0, 60);
+  const titleOf = (s: { name?: string; firstMessage: string }) => s.name ?? short(s.firstMessage.replace(/^From [^\n]*:\n/, ''));
   let places: Place[] = [], hunt = 0; const payers = new Map<string, { at: number; by?: Family }>();
 
   /** Hooks and servers are read when a session starts; the ones that rest start again. */
@@ -225,7 +227,7 @@ export async function serve(port = 0) {
   const door = new Door({ rooms, schedule, send, dir, list: sessions, tell: (r) => send({ type: 'room', ...whole(r) }), open: awake, start: (cwd) => { remember(cwd); return openRoom({ cwd }); } });
 
   const calls: Record<string, (a: any) => unknown> = {
-    async boot() { const has = tools(); return { phone: has.iphone || has.android, plugins: plugins(), trees: trees(), projects: await projects(), loose: LOOSE, spec: SPEC, settings: all(), level: state.level, seen: kept.seen, folders: kept.folders.filter(existsSync), last: kept.last && existsSync(kept.last) ? kept.last : null, home: homedir(), models: models(), limits: await limits(), levels: levels(), tasks: schedule.list, me: me.list(), inbox: inbox.list(), update: updates.now, layout: kept.layout ?? null, pinned: kept.pinned, sessions: await sessions(), rooms: [...rooms.values()].map(whole), visits: [...visits.values()].map((g) => ({ visit: g.visit, items: [...g.items.values()], live: g.live })) }; },
+    async boot() { const has = tools(); return { phone: has.iphone || has.android, plugins: plugins(), trees: trees(), projects: await projects(), tones: kept.tones ?? {}, loose: LOOSE, spec: SPEC, settings: all(), level: state.level, seen: kept.seen, folders: kept.folders.filter(existsSync), last: kept.last && existsSync(kept.last) ? kept.last : null, home: homedir(), models: models(), limits: await limits(), levels: levels(), tasks: schedule.list, me: me.list(), inbox: inbox.list(), update: updates.now, layout: kept.layout ?? null, pinned: kept.pinned, sessions: await sessions(), rooms: [...rooms.values()].map(whole), visits: [...visits.values()].map((g) => ({ visit: g.visit, items: [...g.items.values()], live: g.live })) }; },
     sessions,
     // A new search ends the one before it.
     search(a) { const mine = ++hunt; return search(String(a.q ?? '').slice(0, 200), places, () => mine === hunt); },
@@ -249,6 +251,8 @@ export async function serve(port = 0) {
       const name = String(a.name).trim().slice(0, 80), r = rooms.get(String(a.room)); if (!name) throw new Error('A session needs a name');
       if (r) { r.session.setSessionName(name); r.touch(); } else nameIt((await saved(a.room)).file, name);
     },
+    /** The color you gave a project. White takes it away. */
+    projectTone(a) { const { [String(a.cwd)]: _old, ...rest } = kept.tones ?? {}; keep({ tones: TONES.includes(a.tone) && kept.projects?.includes(a.cwd) ? { ...rest, [a.cwd]: a.tone } : rest }); return kept.tones; },
     async project(a) {
       const cwd = String(a.cwd), all = await projects(), at = a.on === true ? trees()[dir(cwd)]?.parent ?? dir(cwd) : cwd;
       keep({ projects: a.on === true ? (all.includes(at) ? all : [at, ...all]) : all.filter((p) => p !== at) }); if (a.on === true) remember(at);
@@ -378,7 +382,7 @@ export async function serve(port = 0) {
 
   // A new version, only for the installed app. Nothing leaves this Mac on its own while the level is Local.
   const bundle = process.env.WADDLE_BUNDLE; delete process.env.WADDLE_BUNDLE; // not for what the agent starts
-  const updates = new Updater(bundle, (update) => { send({ type: 'update', update }); if (update.state === 'ready') send({ type: 'notice', text: `Waddle ${update.next} is ready. It is put in place when you quit` }); });
+  const updates = new Updater(bundle, (update) => send({ type: 'update', update }));
   const lookNew = () => { if (get<boolean>('update') && state.level !== 'Local') { void updates.check(); if (bundle) void inbox.look(); } };
   const soon = setTimeout(lookNew, 20_000), daily = setInterval(lookNew, 24 * 3600_000); soon.unref(); daily.unref();
 

@@ -1,5 +1,5 @@
 // Puts the window together: sessions on the left, the conversation in the middle, one utility on the right.
-import { $, about, ago, base, call, clock, fill, h, isMac, line, listen, mark, native, only, onlyPanel, own, raw, spoken, steady } from './kit.js';
+import { $, about, ago, base, call, clock, fill, h, isMac, line, listen, mark, native, only, onlyPanel, own, raw, spoken, sq, steady, t } from './kit.js';
 import { asks, extreme, keep, loose, meta, ofProject, on, room, S, tell } from './state.js';
 import { addItems, beat, jump, reach, showLive, showTalk, showWaits, talk } from './talk.js';
 import { show as preview } from './files.js';
@@ -7,7 +7,7 @@ import { chooseFolder, heard, addFiles, addImages, buttons, closeList, dictate, 
 import { openPlug, plugged } from './plug.js';
 import { aimed, divider, keepLayout, PANELS, placeWeb, showSide, side, webMoved, wide as setWide, WIDGETS, work as webWork } from './side.js';
 import { againTerms, hearTerms, openTerm, showTerm } from './term.js';
-import { showPage, signIn } from './pages.js';
+import { restart, showPage, signIn, stays, TONES } from './pages.js';
 import { guide, guideKeys, guiding, setup } from './guide.js';
 import { konami, levelUp, peck, snow, still, sweep } from './fx.js';
 import { icon } from './species.js';
@@ -63,8 +63,9 @@ const OTHERS = 'others';
 function project(cwd, name, list, row) {
   const other = cwd === OTHERS, shut = other ? !S.shut.includes(OTHERS) : S.shut.includes(cwd), all = shut ? [] : list.slice(0, wide.has(cwd) ? 200 : 6), key = `project ${cwd}`, opened = menu?.key === key;
   const flip = () => { S.shut = S.shut.includes(cwd) ? S.shut.filter((f) => f !== cwd) : [...S.shut, cwd]; opening = shut ? cwd : ''; drawRooms(); opening = ''; [...rooms.querySelectorAll('.head > .room')].find((b) => b.dataset.cwd === cwd)?.focus({ preventScroll: true }); void keepLayout(); };
-  return h(`div.project${shut ? '.shut' : ''}${opening === cwd ? '.opens' : ''}`,
-    h(`div.head${opened ? '.opened' : ''}`, h(`button.room${other ? '.dim' : ''}`, { title: other ? null : cwd, 'data-cwd': cwd, 'aria-expanded': !shut, onclick: flip, oncontextmenu(e) { e.preventDefault(); if (!other) projectMenu(cwd, key); } }, line('next', 12), h('span.cut.grow', other ? name : own(name)), shut && loudest(list)),
+  const tone = S.tones[cwd];
+  return h(`div.project${shut ? '.shut' : ''}${opening === cwd ? '.opens' : ''}${tone ? '.toned' : ''}`, { c: tone },
+    h(`div.head${opened ? '.opened' : ''}`, h(`button.room${other ? '.dim' : ''}`, { title: other ? null : cwd, 'data-cwd': cwd, 'aria-expanded': !shut, onclick: flip, oncontextmenu(e) { e.preventDefault(); if (!other) projectMenu(cwd, key); } }, line('next', 12), tone && sq(tone), h('span.cut.grow', other ? name : own(name)), shut && loudest(list)),
       !other && h('button.add.second', { title: 'More', 'aria-label': 'More', 'aria-expanded': opened, onclick: () => projectMenu(cwd, key) }, line('more', 14)), !other && h('button.add', { title: 'New session here', 'aria-label': 'New session here', onclick: () => fresh(cwd) }, line('plus', 14))),
     opened && drawMenu(),
     !shut && h('div.kids', all.map((s) => row(s.id, s.title, s.meta, true, s.by, S.trees[s.cwd]?.branch ?? (other ? base(s.cwd) : ''))), list.length > all.length && h('button.room.dim', { onclick() { wide.add(cwd); drawRooms(); } }, `${list.length - all.length} more`)));
@@ -74,9 +75,10 @@ let menu = null;
 function openMenu(key, rows, title = '') { const same = menu?.key === key && !title; menu = same ? null : { key, rows: rows.filter(Boolean), title, at: 0 }; drawRooms(); rooms.querySelector('.menu')?.scrollIntoView({ block: 'nearest' }); }
 function closeMenu(back) { if (!menu) return; const id = menu.key; menu = null; drawRooms(); if (back) [...rooms.querySelectorAll('.room')].find((b) => id.endsWith(b.dataset.id ?? b.dataset.cwd))?.focus({ preventScroll: true }); }
 function drawMenu() {
+  const place = (b) => [...rooms.querySelectorAll('.menu button')].indexOf(b);
   const step = (by) => { const all = [...rooms.querySelectorAll('.menu button')]; menu.at = (menu.at + by + all.length) % all.length; all[menu.at]?.focus(); };
-  return h('div.menu', { role: 'menu', onkeydown(e) { const by = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (by) { e.preventDefault(); e.stopPropagation(); step(by); } } }, menu.title && h('p.cut', menu.title),
-    menu.rows.map((x, i) => h(`button${x.c ? '.loud' : ''}`, { role: 'menuitem', c: x.c, title: x.note, onfocus() { menu.at = i; }, onclick() { if (!x.stays) menu = null; if (!x.stays) drawRooms(); void x.run?.(); } }, h('span.cut', x.name))));
+  return h('div.menu', { role: 'menu', onkeydown(e) { const by = { ArrowDown: 1, ArrowUp: -1, ...(e.target.closest('.swatches') && { ArrowRight: 1, ArrowLeft: -1 }) }[e.key]; if (by) { e.preventDefault(); e.stopPropagation(); step(by); } } }, menu.title && h('p', menu.title),
+    menu.rows.map((x) => (x.pick ? h('div.swatches', { role: 'group', 'aria-label': x.name }, Object.entries(TONES).map(([id, name]) => h('button', { role: 'menuitemradio', 'aria-checked': (x.now ?? 'ink') === id, 'aria-label': name, title: name, onfocus() { menu.at = place(this); }, onclick: () => x.pick(id) }, h('i', { c: id === 'ink' ? 'dim' : id })))) : h(`button${x.c ? '.loud' : ''}`, { role: 'menuitem', c: x.c, title: x.note, onfocus() { menu.at = place(this); }, onclick() { if (!x.stays) menu = null; if (!x.stays) drawRooms(); void x.run?.(); } }, h('span.cut', x.name)))));
 }
 addEventListener('mousedown', (e) => { if (menu && !e.target.closest('.menu, .head.opened')) closeMenu(); });
 function projectMenu(cwd, key) {
@@ -84,6 +86,7 @@ function projectMenu(cwd, key) {
     { name: 'New session', run: () => fresh(cwd) },
     { name: 'New session on a branch', run: () => branch(cwd) },
     isMac && { name: 'Show in Finder', run: () => call('reveal', { path: cwd }).catch(say) },
+    { name: 'Color', now: S.tones[cwd], async pick(tone) { try { S.tones = await call('projectTone', { cwd, tone }); menu = null; drawRooms(); } catch (e) { say(e); } } },
     { name: 'Remove from the list', note: 'Its files and sessions stay', async run() { try { S.projects = await call('project', { cwd, on: false }); drawRooms(); } catch (e) { say(e); } } },
   ]);
 }
@@ -170,9 +173,11 @@ function show() { closeList(); showTalk(); showDock(); buttons(); drawBar(); dra
 on('wiped', (list) => { S.sessions = list; S.pinned = []; for (const [id, r] of S.rooms) if (!r.visit) S.rooms.delete(id); void fresh(undefined, true); });
 const refresh = async () => { S.sessions = await call('sessions').catch(() => S.sessions); drawRooms(); };
 /** The left side folds away. What was in its first row moves to the bar in the middle. */
-function setLeft() { app.classList.toggle('folded', !S.left); left.inert = !S.left; setTimeout(placeWeb, 280); }
-function openLeft(open) { if (only) return; S.left = open; setLeft(); void keepLayout(); }
-function openSide(open) { if (only) return; S.open = open; app.classList.toggle('closed', !open); sideBtn.classList.toggle('on', open); if (open) showSide(true); setTimeout(placeWeb, 280); placeWeb(); }
+function setLeft() { app.classList.toggle('folded', !S.left); left.inert = !S.left; placeNewer(); setTimeout(placeWeb, 280); }
+function openLeft(open) { if (only) return; S.left = open; gave = false; setLeft(); if (open && S.open && tight()) openSide(false); void keepLayout(); }
+/** Both sides open leave the conversation less than it needs. */
+const tight = () => innerWidth - S.near - S.width < 420; let gave = false;
+function openSide(open) { if (only) return; S.open = open; if (open && S.left && tight()) { S.left = false; gave = true; setLeft(); } else if (!open && gave) { S.left = true; gave = false; setLeft(); } app.classList.toggle('closed', !open); sideBtn.classList.toggle('on', open); if (open) showSide(true); setTimeout(placeWeb, 280); placeWeb(); }
 // A narrow window keeps the conversation. The right side comes back when there is room, if it was open.
 let narrow = false;
 addEventListener('resize', () => { const n = innerWidth < 1000; if (n === narrow) return; narrow = n; if (n && S.open) { openSide(false); squeezed = true; } else if (!n && squeezed) { openSide(true); squeezed = false; } });
@@ -182,6 +187,17 @@ let thin = false;
 const thinner = () => { const n = innerWidth < 640; if (n === thin || only) return; thin = n; if (n && S.left) { S.left = false; setLeft(); folded = true; } else if (!n && folded) { S.left = true; setLeft(); folded = false; } };
 let folded = false; addEventListener('resize', thinner);
 addEventListener('focus', () => looked());
+// A newer Waddle: a note above your profile at the bottom left, or above the composer while the left side is folded.
+const newer = h('div.newer', { role: 'status', hidden: true }); let put = '';
+function placeNewer() { if (only) return; if (S.left) left.querySelector('.foot').before(newer); else dock.prepend(newer); drawNewer(); }
+function drawNewer() {
+  const u = S.update, step = u && `${u.next} ${/^(ready|restarts)$/.test(u.state)}`, shows = !!u?.next && /^(loads|opens|ready|restarts|failed)$/.test(u.state) && put !== step && (S.left || !/^(loads|opens)$/.test(u.state)); newer.hidden = !shows; if (!shows) return;
+  const says = { loads: `Loading, ${u.part ?? 0}%`, opens: 'Checking the download', restarts: 'Restarting', failed: u.text }[u.state], later = h('button.btn', { onclick() { put = step; drawNewer(); } }, u.state === 'ready' ? 'Later' : 'Close');
+  if (newer.dataset.state === u.state && u.state === 'loads') { newer.children[1].textContent = t(says); newer.querySelector('.meter i').style.width = `${u.part ?? 0}%`; return; }
+  newer.dataset.state = u.state;
+  fill(newer, h('div', u.state === 'ready' ? `Waddle ${u.next} is ready` : `Waddle ${u.next} is out`), says && h('p', says), u.state === 'loads' && h('div.meter', h('i', { c: 'ink', style: `width:${u.part ?? 0}%` })), u.state === 'ready' && h('div.btns', h('button.btn.go', { onclick: restart }, 'Restart'), later), u.state === 'failed' && h('div.btns', h('button.btn.go', { onclick: () => call('outside', { url: 'https://github.com/Kungie/waddle/releases/latest' }).catch(say) }, 'Open'), later));
+}
+on('update', drawNewer);
 const asName = (id) => S.rooms.get(id)?.meta?.title ?? S.sessions.find((s) => s.id === id)?.title ?? '';
 /** What can be done with a session. */
 function options(id, key = id) {
@@ -340,13 +356,13 @@ on('panel-again', () => showSide(true)); on('plugins', () => showSide(true));
 // The empty top of the window moves it, as in every Mac app.
 addEventListener('mousedown', (e) => { if (isMac && e.button === 0 && e.clientY < 52 && !e.target.closest('button,input,a,select,.pane,.page nav,.page main > *,.card')) void native(e.detail === 2 ? 'zoom' : 'drag'); });
 // What the Mac window calls: a menu item, or a page change in the browser.
-window.waddle = { beside, drop: addFiles, aimed, heard, menu: (what) => ({ new: () => fresh(), settings: () => tell('page', 'general'), side: () => openSide(!S.open), find, guide: () => guide(true), folder: folders }[what]?.()), web: webMoved, draft: setDraft, full: (on) => document.documentElement.classList.toggle('lights', !on) };
+window.waddle = { beside, drop: addFiles, aimed, heard, menu: (what) => ({ new: () => fresh(), settings: () => tell('page', 'general'), side: () => openSide(!S.open), find, guide: () => guide(true), folder: folders }[what]?.()), web: webMoved, draft: setDraft, stays, full: (on) => document.documentElement.classList.toggle('lights', !on) };
 document.documentElement.classList.toggle('lights', isMac);
 
 async function start(again) {
   const b = await call('boot');
-  Object.assign(S, { loose: b.loose, levels: b.levels ?? S.levels, spec: b.spec, settings: b.settings, level: b.level, seen: b.seen, folders: b.folders, last: S.last ?? b.last, home: b.home, models: b.models, limits: b.limits, tasks: b.tasks, me: b.me ?? S.me, phone: b.phone, plugins: b.plugins, trees: b.trees, update: b.update, projects: b.projects, inbox: b.inbox ?? S.inbox, sessions: b.sessions, pinned: b.pinned, ...b.layout }); S.mine = S.mine.filter((id) => WIDGETS[id]);
-  setWide(); near(); setLeft(); tell('tasks'); tell('me'); tell('inbox');
+  Object.assign(S, { loose: b.loose, levels: b.levels ?? S.levels, spec: b.spec, settings: b.settings, level: b.level, seen: b.seen, folders: b.folders, last: S.last ?? b.last, home: b.home, models: b.models, limits: b.limits, tasks: b.tasks, me: b.me ?? S.me, phone: b.phone, plugins: b.plugins, trees: b.trees, update: b.update, projects: b.projects, tones: b.tones ?? {}, inbox: b.inbox ?? S.inbox, sessions: b.sessions, pinned: b.pinned, ...b.layout }); S.mine = S.mine.filter((id) => WIDGETS[id]);
+  setWide(); near(); setLeft(); tell('tasks'); tell('me'); tell('inbox'); drawNewer();
   const old = S.rooms; S.rooms = new Map(); for (const r of [...b.rooms, ...b.visits]) { const o = old.get(r.meta?.id ?? r.visit.id); const n = keep(r); if (o) Object.assign(n, { draft: o.draft, pics: o.pics, files: o.files }); }
   tell('settings'); tell('level');
   void againTerms().catch(say);

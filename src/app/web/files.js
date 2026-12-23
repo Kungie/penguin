@@ -5,14 +5,15 @@ import { addFiles, openList, say } from './composer.js';
 import { code, markdown } from './text.js';
 
 const open = new Map(); // folder -> its rows, for the ones that are unfolded
-let shown = null, blob = null;
+let shown = null, blob = null, where = null; // the file that is open, and the session it was opened in
 export const showing = () => shown;
-export const show = (path) => { shown = path; };
+export const show = (path) => { shown = path; where = S.current; };
 const read = async (dir) => { open.set(dir, await call('tree', { dir })); };
 const handle = (path) => ({ draggable: 'true', ondragstart(e) { e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('application/x-waddle', path); e.dataTransfer.setData('text/plain', path); } });
 
 export async function drawFiles(put, live) {
   if (blob) { URL.revokeObjectURL(blob); blob = null; }
+  if (shown && where !== S.current) shown = null;
   if (shown) return drawOne(put, live, shown);
   const m = meta(); if (!m || room().visit) return put(h('h2', 'Files'), h('p.dim', 'The files are on the host\'s machine'));
   await read(m.cwd); if (!live()) return;

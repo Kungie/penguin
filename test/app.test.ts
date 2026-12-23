@@ -334,6 +334,7 @@ test('when a task is due, and what the headers of a provider say', async () => {
   assert.equal(of({ every: 'week', day: 5 }, friday), at(2027, 0, 8, 9, 0)); assert.equal(of({ every: 'hour', at: '00:15' }, friday), at(2027, 0, 1, 11, 15));
   assert.equal(of({ every: 'once', date: '2027-01-01' }, friday), 0); assert.equal(of({ every: 'once', date: '2027-01-01', at: '11:00' }, friday), at(2027, 0, 1, 11, 0));
   assert.deepEqual(read({ 'X-Codex-Primary-Used-Percent': '40', 'x-codex-primary-window-minutes': '300', 'x-codex-primary-reset-after-seconds': '60' }, 0), [{ name: '5 hours', used: 0.4, reset: 60_000, long: true }]);
+  assert.equal(read({ 'x-codex-primary-used-percent': '32', 'x-codex-primary-window-minutes': '43200' }, 0)[0]!.name, '30 days'); assert.equal(read({ 'x-codex-primary-used-percent': '32', 'x-codex-primary-window-minutes': '10080' }, 0)[0]!.name, '7 days');
   assert.deepEqual(read({ 'x-ratelimit-limit-tokens': '100', 'x-ratelimit-remaining-tokens': '25', 'x-ratelimit-reset-tokens': '1m30s' }, 0), [{ name: 'This minute', used: 0.75, reset: 90_000, long: false }]);
   assert.deepEqual(read({ 'content-type': 'text/plain' }), []);
 });

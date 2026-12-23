@@ -1,10 +1,10 @@
 // Settings: sections on the left, rows on the right, drawn from the table in src/settings.ts.
 import { ago, base, call, cap, FAMILY, fill, h, native, raw, sq, t, until, own, spoken } from './kit.js';
 import { on, S, tell } from './state.js';
-import { chooseFolder, notice, say } from './composer.js';
+import { asksFirst, chooseFolder, notice, say } from './composer.js';
 import { badge, me, mine, way } from './ranks.js';
 import { icon, SPECIES } from './species.js';
-import { copy, limitsView, orderList, select, toggle, usageView } from './side.js';
+import { copy, limitsView, orderList, ownPick, select, toggle, usageView } from './side.js';
 import { drawPapers } from './papers.js';
 import { drawFriends, drawInbox, leaveFriends, openInbox, twice } from './friends.js';
 import { drawExtensions, leaveExtensions } from './extensions.js';
@@ -20,6 +20,7 @@ function control(s) {
   const v = S.settings[s.key];
   if (s.kind === 'switch') return toggle(v, (x) => save(s.key, x), s.label);
   if (s.key === 'sound') return h('div', { style: 'display:flex;gap:16px;align-items:center' }, h('button.link', { onclick: () => noot('ask') }, 'Waits'), h('button.link', { onclick: () => noot('done') }, 'Done'), select(s.options.map((o) => [o.value, o.label]), v, (x) => { void save(s.key, x); if (x !== 'off') noot('done'); }, { 'aria-label': s.label }));
+  if (s.own) return ownPick(s, v, (x) => save(s.key, x));
   if (s.kind === 'choice') return select(s.options.map((o) => [o.value, o.label]), v, (x) => save(s.key, x), { 'aria-label': s.label });
   if (s.kind === 'number') return h('input', { type: 'number', min: s.min, max: s.max, value: v, 'aria-label': s.label, onchange(e) { const n = Math.round(Math.max(s.min, Math.min(s.max, +e.target.value || s.def))); e.target.value = n; void save(s.key, n); } });
   return h('input', { type: 'text', maxlength: 40, value: v, 'aria-label': s.label, onchange(e) { const t = e.target.value.trim(); if (t) void save(s.key, t); else e.target.value = v; } });
@@ -46,14 +47,20 @@ async function wipe(what) {
   try { const list = await call('wipe', { what }); if (what === 'sessions') tell('wiped', list); notice({ sessions: 'Every conversation is in the Trash', usage: 'Usage and ledger are empty', accounts: 'Signed out everywhere', settings: 'Settings are as on the first day' }[what]); } catch (e) { say(e); }
   if (S.page === 'app') fillPage();
 }
+/** Quits, puts the new version in place and opens it. The window says so at once. */
+export const restart = () => { S.update = { ...S.update, state: 'restarts' }; tell('update'); void native('restart'); };
+/** You chose to let the agents finish first. */
+export const stays = () => { if (S.update?.state !== 'restarts') return; S.update = { ...S.update, state: 'ready' }; tell('update'); };
 /** The version, and what is known of the next one. */
+let version = null;
 const versionRow = () => {
-  const u = S.update; if (!u || u.state === 'off') return setRow('Version', null, h('span.dim', u?.version ?? ''));
-  const says = { none: u.asked ? 'Nothing newer' : null, checks: 'Asking GitHub', loads: `Loading ${u.next}`, ready: `${u.next} is ready`, failed: u.text }[u.state];
-  return setRow(`Version ${u.version}`, says, u.state === 'ready' ? h('button.btn', { onclick: () => native('restart') }, 'Restart') : h('button.btn', { disabled: u.state === 'checks' || u.state === 'loads', onclick: () => call('updateCheck').catch(say) }, 'Check now'));
+  const u = S.update; if (!u || u.state === 'off') return version = setRow('Version', null, h('span.dim', u?.version ?? ''));
+  const says = { none: u.asked ? 'Nothing newer' : null, checks: 'Asking GitHub', loads: `Loading ${u.next}, ${u.part ?? 0}%`, opens: `Checking ${u.next}`, ready: `${u.next} is ready`, restarts: 'Restarting', failed: u.text }[u.state];
+  return version = setRow(`Version ${u.version}`, says, u.state === 'ready' ? h('button.btn', { onclick: restart }, 'Restart') : h('button.btn', { disabled: /^(checks|loads|opens|restarts)$/.test(u.state), onclick: () => call('updateCheck').catch(say) }, 'Check now'));
 };
-on('update', () => { if (S.page === 'app') fillPage(); });
-const TONES = { ink: 'White', cloud: 'Amber', mask: 'Blue', local: 'Green', violet: 'Violet', rose: 'Rose' };
+// Only this row is drawn again: it comes for every percent.
+on('update', () => { if (S.page === 'app' && version?.isConnected) { const old = version; old.replaceWith(versionRow()); } });
+export const TONES = { ink: 'White', cloud: 'Amber', mask: 'Blue', local: 'Green', violet: 'Violet', rose: 'Rose' };
 /** Your penguin: five shapes, and each in six tones. */
 const birds = () => {
   const box = h('div'), pick = (key, value) => () => { void save(key, value); tell('settings'); go(); };
@@ -120,7 +127,7 @@ function taskForm() {
     setRow('Name', 'Also the title of its sessions', h('input', { type: 'text', maxlength: 60, value: f.name, 'aria-label': 'Name', oninput: typed('name') })),
     setRow('Folder', null, h('div', { style: 'display:flex;gap:10px' }, places.length > 0 && select(places, f.cwd, set('cwd')), h('button.btn', { async onclick() { const to = await chooseFolder().catch(() => null); if (to) set('cwd')(to); } }, 'Choose'))),
     setRow('When', null, h('div', { style: 'display:flex;gap:10px' }, select(Object.entries(EVERY), f.every, set('every')), f.every === 'week' && select(DAYS.map((d, i) => [String(i), d]), String(f.day), (v) => set('day')(+v)), f.every === 'once' && h('input.field', { type: 'date', value: f.date, 'aria-label': 'Date', style: 'width:auto', onchange: typed('date') }), h('input.field', { type: 'time', value: f.at, 'aria-label': f.every === 'hour' ? 'Minute' : 'Time', style: 'width:auto', onchange: typed('at') }))),
-    setRow('Mode', { ask: 'Waits for you before it changes anything', auto: 'Works without asking', plan: 'Changes nothing' }[f.mode], select([['ask', 'Ask'], ['plan', 'Plan'], ['auto', 'Auto']], f.mode, set('mode'))),
+    setRow('Mode', { ask: asksFirst('Waits for you before it changes anything'), auto: 'Works without asking', plan: 'Changes nothing' }[f.mode], select([['ask', 'Ask'], ['plan', 'Plan'], ['auto', 'Auto']], f.mode, set('mode'))),
     setRow('Catch up', 'Run once when Waddle opens again, if it was closed', toggle(f.late, (v) => { f.late = v; }, 'Catch up')),
     wrong && h('p', { style: 'display:flex;gap:10px;align-items:baseline;margin-top:16px' }, sq('rose'), wrong),
     h('div.btns', { style: 'margin-top:22px' }, h('button.btn.go', { onclick: save }, 'Save'), h('button.btn', { onclick() { form = null; wrong = ''; fillPage(); } }, 'Cancel'), f.id && h('button.btn', { style: 'margin-left:auto', onclick: () => call('scheduleRemove', { id: f.id }).then((l) => { form = null; stored(l); }, say2) }, 'Remove'))];
