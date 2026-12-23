@@ -1,8 +1,8 @@
-# A tag like v0.1.0 builds the app for Apple Silicon and publishes it.
+# Builds the app of a tag for Apple Silicon and publishes it: gh workflow run Release --ref v0.1.0
+# It does not start by itself. For now releases are built on the owner's Mac, because a free Mac here can take long.
 name: Release
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
