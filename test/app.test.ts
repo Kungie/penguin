@@ -6,6 +6,7 @@ import { createServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import './apart.ts';
 import { later } from './windows.ts';
 import { fileURLToPath } from 'node:url';
 import { decode, encode } from '../src/share/wire.ts';
@@ -359,7 +360,6 @@ test('a scheduled task runs in a session of its own, behind the same guard', { t
 });
 
 test('when a task is due, and what the headers of a provider say', async () => {
-  process.env.WADDLE_HOME = join(root, 'unit');
   const { nextOf } = await import('../src/app/schedule.ts'), { read } = await import('../src/limits.ts');
   const at = (...a: [number, number, number, number, number]) => +new Date(...a), of = (t: object, from: number) => nextOf({ every: 'day', at: '09:00', day: 1, date: '', ...t } as any, from);
   const friday = at(2027, 0, 1, 10, 30);
@@ -452,6 +452,23 @@ test('an invite code: a friend calls, the call waits in the inbox, and joining i
   await b.call('decline', { id: d.id }); assert.deepEqual((await b.call('inbox', { read: true })).calls, []); await assert.rejects(b.call('accept', { id: d.id }));
   await b.call('myCode'); await assert.rejects(a.call('callIn', { room, id, role: 'viewer' }), /Could not reach/);
   assert.equal((await b.call('myCode', { on: false })).code, '');
+});
+
+test('a version that is not in the inbox yet is asked for before the hour is over', async () => {
+  const { Inbox } = await import('../src/app/inbox.ts'), { state } = await import('../src/state.ts'), level = state.level; let asked = 0, tags = ['v0.3.2'];
+  const hub = createServer((_q, r) => { asked++; r.end(JSON.stringify(tags.map((tag_name, i) => ({ tag_name, published_at: `2026-12-2${3 - i}T10:00:00Z`, body: 'New' })))); });
+  await new Promise<void>((ok) => hub.listen(0, '127.0.0.1', ok)); const now = Date.now;
+  try {
+    state.level = 'Mask'; const box = new Inbox(() => {}, `http://127.0.0.1:${(hub.address() as any).port}/`), ids = () => box.list().news.map((n: any) => n.id); let at = now() + 7200_000; Date.now = () => at;
+    await box.look('0.3.2'); assert.deepEqual([asked, ids()], [1, ['v0.3.2']]);
+    tags = ['v0.4.0', 'v0.3.2']; at += 360_000; await box.look('0.3.2'); assert.equal(asked, 1, 'nothing is missing, so once an hour');
+    await box.look('0.4.0'); assert.deepEqual([asked, ids(), box.list().new], [2, ['v0.4.0', 'v0.3.2'], 1]);
+    await box.look('9.9.9'); assert.equal(asked, 2, 'not at every look'); state.level = 'Local'; at += 7200_000; await box.look('9.9.9'); assert.equal(asked, 2, 'never at Local');
+  } finally { Date.now = now; state.level = level; hub.close(); hub.closeAllConnections(); }
+});
+
+test('this file keeps away from your own data', async () => {
+  const { HOME } = await import('../src/state.ts'); assert.equal(HOME, process.env.WADDLE_HOME); assert.match(HOME, /waddle-apart-/);
 });
 
 test('news of Waddle: only its releases, without the line about the changelog', () => {

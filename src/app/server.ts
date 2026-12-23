@@ -379,7 +379,7 @@ export async function serve(port = 0) {
       const r = need(a.room), code = await share.invite(r, a.role === 'editor' ? 'editor' : 'viewer', me.nameOf(String(a.id)));
       try { return await me.call(String(a.id), r.meta().title, code); } catch (e) { share.revoke(decode(code).id); throw e; }
     },
-    async inbox(a) { if (a.read) inbox.read(); else await inbox.look(); return inbox.list(); }, decline(a) { inbox.take(String(a.id)); },
+    async inbox(a) { if (a.read) inbox.read(); else await inbox.look(newest()); return inbox.list(); }, decline(a) { inbox.take(String(a.id)); },
     async accept(a) { const v = await calls.join!({ code: inbox.codeOf(String(a.id)) }); inbox.take(String(a.id)); return v; },
     leave(a) { visits.get(a.room)?.leave(); visits.delete(a.room); send({ type: 'closed', room: a.room }); }, typing(a) { visits.get(a.room)?.typing(a.on === true); },
     outside(a) { openOutside(String(a.url)); },
@@ -392,8 +392,8 @@ export async function serve(port = 0) {
 
   // A new version, only for the installed app. Nothing leaves this Mac on its own while the level is Local.
   const bundle = process.env.WADDLE_BUNDLE; delete process.env.WADDLE_BUNDLE; // not for what the agent starts
-  const updates = new Updater(bundle, (update) => send({ type: 'update', update }));
-  const lookNew = () => { if (get<boolean>('update') && state.level !== 'Local') { void updates.check(); if (bundle) void inbox.look(); } };
+  const updates = new Updater(bundle, (update) => { send({ type: 'update', update }); if (update.state === 'ready') void inbox.look(update.next); }), newest = () => updates.now.next ?? updates.now.version;
+  const lookNew = () => { if (get<boolean>('update') && state.level !== 'Local') { void updates.check(); if (bundle) void inbox.look(newest()); } };
   const soon = setTimeout(lookNew, 20_000), daily = setInterval(lookNew, 24 * 3600_000); soon.unref(); daily.unref();
 
   let origin = '';

@@ -31,9 +31,10 @@ export class Inbox {
   take(id: string) { this.#calls = this.#calls.filter((x) => x.id !== id); this.#tell(); }
   read() { for (const c of this.#calls) c.read = true; this.#read = Math.max(this.#read, ...this.#news.map((n) => n.at)); this.#save(); this.#tell(); }
 
-  /** At most once an hour. No answer is no news. */
-  async look() {
-    if (state.level === 'Local' || Date.now() - this.#asked < 3600_000) return;
+  /** At most once an hour, or once in five minutes while `version`, the one you have or could have, is not in the list. No answer is no news. */
+  async look(version = '') {
+    const missing = !!version && !this.#news.some((n) => n.id === `v${version}`);
+    if (state.level === 'Local' || Date.now() - this.#asked < (missing ? 300_000 : 3600_000)) return;
     try {
       const r = await fetch(this.#from, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'Waddle' }, signal: AbortSignal.timeout(15_000) });
       const text = await r.text(); if (!r.ok || text.length > LARGEST) return;
