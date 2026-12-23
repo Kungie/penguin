@@ -62,12 +62,13 @@ export const SPEC: Spec[] = [
 
 
   { key: 'share.role', page: 'sharing', label: 'New people join as', kind: 'choice', options: c('viewer:Viewer', 'editor:Editor'), def: 'viewer' },
+  { key: 'share.context', page: 'sharing', label: 'Friends who write', help: 'With a context of their own they work at the same time as you, and each model reads only what it needs', kind: 'choice', options: c('own:Own context each', 'one:One for all'), def: 'own' },
   { key: 'share.pays', page: 'sharing', label: 'Who pays for a message', help: 'With "Who writes it", a friend\'s message runs on their own account, on their own machine', kind: 'choice', options: c('sender:Who writes it', 'host:Me'), def: 'sender' },
   { key: 'share.backup', page: 'sharing', label: 'When a friend\'s limit is reached', kind: 'choice', options: c('ask:Ask me', 'host:Use my account', 'stop:Stop'), def: 'ask' },
   { key: 'share.real', page: 'sharing', label: 'Friends see personal data', help: 'Off: they see stand-ins, like the model does', kind: 'switch', def: false },
 
   { key: 'huddle.view', page: 'context', label: 'Context is drawn as', kind: 'choice', options: c('arches:Arches', 'bar:Bar'), def: 'arches' },
-  { key: 'huddle.fold', page: 'context', label: 'Fold old tool output from', help: 'Share of the context in use. Folded output can be read again', kind: 'number', def: 35, min: 5, max: 90 },
+  { key: 'huddle.fold', page: 'context', label: 'Fold old tool output from', help: 'Share of the context in use, and at 80,000 tokens in any case. Folded output can be read again', kind: 'number', def: 35, min: 5, max: 90 },
   { key: 'huddle.auto', page: 'context', label: 'Compact on its own at', help: 'Share of the context in use. Older turns become a note', kind: 'choice', options: c('30:30%', '40:40%', '50:50%', '60:60%', '70:70%', '80:80%', '90:90%', 'off:Never'), def: '90', own: '%', min: 5, max: 95 },
   { key: 'huddle.near', page: 'context', label: 'Turns kept word for word', kind: 'number', def: 6, min: 2, max: 50 },
 

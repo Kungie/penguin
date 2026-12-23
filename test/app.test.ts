@@ -390,7 +390,7 @@ test('when a task is due, and what the headers of a provider say', async () => {
 
 test('two people, one session, each on their own account', async () => {
   const hers = await fakeServer(() => 'From the host account.'), his = await fakeServer((b): Reply => `From the guest account, for ${all(b).match(/⟦IBAN·h?\d+⟧/)?.[0]}.`);
-  const a = await waddle('Ada', hers.port), b = await waddle('Bo', his.port);
+  const a = await waddle('Ada', hers.port, { 'share.context': 'one' }), b = await waddle('Bo', his.port);
   // Bo has an IBAN of his own, so that both have a ⟦IBAN·1⟧.
   const own = await b.call('new', { cwd: b.cwd });
   await b.call('model', { room: own.meta.id, provider: 'fake', id: 'fake' });
@@ -433,6 +433,30 @@ test('two people, one session, each on their own account', async () => {
   await b.call('leave', { room: visit });
   await assert.rejects(b.call('join', { code }), /reach|taken/);
   hers.close(); his.close();
+});
+
+test('two people, a context each: they work at once, on their own account, and hear in short what the other did', async () => {
+  const hers = await fakeServer((b, n): Reply => (n === 1 ? { tool: 'write', args: { path: 'limit.ts', content: 'export const tries = 5;\n' } } : `Five tries, tell ${EMAIL}.`));
+  let step = 0; const his = await fakeServer((): Reply => [{ tool: 'write', args: { path: 'limit.ts', content: 'gone' } }, { tool: 'read', args: { path: 'limit.ts' } }, 'It says five.', 'Once more.'][step++] as Reply);
+  const a = await waddle('Ada', hers.port, { 'may.edit': 'allow' }), b = await waddle('Bo', his.port); const own = await b.call('new', { cwd: b.cwd }); await b.call('model', { room: own.meta.id, provider: 'fake', id: 'fake' });
+  const { meta } = await a.call('new', { cwd: a.cwd }), room = meta.id; await a.call('model', { room, provider: 'fake', id: 'fake' });
+  const { id: visit } = await b.call('join', { code: await a.call('invite', { room, role: 'editor' }) }); await b.until('the room', () => b.metas.get(visit));
+  await a.turn(room, `Limit the logins, ask ${EMAIL}`); await b.until('what the host did', () => b.texts(visit).some((i) => /Five tries/.test(i.text ?? '')));
+
+  await b.call('send', { room: visit, text: 'What does the limit say?' }); await b.until('the answer', () => b.texts(visit).some((i) => /It says five/.test(i.text ?? '')));
+  const first = his.seen[0]!, lane = (await a.until('their session', () => a.metas.get(room).people.find((p: any) => p.name === 'Bo')?.lane)) as string;
+  // He got what was done, not the conversation, and nothing that is private.
+  assert.match(first, /Ada changed limit\.ts/); assert.match(first, /Limit the logins/); assert.match(first, /in a session of their own/); assert.ok(!first.includes(EMAIL)); assert.ok(!/From Bo:/.test(first));
+  assert.equal(JSON.parse(first.split('\n').slice(2).join('\n')).messages.filter((m: any) => m.role === 'assistant').length, 0); assert.equal(hers.seen.length, 2);
+  // What she wrote is not written over unread.
+  assert.equal(readFileSync(join(a.cwd, 'limit.ts'), 'utf8'), 'export const tries = 5;\n'); assert.match(his.seen[1]!, /Ada changed limit\.ts after you last read it/);
+  assert.ok(b.texts(visit).some((i) => i.kind === 'note' && /context of your own/.test(i.text))); assert.ok(b.texts(visit).some((i) => /Limit the logins/.test(i.text ?? '')), 'what he saw before stays');
+  assert.ok(!a.texts(room).some((i) => /It says five/.test(i.text ?? '')), 'her session holds only hers'); assert.ok((await a.call('boot')).rooms.some((r: any) => r.meta.id === lane && /^Bo: /.test(r.meta.title)));
+
+  // She hears of his work the next time she writes, once.
+  await a.turn(room, 'Go on'); assert.match(hers.seen[2]!, /Bo worked here/); assert.match(hers.seen[2]!, /What does the limit say/); await a.turn(room, 'And on'); assert.equal(all(hers.seen[3]).split('Bo worked here').length, 2);
+  const person = a.metas.get(room).people.find((p: any) => p.name === 'Bo'); await a.call('revoke', { id: person.id }); await b.until('the end', () => b.visit.here === false);
+  await a.quiet(lane); await a.turn(lane, 'Now it is mine'); assert.equal(hers.seen.length, 5, 'his session is hers to go on with, on her account'); hers.close(); his.close();
 });
 
 test('an invite code: a friend calls, the call waits in the inbox, and joining it opens one chat for both', { todo: later, timeout: 90000 }, async (t) => {

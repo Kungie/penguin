@@ -5,15 +5,16 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createServer, type Server, type TLSSocket } from 'node:tls';
 import { createAssistantMessageEventStream, type AssistantMessageEventStream } from '@earendil-works/pi-ai';
 import type { Room } from '../app/room.ts';
-import { speaker } from '../features/together.ts';
+import { groupOf, setNews, speaker, type Turn } from '../features/together.ts';
+import { short, type Item } from '../app/items.ts';
 import { paidBy, vault, walk } from '../membrane/guard.ts';
 import { goodLevel, shownYours } from '../levels.ts';
 import { get } from '../settings.ts';
 import { payerName } from '../usage.ts';
 import { addresses, CIPHERS, encode, line, newKey, type Role } from './wire.ts';
 
-type Guest = { id: string; key: Buffer; role: Role; room: Room; name: string; bird: string; tone: string; level: number; at: number; pays?: { provider: string; label: string }; send?: (m: object) => void; socket?: TLSSocket; typing: boolean; code: string };
-export type Person = { id: string; name: string; bird: string; tone: string; level: number; role: Role | 'host'; here: boolean; typing: boolean; pays: string; code?: string };
+type Guest = { id: string; key: Buffer; role: Role; room: Room; name: string; bird: string; tone: string; level: number; at: number; pays?: { provider: string; label: string }; send?: (m: object) => void; socket?: TLSSocket; typing: boolean; code: string; /** A session of their own, from their first message on, and what they saw before it. */ lane?: Room; before?: Item[]; opening?: Promise<Room> };
+export type Person = { id: string; name: string; bird: string; tone: string; level: number; role: Role | 'host'; here: boolean; typing: boolean; pays: string; code?: string; /** What their agent does now. */ doing?: string; lane?: string };
 type Waiting = { guest?: Guest; text: string; images?: { data: string; mimeType: string }[] };
 
 const guests = new Map<string, Guest>();
@@ -32,7 +33,54 @@ async function listen() {
   port = (s.address() as any).port; server = s;
 }
 const inRoom = (room: Room) => [...guests.values()].filter((g) => g.room === room);
-export const shared = (room: Room) => inRoom(room).length > 0;
+/** The friend whose own session this is. */
+const ownerOf = (room: Room) => [...guests.values()].find((g) => g.lane === room);
+export const shared = (room: Room) => inRoom(room).length > 0 || !!ownerOf(room);
+
+// Friends who write work in a session of their own next to yours: same folder, same rights, their own context and their own account.
+// What the others do reaches it as a few lines, made from what is there, without a model.
+let openLane: (room: Room, name: string) => Promise<Room> = () => Promise.reject(new Error('Not ready'));
+export const setLane = (f: typeof openLane) => { openLane = f; };
+const cut = (s: string, n: number) => { const t = s.replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
+/** The finished turns of a session, told in short. */
+export function turnsOf(items: Iterable<Item>, who: string): Turn[] {
+  const out: Turn[] = [];
+  for (const i of items) {
+    if (i.kind === 'you') out.push({ who: i.who ?? who, at: i.at, asked: cut(i.text, 200), files: [], said: '' });
+    const t = out.at(-1); if (!t) continue;
+    if (i.kind === 'text') t.said = cut(i.text, 280);
+    if (i.kind === 'tool' && i.state === 'ok' && /^(?:edit|write)$/.test(i.tool)) { const f = i.on; if (f && !t.files.includes(f)) t.files.push(f); }
+  }
+  return out;
+}
+const told = new Map<string, Map<string, number>>();
+setNews((id) => {
+  const host = [...guests.values()].map((g) => g.room).find((r) => r.id === groupOf.get(id)); if (!host) return [];
+  const mine = told.get(id) ?? new Map<string, number>(); told.set(id, mine); const out: Turn[] = [];
+  for (const [r, who] of [[host, get('name')], ...inRoom(host).filter((g) => g.lane).map((g) => [g.lane!, g.name])] as [Room, string][]) {
+    if (r.id === id) continue;
+    // A turn that still runs is told when it is done. The first time only the last few count.
+    const all = turnsOf(r.items.values(), who), done = r.busy ? all.slice(0, -1) : all, from = mine.get(r.id) ?? Math.max(0, done.length - 4);
+    out.push(...done.slice(from)); mine.set(r.id, done.length);
+  }
+  return out.sort((a, b) => a.at - b.at);
+});
+const together = (room: Room) => get('share.context') === 'own' && inRoom(room).some((g) => g.role === 'editor');
+async function laneOf(g: Guest, text: string): Promise<Room> {
+  if (g.lane) return g.lane;
+  return (g.opening ??= (async () => {
+    const lane = await openLane(g.room, `${g.name}: ${short(text)}`);
+    g.before = [...g.room.items.values(), { id: `own-${g.id}`, kind: 'note', text: 'From here on you work in a context of your own' }]; g.lane = lane;
+    groupOf.set(lane.id, g.room.id); groupOf.set(g.room.id, g.room.id); speaker.set(lane.id, g.name); if (!speaker.has(g.room.id)) speaker.set(g.room.id, get('name'));
+    show(g); changed(g.room); return lane;
+  })().finally(() => { g.opening = undefined; }));
+}
+/** Everything a friend sees, from the start: your session, or theirs once they have one. */
+function show(g: Guest) {
+  const r = g.lane ?? g.room, meta = r.meta();
+  g.send?.({ t: 'event', event: veil({ type: 'items', room: r.id, all: [...(g.before ?? []), ...r.items.values()], live: r.live }) });
+  g.send?.({ t: 'event', event: veil({ type: 'meta', room: r.id, meta: { ...meta, ask: meta.ask ? { title: meta.ask.title } : null } }) });
+}
 
 export async function invite(room: Room, role: Role, name = '') {
   if (guests.size >= 20) throw new Error('Twenty invites are open already');
@@ -48,23 +96,25 @@ export function revoke(id: string) {
   if (!g) return;
   guests.delete(id); g.send?.({ t: 'bye', why: 'The invite was taken back' }); g.socket?.end(); dropRequests(g);
   waiting.set(g.room.id, (waiting.get(g.room.id) ?? []).filter((w) => w.guest !== g));
-  changed(g.room);
+  changed(g.room); if (g.lane) { paidBy(g.lane.id, undefined); payerName.delete(g.lane.id); told.delete(g.lane.id); groupOf.delete(g.lane.id); g.lane.touch(); }
+  if (!inRoom(g.room).some((x) => x.lane)) { groupOf.delete(g.room.id); told.delete(g.room.id); }
   if (!guests.size) { server?.close(); server = undefined; }
 }
-export const revokeAll = (room?: Room) => { for (const g of [...guests.values()]) if (!room || g.room === room) revoke(g.id); };
+export const revokeAll = (room?: Room) => { for (const g of [...guests.values()]) if (!room || g.room === room || g.lane === room) revoke(g.id); };
 export function setRole(id: string, role: Role) { const g = guests.get(id); if (g) { g.role = role; g.send?.({ t: 'role', role }); changed(g.room); } }
 
 export function people(room: Room, codes = true): Person[] {
   const list = inRoom(room);
   if (!list.length) return [];
-  return [{ id: 'host', name: get('name'), bird: get('bird'), tone: get('tone'), level: shownYours(), role: 'host', here: true, typing: false, pays: '' }, ...list.map((g): Person => ({ id: g.id, name: g.name, bird: g.bird, tone: g.tone, level: g.level, role: g.role, here: !!g.send, typing: g.typing, pays: g.role === 'editor' && get('share.pays') === 'sender' ? g.pays?.label ?? '' : '', ...(codes && { code: g.code }) }))];
+  return [{ id: 'host', name: get('name'), bird: get('bird'), tone: get('tone'), level: shownYours(), role: 'host', here: true, typing: false, pays: '', ...(room.busy && { doing: room.meta().now }) }, ...list.map((g): Person => ({ id: g.id, name: g.name, bird: g.bird, tone: g.tone, level: g.level, role: g.role, here: !!g.send, typing: g.typing, pays: g.role === 'editor' && get('share.pays') === 'sender' ? g.pays?.label ?? '' : '', ...(g.lane?.busy && { doing: g.lane.meta().now }), ...(codes && { code: g.code, ...(g.lane && { lane: g.lane.id }) }) }))];
 }
 
 export const veil = (event: any) => (get<boolean>('share.real') ? event : walk(event, (t) => vault.mask(t)));
 /** Passes a room's event on to its friends. */
 export function pass(room: Room, event: any) {
-  const list = inRoom(room).filter((g) => g.send);
+  const own = ownerOf(room), list = (own ? [own] : inRoom(room).filter((g) => !g.lane)).filter((g) => g.send);
   if (!list.length) return;
+  if (own && event.type === 'items' && event.all) event = { ...event, all: [...(own.before ?? []), ...event.all] };
   if (event.type === 'meta') event = { ...event, meta: { ...event.meta, ask: event.meta.ask ? { title: event.meta.ask.title } : null } };
   const out = veil(event);
   for (const g of list) g.send!({ t: 'event', event: out });
@@ -86,9 +136,7 @@ function greet(socket: TLSSocket) {
       guest = g; g.socket = socket; g.send = send;
       g.name = unique(g, clean(m.name, 40).replace(/[\n:]/g, ' ').trim() || 'Guest'); g.bird = clean(m.bird, 20); g.level = goodLevel(m.level); g.tone = /^(?:cloud|mask|local|violet|rose)$/.test(m.tone) ? m.tone : 'ink'; g.pays = pays(m.pays);
       send({ t: 'welcome', role: g.role, you: g.name });
-      send({ t: 'event', event: veil({ type: 'items', room: g.room.id, all: [...g.room.items.values()], live: g.room.live }) });
-      const meta = g.room.meta();
-      send({ t: 'event', event: veil({ type: 'meta', room: g.room.id, meta: { ...meta, ask: meta.ask ? { title: meta.ask.title } : null } }) });
+      show(g);
       return changed(g.room);
     }
     if (guest.socket !== socket) return;
@@ -115,7 +163,7 @@ function hear(g: Guest, m: any) {
       g.typing = false;
       return void say(g.room, text, { guest: g }).catch((e) => g.send?.({ t: 'notice', text: e.message, tone: 'error' }));
     }
-    case 'stop': if (g.role === 'editor' && speaker.get(g.room.id) === g.name) void g.room.stop(); return;
+    case 'stop': if (g.role === 'editor' && (g.lane || speaker.get(g.room.id) === g.name)) void (g.lane ?? g.room).stop(); return;
     case 'part': case 'end': case 'fail': {
       const r = asked.get(m.request);
       if (!r || r.guest !== g) return;
@@ -145,12 +193,21 @@ function payer(g: Guest) {
 
 /** Takes a message from you or a friend. Another person's message waits until the current run is over. */
 export async function say(room: Room, text: string, from: { guest?: Guest; images?: { data: string; mimeType: string }[] } = {}): Promise<void> {
+  const owner = ownerOf(room); if (owner && room.busy) throw new Error(`${owner.name} is at work here. Wait until the agent is done`);
+  if (owner) { paidBy(room.id, undefined); payerName.delete(room.id); return room.send(text, { who: get('name'), images: from.images }); }
   // Your other Macs are you: only friends make it a session of several people.
   if (!inRoom(room).length) {
     if (!room.busy) { paidBy(room.id, undefined); payerName.delete(room.id); if (speaker.has(room.id)) speaker.set(room.id, get('name')); }
     return room.send(text, { images: from.images });
   }
   const who = from.guest ? from.guest.name : get('name');
+  if (from.guest && (from.guest.lane || together(room))) {
+    const g = from.guest, theirs = get('share.pays') === 'sender'; if (theirs && !g.pays) throw new Error('Choose a model of your own first: your messages run on your account');
+    const lane = await laneOf(g, text); if (!lane.busy) { paidBy(lane.id, theirs ? payer(g) : undefined); theirs ? payerName.set(lane.id, g.name) : payerName.delete(lane.id); speaker.set(lane.id, g.name); }
+    return lane.send(text, { images: from.images });
+  }
+  // In a group every session has one writer, so nobody waits for anybody.
+  if (groupOf.has(room.id)) { if (!room.busy) { paidBy(room.id, undefined); payerName.delete(room.id); speaker.set(room.id, who); } return room.send(text, { images: from.images }); }
   if (room.busy && speaker.get(room.id) !== who) { waiting.set(room.id, [...(waiting.get(room.id) ?? []), { guest: from.guest, text, images: from.images }]); from.guest?.send?.({ t: 'notice', text: 'Your message is next' }); return; }
   const g = from.guest;
   if (!room.busy) {

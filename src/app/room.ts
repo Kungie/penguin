@@ -11,7 +11,7 @@ import { setMode } from '../features/plan.ts';
 import { ownRelay } from '../features/relay.ts';
 import { Checkpoints } from '../features/rewind.ts';
 import { onSteps, stepsOf } from '../features/steps.ts';
-import { signed, speaker, touches } from '../features/together.ts';
+import { groupOf, signed, speaker, touches, touchesOf } from '../features/together.ts';
 import waddle from '../index.ts';
 import { isLocal } from '../membrane/guard.ts';
 import { familyName, get } from '../settings.ts';
@@ -159,7 +159,7 @@ export class Room {
       id: this.id, title: this.title(), cwd: this.cwd, mode: modeOf(this.ctx), busy: this.busy, failed: !this.busy && (this.session.messages.at(-1) as { stopReason?: string } | undefined)?.stopReason === 'error', compacting: this.session.isCompacting, stopping: this.#stopping, since: this.#since, left: this.#left, now: this.#now,
       model: known ? { id: known.id, provider: known.provider, name: known.name ?? known.id, label: label(known as any), family: familyOf(known.provider) ?? known.provider, local: isLocal(known) } : null,
       effort: agentic.has(this.id) ? 'agentic' : this.session.thinkingLevel, efforts: known ? [...this.session.getAvailableThinkingLevels(), 'agentic'] : [],
-      relay: ownRelay(this.id) ?? null, steps: stepsOf.get(this.id) ?? [], agents: agentsOf.get(this.id) ?? [], touches: touches.get(this.id) ?? [], ask: this.#ask[0]?.ask ?? null, hand: this.hand !== null, queue: [...this.session.getSteeringMessages(), ...this.session.getFollowUpMessages()],
+      relay: ownRelay(this.id) ?? null, steps: stepsOf.get(this.id) ?? [], agents: agentsOf.get(this.id) ?? [], touches: touchesOf(this.id), ask: this.#ask[0]?.ask ?? null, hand: this.hand !== null, queue: [...this.session.getSteeringMessages(), ...this.session.getFollowUpMessages()],
       context: { used: use?.tokens ?? 0, size: use?.contextWindow ?? known?.contextWindow ?? 0, percent: Math.round(use?.percent ?? 0), rings: rings(this.id, this.cwd, use?.tokens) },
     };
   }
@@ -244,7 +244,7 @@ export class Room {
   async close() {
     clearTimeout(this.#timer); clearTimeout(this.#liveTimer); clearInterval(this.#clock);
     if (this.busy) await this.stop();
-    this.#off(); answerFor(this.id, undefined); forget(this.id); agentsOf.delete(this.id); touches.delete(this.id); speaker.delete(this.id); stepsOf.delete(this.id);
+    this.#off(); answerFor(this.id, undefined); forget(this.id); agentsOf.delete(this.id); touches.delete(this.id); groupOf.delete(this.id); speaker.delete(this.id); stepsOf.delete(this.id);
     await this.session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' } as any).catch(() => {});
     this.session.dispose();
   }

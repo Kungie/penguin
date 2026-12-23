@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { named } from '../home.ts';
 import { vault } from '../membrane/guard.ts';
+import { idOf } from '../state.ts';
 
 const CORE = 'core.md', CORE_MAX = 6000;
 export const folder = (cwd: string) => join(named(cwd), 'rookery');
@@ -57,16 +58,34 @@ export function find(cwd: string, query: string) {
 /** The part of the memory that goes along with every request. */
 export function core(cwd: string) {
   const text = readNote(cwd, CORE)?.replace(/^---\n[\s\S]*?\n---\n/, '').trim();
-  return text ? text.slice(0, CORE_MAX) : '';
+  if (!text || text.length <= CORE_MAX) return text ?? '';
+  // The model has to know that there is more.
+  const at = text.lastIndexOf('\n', CORE_MAX); return `${text.slice(0, at > CORE_MAX / 2 ? at : CORE_MAX)}\n[… ${text.length - at} more characters are in core.md: recall it by the title core]`;
+}
+
+const LINES = 1600, MOST = 24, LOG = /^Session \d{4}-/;
+/** The first sentence of a note, without what stands above it. */
+const about = (cwd: string, n: Note) => { const text = readFileSync(join(folder(cwd), n.file), 'utf8').slice(0, 2000).replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^#.*$/gm, '').replace(/[*_`>]/g, '').trim(), line = text.split('\n').find((l) => l.trim())?.trim() ?? '', end = line.search(/[.!?](?:\s|$)/); const s = end > 0 ? line.slice(0, end) : line; return s.length > 90 ? `${s.slice(0, 89)}…` : s; };
+/** The notes a session is told of: those that fit what it is about first, then the newest. Of old compacted sessions only the last, the rest is found with recall. */
+export function index(cwd: string, prompt = '') {
+  const words = [...new Set(prompt.toLowerCase().match(/[\p{L}\p{N}_-]{4,}/gu) ?? [])].slice(0, 40); let logs = 0, room = LINES;
+  const all = list(cwd).filter((n) => n.file !== CORE).slice(0, 200).filter((n) => !LOG.test(n.title) || logs++ < 1).map((n) => ({ title: n.title, about: about(cwd, n) }));
+  const fits = (n: { title: string; about: string }) => words.reduce((s, w) => s + (n.title.toLowerCase().includes(w) ? 3 : 0) + (n.about.toLowerCase().includes(w) ? 1 : 0), 0);
+  const shown = all.map((n, i) => ({ ...n, i, s: fits(n) })).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, MOST).map((n) => `- ${n.title}${n.about && n.about !== n.title ? `: ${n.about}` : ''}`).filter((l) => (room -= l.length) > 0);
+  const rest = list(cwd).length - (existsSync(join(folder(cwd), CORE)) ? 1 : 0) - shown.length;
+  return shown.length ? `${shown.join('\n')}${rest > 0 ? `\n${rest} more are found with recall.` : ''}` : '';
 }
 
 export function rookery(pi: ExtensionAPI) {
+  const chosen = new Map<string, string>();
   const say = (text: string) => ({ content: [{ type: 'text' as const, text }], details: undefined });
   pi.on('before_agent_start', (event, ctx) => {
     const sections = (event.systemPromptOptions.sections ??= {});
-    const rules = core(ctx.cwd), titles = list(ctx.cwd).filter((n) => n.file !== CORE).slice(0, 30).map((n) => n.title);
+    const rules = core(ctx.cwd), id = idOf(ctx);
+    // Chosen once for a session: a list that changes with every message would cost the cache each time.
+    const notes = chosen.get(id) ?? index(ctx.cwd, String((event as { prompt?: unknown }).prompt ?? "")); chosen.set(id, notes);
     if (rules) sections.project_core = rules;
-    if (titles.length) sections.project_notes = `Notes about this project. Read one with recall when it bears on the task:\n${titles.map((t) => `- ${t}`).join('\n')}`;
+    if (notes) sections.project_notes = `Notes about this project. Read one with recall when it bears on the task:\n${notes}`;
   });
   pi.registerTool({
     name: 'recall', label: 'recall', description: 'Search the project notes, or read one by its title.', promptSnippet: 'Search the project notes',
@@ -87,6 +106,7 @@ export function rookery(pi: ExtensionAPI) {
     },
   });
   pi.on('session_compact', (event, ctx) => {
+    chosen.delete(idOf(ctx));
     try { writeNote(ctx.cwd, `Session ${new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '.')}`, event.compactionEntry.summary, ['compact']); }
     catch (error) { if (ctx.hasUI) ctx.ui.notify(`The note was not saved: ${error instanceof Error ? error.message : error}`, 'warning'); }
   });

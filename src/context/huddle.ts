@@ -3,9 +3,9 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { get } from '../settings.ts';
 import { idOf } from '../state.ts';
-import { core, list } from './rookery.ts';
+import { core, index } from './rookery.ts';
 
-const LONG = 1200, KEEP = 400;
+const LONG = 1200, KEEP = 400, /** Tokens from which old output is folded, however large the model's context is. */ FULL = 80_000, /** A fold costs the cache of what follows, so it has to free this much. */ WORTH = 15_000, /** Results of the turn that runs which stay as they are. */ FRESH = 24;
 const chars = (v: unknown): number => (typeof v === 'string' ? v.length : v && typeof v === 'object' ? (Array.isArray(v) ? v : Object.values(v)).reduce((n: number, x) => n + chars(x), 0) : v === undefined || v === null ? 0 : 4);
 export const tokens = (v: unknown) => Math.ceil(chars(v) / 3.7);
 
@@ -16,13 +16,29 @@ export function border(messages: readonly { role: string }[], near: number) {
   return old > 0 ? turns[old]! : 0;
 }
 
+/** In one long turn the same: all but the newest results may be folded, moving in steps of half as many. */
+export function reach(messages: readonly { role: string }[], from: number) {
+  const results = messages.flatMap((m, i) => (i >= from && m.role === 'toolResult' ? [i] : [])), old = Math.floor((results.length - FRESH) / (FRESH / 2)) * (FRESH / 2);
+  return old > 0 ? results[old]! : from;
+}
+/** Files read or written after a place: an older look at them is out of date. */
+function later(messages: readonly any[], until: number) {
+  const calls = new Map<string, string>(), last = new Map<string, number>();
+  messages.forEach((m, i) => { if (m.role === 'assistant' && Array.isArray(m.content)) for (const b of m.content) if (b.type === 'toolCall' && /^(?:read|edit|write)$/.test(b.name) && typeof b.arguments?.path === 'string') { calls.set(b.id, b.arguments.path); last.set(b.arguments.path, i); } });
+  return (m: any, i: number) => { const path = i < until && m.toolName === 'read' ? calls.get(m.toolCallId) : undefined; return path !== undefined && last.get(path)! > i; };
+}
+/** What a fold would free, in tokens. */
+const frees = (a: readonly any[], b: readonly any[]) => a.reduce((n, m, i) => n + (m === b[i] ? 0 : tokens(m.content) - tokens(b[i].content)), 0);
+
 export function fold<T extends { role: string; content?: any }>(messages: readonly T[], until: number): T[] {
+  const old = later(messages, until);
   return messages.map((m, i) => {
     if (i >= until || m.role !== 'toolResult' || !Array.isArray(m.content)) return m;
     let changed = false;
     const content = m.content.map((b: any) => {
       if (b.type !== 'text' || b.text.length <= LONG) return b;
       changed = true;
+      if (old(m, i)) return { ...b, text: '[An older look at this file. A newer one follows below.]' };
       return { ...b, text: `${b.text.slice(0, KEEP)}\n[… ${b.text.length - KEEP} characters folded. Run the tool again if you need them.]` };
     });
     return changed ? { ...m, content } : m;
@@ -36,7 +52,7 @@ const seen = new Map<string, Seen>();
 /** The rings of a session, scaled to what the provider really counted. */
 export function rings(session: string, cwd: string, used: number | null | undefined): Ring[] {
   const s = seen.get(session);
-  const memory = tokens(core(cwd)) + tokens(list(cwd).slice(0, 30).map((n) => n.title));
+  const memory = tokens(core(cwd)) + tokens(index(cwd));
   const near = s ? tokens(s.messages.slice(s.until).map((m) => m.content ?? m.summary)) : 0, far = s ? tokens(s.messages.slice(0, s.until).map((m) => m.content ?? m.summary)) : 0;
   const rules = s ? Math.max(0, tokens(s.system) - memory) + s.tools : 0;
   const sum = rules + memory + near + far, k = used && sum ? used / sum : 1;
@@ -58,9 +74,13 @@ export function huddle(pi: ExtensionAPI) {
   pi.on('session_tree', (_e, ctx) => settle(ctx));
   pi.on('context', (event, ctx) => {
     const id = idOf(ctx), percent = ctx.getContextUsage()?.percent ?? 0, near = get<number>('huddle.near');
-    // Once folded, a turn stays folded.
-    const until = Math.max(borders.get(id) ?? 0, percent >= get<number>('huddle.fold') ? border(event.messages as any[], near) : 0);
-    const at = Math.min(until, event.messages.length);
+    // Once folded, a turn stays folded. The border moves only when that frees enough.
+    const was = Math.min(borders.get(id) ?? 0, event.messages.length), all = event.messages as any[], used = ctx.getContextUsage()?.tokens ?? 0;
+    let at = was;
+    if (percent >= get<number>('huddle.fold') || used >= FULL) {
+      const turn = all.findLastIndex((m) => m.role === 'user'), to = Math.max(was, border(all, near), used >= FULL ? reach(all, Math.max(0, turn)) : 0);
+      if (to > was && (percent >= get<number>('huddle.fold') && used < FULL ? true : frees(fold(all, was), fold(all, to)) >= Math.min(WORTH, used / 8))) at = to;
+    }
     borders.set(id, at);
     const messages = at ? fold(event.messages as any[], at) : event.messages;
     seen.set(id, { messages, until: at, system: ctx.getSystemPrompt(), tools: pi.getAllTools().filter((t) => pi.getActiveTools().includes(t.name)).reduce((n, t) => n + tokens([t.name, t.description, t.parameters]), 0) });
