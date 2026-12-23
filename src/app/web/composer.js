@@ -139,7 +139,7 @@ let ghost = '';
 function hint() {
   const r = room(), m = r?.meta, v = r?.visit;
   ghost = m?.busy || m?.ask ? '' : t(guess());
-  text.placeholder = ghost || t(v ? (v.role === 'editor' ? 'Write to everyone here' : 'You read along') : m?.ask?.words ? 'Or answer in your own words' : m?.ask ? 'Or say what to do instead' : m?.busy ? 'Add something while it works' : '/ for commands, @ for files');
+  text.placeholder = ghost || t(v ? (v.role === 'editor' ? (v.own ? 'Write here' : 'Write to everyone here') : 'You read along') : m?.ask?.words ? 'Or answer in your own words' : m?.ask ? 'Or say what to do instead' : m?.busy ? 'Add something while it works' : '/ for commands, @ for files');
   tab.hidden = !ghost || !!text.value;
 }
 const take = () => { if (!ghost || text.value) return false; setDraft(ghost); return true; };

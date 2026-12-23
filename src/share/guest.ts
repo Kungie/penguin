@@ -10,7 +10,7 @@ import { proofOf, type Person } from './host.ts';
 import { CIPHERS, decode, line, type Invite, type Role } from './wire.ts';
 
 type Model = Parameters<ModelRuntime['streamSimple']>[0];
-export type Visit = { id: string; role: Role; you: string; people: Person[]; here: boolean; meta?: any; pays: string };
+export type Visit = { /** You work in a context of your own there. */ own?: boolean; id: string; role: Role; you: string; people: Person[]; here: boolean; meta?: any; pays: string };
 const PER_MESSAGE = 200;
 /** The host's stand-ins count from 1, and so do yours. Theirs get another form here, so that yours never take their place. */
 const theirs = (v: any) => walk(v, (t) => t.replace(/⟦([A-Z]+)·(\d+)⟧/g, '⟦$1·h$2⟧')) as any;
@@ -68,7 +68,7 @@ export class Guest {
         if (e.type === 'meta') { if (this.visit.meta?.busy && !e.meta.busy) this.#asks = 0; e.meta = { ...e.meta, id: this.id }; this.visit.meta = e.meta; }
         return this.#tell(e);
       }
-      case 'people': this.visit.people = m.people; return this.#show();
+      case 'people': this.visit.people = m.people; this.visit.own = m.own === true; return this.#show();
       case 'role': this.visit.role = m.role; return this.#show();
       case 'notice': return this.#tell({ type: 'notice', room: this.id, text: String(m.text).slice(0, 500), tone: m.tone });
       case 'bye': this.#over = true; this.#tell({ type: 'notice', room: this.id, text: String(m.why).slice(0, 200) }); return;

@@ -20,9 +20,11 @@
 - **Five agents.** Emperor leads and reviews, Macaroni builds, Rockhopper tests, Gentoo searches, Little does small jobs. Each has its own craft and can have its own model, and gains levels with the work it does.
 - **Your accounts.** When one reaches its limit, the next takes over with the whole conversation.
 - **Mask.** Emails, cards, phone numbers, IDs, keys and hosts become stand-ins before a cloud model sees them, and turn back on your Mac.
+- **On another machine.** Run a session over your own SSH connection. It goes on while your Mac sleeps, behind the same mask.
 - **Context you can see.** Old turns fold into notes that stay in your project as Markdown.
-- **Together.** Give a friend your invite code and write in the same session, encrypted, on the same network or VPN.
-- **Extensions.** MCP servers, hooks and plugins, from a list or your own.
+- **Together.** Give a friend your invite code and work on the same project at the same time, each with a context of your own, encrypted, on the same network or VPN.
+- **Web search.** Claude, ChatGPT and Gemini search with their own service, so no other company learns what you look for.
+- **Extensions.** MCP servers, hooks and plugins, from a list or your own, and the skills of your project after you say yes.
 - **Yours.** Dark or light, in ten languages besides English.
 - **Side by side.** A session on its own Git branch, two sessions next to each other, a terminal, files, a browser and your simulator in one window.
 - **Commit to pull request.** Read the changes, comment on lines, commit, push and open the pull request.
@@ -54,6 +56,14 @@ While the app is open, `waddle do` starts, reads and schedules sessions. The age
 ~/.waddle/bin/waddle do help
 ```
 
+## On another machine
+
+Add it under Another machine in the left side, by the name it has in your SSH settings. Waddle uses your key, never a password. It puts itself into `~/.waddle-there` on that machine, with Node from nodejs.org if there is none, and listens on no network port. You sign in to your models there once; the sign-ins of your Mac are not copied.
+
+Work goes on when your Mac sleeps or the connection ends. When there is nothing left to do, it ends by itself after ten minutes. After a restart of that machine it starts again when your Mac connects.
+
+On Linux commands run in a sandbox when [bubblewrap](https://github.com/containers/bubblewrap) is installed. Without it, Waddle asks before each command.
+
 ## Plugins
 
 A plugin is a folder with a `plugin.json`. It can bring commands, panels, hooks and MCP servers. Add one in Extensions. It stays off until you switch it on.
@@ -75,7 +85,7 @@ Needs Node 22.19 or newer and the Xcode command line tools.
 npm install --ignore-scripts
 npm test
 npm run mac      # builds Waddle.app into ~/Applications
-npm start        # or in the terminal
+npm start        # or in the terminal, with /sessions, /settings, /extensions and /machine
 ```
 
 Waddle runs inside [pi](https://github.com/earendil-works/pi), it is not a fork. Everything a user sees follows [`docs/design/ARCH.md`](docs/design/ARCH.md).

@@ -34,7 +34,7 @@ export function skills(pi: ExtensionAPI) {
     const root = rootOf(ctx.cwd);
     if (trusted(ctx.cwd) === undefined && !asked.has(root) && canAsk(ctx)) {
       asked.add(root);
-      const answer = ask(ctx, [{ name: 'Use them', value: true, key: 'y' }, { name: 'Do not use them', value: false, key: 'n' }], { title: list.length === 1 ? 'This project brings a skill' : `This project brings ${list.length} skills`, body: `Instructions the agent reads when a task fits:\n${list.map((s) => `${s.name}: ${s.description.slice(0, 120)}`).join('\n')}` }).then((on) => { if (on !== undefined) trust(ctx.cwd, on); });
+      const answer = ask(ctx, [{ name: 'Use', value: true, key: 'y' }, { name: 'Do not use', value: false, key: 'n' }], { title: list.length === 1 ? 'This project brings a skill' : `This project brings ${list.length} skills`, body: `Instructions the agent reads when a task fits:\n${list.map((s) => `${s.name}: ${s.description.slice(0, 120)}`).join('\n')}` }).then((on) => { if (on !== undefined) trust(ctx.cwd, on); });
       // A session nobody watches goes on without them.
       let timer: NodeJS.Timeout | undefined; await Promise.race([answer, new Promise<void>((ok) => { timer = setTimeout(ok, WAIT); timer.unref(); })]); clearTimeout(timer);
     }

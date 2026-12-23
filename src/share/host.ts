@@ -103,6 +103,7 @@ export function revoke(id: string) {
 export const revokeAll = (room?: Room) => { for (const g of [...guests.values()]) if (!room || g.room === room || g.lane === room) revoke(g.id); };
 export function setRole(id: string, role: Role) { const g = guests.get(id); if (g) { g.role = role; g.send?.({ t: 'role', role }); changed(g.room); } }
 
+const ownContext = (g: Guest) => !!g.lane || (get('share.context') === 'own' && g.role === 'editor');
 export function people(room: Room, codes = true): Person[] {
   const list = inRoom(room);
   if (!list.length) return [];
@@ -119,7 +120,7 @@ export function pass(room: Room, event: any) {
   const out = veil(event);
   for (const g of list) g.send!({ t: 'event', event: out });
 }
-export function tellPeople(room: Room) { const list = people(room, false); for (const g of inRoom(room)) g.send?.({ t: 'people', people: list }); }
+export function tellPeople(room: Room) { const list = people(room, false); for (const g of inRoom(room)) g.send?.({ t: 'people', people: list, own: ownContext(g) }); }
 
 export const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '').slice(0, max) : '');
 

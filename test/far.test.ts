@@ -109,7 +109,8 @@ test('the terminal of another machine: names with quotes stay names, and tmux ke
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'waddle-test-'))), odd = "it's $(touch hit) a"; mkdirSync(join(home, odd)); mkdirSync(join(home, 'bin'));
   writeFileSync(join(home, 'bin', 'node'), '#!/bin/sh\necho "$PWD|$WADDLE_ON|$WADDLE_HOME"\n', { mode: 0o755 });
   const go = (folder: string, path = '/usr/bin:/bin') => execFileSync('/bin/sh', ['-c', command('me@box', join(home, 'bin', 'node'), folder)], { env: { HOME: home, SHELL: '/bin/sh', PATH: path }, encoding: 'utf8' }).trim();
-  const plain = (s: string) => s.split('|');
+  // The build machine may have a real tmux.
+  writeFileSync(join(home, '.profile'), 'PATH=/nowhere\n'); const plain = (s: string) => s.split('|');
   assert.deepEqual(plain(go(`~/${odd}`)), [join(home, odd), 'me@box', join(home, '.waddle-there/data')]); assert.equal(plain(go(join(home, odd)))[0], join(home, odd)); assert.equal(plain(go('~'))[0], home);
   // With tmux the same folder always gets the same session.
   writeFileSync(join(home, 'bin', 'tmux'), '#!/bin/sh\necho "$1 $2 $3 $4"; sh -c "$5"\n', { mode: 0o755 }); writeFileSync(join(home, '.profile'), `PATH=${join(home, 'bin')}:$PATH\n`);

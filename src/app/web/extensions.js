@@ -43,7 +43,7 @@ async function added(servers) {
     h('h4', 'Plugins'), list.length ? list.map((p) => h('div.set', h('div.grow', own(p.name), h('p', own(p.wrong ?? p.about)), brings(p).map(([k, v]) => h('p.brings', h('span', k), h('code', own(v))))), row(h('button.link', { onclick: () => run('pluginRemove', { name: p.name }) }, 'Remove'), toggle(p.on, (on) => run('pluginSet', { name: p.name, on }), p.name)))) : h('p.dim', 'None yet'),
     h('div.adds', from, h('button.btn', { onclick: add }, 'Add')), h('p.dim', { style: 'margin-top:14px' }, 'A new plugin is off. What it runs has your rights on this Mac.'),
     h('h4', 'Skills'), skills.list.length > 0 && h('div.set', h('div.grow', 'Use the skills of this project', h('p', 'Instructions from .agents/skills and .claude/skills, read when a task fits')), toggle(skills.on, (on) => call('trust', { room: S.current, on }).catch(say), t('Use the skills of this project'))),
-    [...skills.list, ...skills.own].map((s) => h('div.set', h('div.grow', own(s.name), h('p.cut', { title: s.about }, own(s.about))))), !skills.list.length && !skills.own.length && h('p.dim', 'None yet')];
+    [...skills.list, ...skills.own].map((s) => h('div.set', h('div.grow', own(s.name), h('p.cut', { title: s.about }, own(s.about))), h('span'))), !skills.list.length && !skills.own.length && h('p.dim', 'None yet')];
 }
 async function hooks() {
   const list = await call('hooks'), keep = (l) => call('saveHooks', { hooks: l }).then(again, (e) => { say(e); again(); }), WHEN = { start: 'When a session starts', before: 'Before a tool', after: 'After a tool', done: 'When it is done' };

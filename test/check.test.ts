@@ -8,7 +8,7 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const { canBox } = await import('../src/features/box.ts'), { check, serverFor, servers, stopServers, told } = await import('../src/features/check.ts');
-const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'waddle-test-'))), skip = !canBox && 'it only runs in the sandbox of macOS';
+const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'waddle-test-'))), skip = (process.platform !== 'darwin' || !canBox) && 'it only runs in the sandbox of macOS';
 after(() => { stopServers(); rmSync(cwd, { recursive: true, force: true }); });
 const put = (name: string, text: string) => { writeFileSync(join(cwd, name), text); return check(join(cwd, name), cwd); };
 

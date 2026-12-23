@@ -45,7 +45,7 @@ export function chooseFar(host) {
     const list = h('div.list', { onkeydown(e) { if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return; e.preventDefault(); const all = [...list.querySelectorAll('button')], to = all[all.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1)]; (to ?? field).focus(); } }), wrong = h('p'), use = h('button.btn.go', { onclick: () => finish() }, 'Open');
     const go = async (path) => { try { const f = await call('here', { host, path }); at = f.path; field.value = at.replace(f.home, '~'); fill(wrong); fill(list, at !== '/' && rowsOf(['..'], (x) => x, () => go(at.replace(/\/[^/]*$/, '') || '/')), rowsOf(f.dirs, (x) => x, (x) => go(`${at === '/' ? '' : at}/${x}`))); list.scrollTop = 0; } catch (e) { fill(wrong, sq('rose'), ' ', e.message); } };
     const finish = () => { chosen = at && `ssh://${host}${at}`; c.close(); };
-    const c = card(h('h1', 'Folder on ', own(host)), field, list, wrong, h('div.btns', use, h('button.btn', { onclick: () => c.close() }, 'Cancel')));
+    const c = card(h('h1', `Folder on ${host}`), field, list, wrong, h('div.btns', use, h('button.btn', { onclick: () => c.close() }, 'Cancel')));
     const over = c.close; c.close = () => { over(); done(chosen); }; c.box.previousSibling.onclick = () => c.close();
     field.focus(); void go('');
   });

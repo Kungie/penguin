@@ -215,7 +215,7 @@ test('auto mode: a command stays in the folder, the network is a question, and a
   const ask = await p.until('a question', () => p.metas.get(room)?.ask); assert.deepEqual([ask.title, ask.body], ['Run on the network', 'echo online']);
   assert.ok(existsSync(join(p.cwd, 'in.txt')) && !existsSync(join(p.cwd, '../out.txt')), 'the first one ran without a question, in the folder only');
   await p.call('answer', { room, id: ask.id, at: 0 }); await p.quiet(room);
-  assert.match(cloud.seen[0]!, /Commands run in a sandbox/); assert.match(cloud.seen[1]!, /Operation not permitted[^]*reach \\"network\\" or \\"mac\\"/); assert.match(cloud.seen[2]!, /online/);
+  assert.match(cloud.seen[0]!, /Commands write only in the working folder/); assert.match(cloud.seen[1]!, /Operation not permitted[^]*reach \\"network\\" or \\"mac\\"/); assert.match(cloud.seen[2]!, /online/);
   assert.match(cloud.seen[3]!, /TypeScript finds 1 error after this edit:\\na\.ts:1:14 Type '\\"⟦EMAIL·\d+⟧\\"' is not assignable/); assert.ok(cloud.seen.every((r) => !r.includes(EMAIL)));
   const row = p.texts(room).find((i) => i.tool === 'write'); assert.deepEqual([row.state, row.faults], ['ok', 1]);
   cloud.close();
@@ -488,7 +488,7 @@ test('skills of a project are used after a yes, once for the project', async () 
 test('an invite code: a friend calls, the call waits in the inbox, and joining it opens one chat for both', { todo: later, timeout: 90000 }, async (t) => {
   const hers = await fakeServer((b) => `Got ${/⟦IBAN·1⟧/.test(all(b)) ? '⟦IBAN·1⟧' : 'it'}`), his = await fakeServer(() => 'his');
   t.after(() => { for (const s of [hers, his]) s.close(); });
-  const a = await waddle('Caller', hers.port), b = await waddle('Called', his.port), { meta } = await a.call('new', { cwd: a.cwd }), room = meta.id;
+  const a = await waddle('Caller', hers.port, { 'share.context': 'one' }), b = await waddle('Called', his.port), { meta } = await a.call('new', { cwd: a.cwd }), room = meta.id;
   await a.call('model', { room, provider: 'fake', id: 'fake' }); await a.turn(room, `Mail ${EMAIL}`);
   await assert.rejects(a.call('befriend', { code: await a.call('invite', { room, role: 'viewer' }) }), /not a friend/);
   const { code } = await b.call('myCode'), file = join(b.home, 'me.json');
