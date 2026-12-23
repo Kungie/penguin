@@ -883,5 +883,11 @@
 "Terminal input": "Ввод терминала",
 "Folder, or https:// git address": "Папка или git-адрес https://",
 "https:// address, or a command": "Адрес https:// или команда",
-"iPhone simulators come with Xcode, Android phones with adb": "Симуляторы iPhone идут с Xcode, телефоны Android — с adb"
+"iPhone simulators come with Xcode, Android phones with adb": "Симуляторы iPhone идут с Xcode, телефоны Android — с adb",
+"Your level": "Ваш уровень",
+"Level {0}": "Уровень {0}",
+"The average of your five agents": "Среднее по пяти вашим агентам",
+"Show my level": "Показывать мой уровень",
+"Under your penguin in the chat, and for friends in a shared session": "Под вашим пингвином в чате и для друзей в общей сессии",
+"You reached level {0}: {1}": "Вы достигли уровня {0}: {1}"
 }

@@ -26,6 +26,9 @@ export function t(text) {
 // The server writes the language into the page. The words are here before the first element is made.
 if (spoken !== 'en') await speak(spoken);
 
+/** Parts are drawn anew while an animation runs. This keeps it going where it was, instead of from its start. */
+export const steady = (el) => { for (const a of el.getAnimations({ subtree: true })) if (a.effect.getComputedTiming().iterations === Infinity) a.startTime = 0; return el; };
+
 /** h('div.row.on', { onclick, title }, 'text', node). Text is always text, never HTML. */
 export function h(tag, props, ...kids) {
   const [name, ...classes] = tag.split('.');

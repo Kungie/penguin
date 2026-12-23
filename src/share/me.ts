@@ -5,7 +5,7 @@ import { createSocket, type Socket } from 'node:dgram';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { connect, createServer, type Server, type TLSSocket } from 'node:tls';
-import { goodLevel, shown } from '../levels.ts';
+import { goodLevel, shownYours } from '../levels.ts';
 import { get } from '../settings.ts';
 import { HOME, state } from '../state.ts';
 import { clean, proofOf, same, veil } from './host.ts';
@@ -21,7 +21,7 @@ const FILE = join(HOME, 'me.json'), SIGN = 'waddle-me:', MOST = 40;
 export const ASK = Number(process.env.WADDLE_FIND) || 47231;
 const NOT = 'Not at Local: nothing leaves this machine', FAR = 'Could not reach your friend. Waddle has to be open there, and you both need the same network or VPN.';
 const face = (m: any): Face => ({ name: clean(m.name, 40).replace(/[\n:]/g, ' ').trim() || 'A friend', bird: clean(m.bird, 20) || 'little', tone: /^(?:cloud|mask|local|violet|rose)$/.test(m.tone) ? m.tone : 'ink', level: goodLevel(m.level) });
-const mine = (): Face => ({ name: get('name'), bird: get('bird'), tone: get('tone'), level: shown(get('bird')) });
+const mine = (): Face => ({ name: get('name'), bird: get('bird'), tone: get('tone'), level: shownYours() });
 
 export class Me {
   #side: Side; #me?: { id: string; key: string; port: number }; #friends: Friend[] = []; #server?: Server; #ears?: Socket; #starting?: Promise<void>; #closed = false; #lately: number[] = [];

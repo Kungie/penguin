@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { runInNewContext } from 'node:vm';
 import { tally, Vault } from '../src/membrane/detect.ts';
 
 // Every value here is made up or a published test value.
@@ -80,17 +78,6 @@ test('finds other ID numbers by the word before them', () => {
     assert.ok(!masked.includes(id), masked);
     assert.deepEqual(Object.keys(tally(masked)), ['ID'], masked);
     assert.equal(vault.unmask(masked), text);
-  }
-});
-
-test('the website finds the same as the app', () => {
-  const page = { window: {} as any, URL };
-  runInNewContext(readFileSync(new URL('../site/mask.js', import.meta.url), 'utf8'), page);
-  for (const [type, value] of [...PRIVATE, ['ID', 'SSN 078051120'], ['ID', 'SIN 046454286']]) {
-    if (type === 'USER') continue;
-    const text = `a ${value} b`;
-    const shown = page.window.WaddleMask.parts(text).map((p: any) => p.token ?? p.text).join('');
-    assert.equal(shown, new Vault('').mask(text));
   }
 });
 

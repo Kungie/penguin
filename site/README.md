@@ -12,8 +12,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory site
 |--|--|
 | `index.html`, `privacy.html` | written by hand, except the arches between the `huddle` marks and the `data-count` numbers: `brand/src/huddle.mjs` writes those from the example counts at its top |
 | `brand.html`, `brand.css`, `brand.js`, `brand/` | written by `node brand/src/build.mjs --only 01-arch`; change them in `brand/src/` |
-| `mask.js` | the detectors of `src/membrane/detect.ts` and `ids.ts`; change both together, `test/detect.test.ts` compares them |
-| `site.js` | the example, the visitor, the rings |
+| `site.js` | the rings and the penguins at the end |
 | `brand/screens/` | screens of the real app and terminal, 2880 by 1800, also used by `index.html` |
 
 New screens of the app, with the numbers of the context:

@@ -18,7 +18,6 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="stylesheet" href="site.css">
-<script src="mask.js" defer></script>
 <script src="site.js" defer></script>
 </head>
 <body class="home">
@@ -37,12 +36,9 @@
     <img src="assets/wordmark.svg" width="393" height="89" alt="Waddle">
     <nav aria-label="On this page">
       <a href="#agents">Agents</a>
-      <a href="#work">Work</a>
       <a href="#context">Context</a>
-      <a href="#models">Models</a>
-      <a href="#mask">Mask</a>
-      <a href="#together">Together</a>
-      <a href="#brand">Brand</a>
+      <a href="#features">Features</a>
+      <a href="brand.html">Brand</a>
       <a href="https://github.com/Kungie/waddle">GitHub</a>
     </nav>
   </div>
@@ -105,28 +101,6 @@
   <figure class="screen"><a class="cut answer" href="brand/screens/answer.png" aria-label="Open the picture in full size"><img src="brand/screens/answer.png" width="2880" height="1800" loading="lazy" alt="The same session when it is done: what Macaroni reported, the two key places in the code with the reason for each, and the changed files on the right."></a><figcaption>Example session</figcaption></figure>
 </section>
 
-<section id="work" class="work halves wrap" aria-labelledby="work-h">
-  <h2 id="work-h">From prompt to pull request</h2>
-  <figure class="across"><div class="cut two-up"><img src="brand/screens/beside.png" width="2880" height="1800" loading="lazy" alt="Two halves of the app: the session about the sign-in on the left, a terminal with the passing tests of the project on the right."></div><figcaption>The tests of the project, beside the session</figcaption></figure>
-  <dl class="list two">
-    <div class="row"><dt>Sessions</dt><dd>Rename, pin, move, fork. ⌘D puts two side by side</dd></div>
-    <div class="row"><dt>Attach</dt><dd>Files, photos, a folder, or speak: your Mac writes it down</dd></div>
-    <div class="row"><dt>Branch</dt><dd>A session can have its own, and you bring it into yours when it is right</dd></div>
-    <div class="row"><dt>Pull request</dt><dd>Commit, push and open it. A failed check becomes the next prompt</dd></div>
-    <div class="row"><dt>Browser</dt><dd>Point at a part of your page and say what to change. The agent can use it too, and asks first</dd></div>
-    <div class="row"><dt>Phone</dt><dd>Your simulator, beside the conversation</dd></div>
-    <div class="row"><dt>Terminal</dt><dd>The scripts of your project, one click each. What the agent leaves to you runs here, and it sees the result</dd></div>
-    <div class="row"><dt>Questions</dt><dd>The agent asks with answers to pick from, and its steps are a list you can follow</dd></div>
-    <div class="row"><dt>Yours</dt><dd>Dark or light, in eleven languages</dd></div>
-    <div class="row"><dt>Extensions</dt><dd>MCP servers, hooks and plugins, from a list or your own</dd></div>
-  </dl>
-  <figure><div class="cut own"><img src="brand/screens/branch.png" width="2880" height="1800" loading="lazy" alt="The Changes panel of a session on its own branch: the changed lines of server.js, a commit message, and buttons to commit and to push."></div><figcaption>A session on its own branch</figcaption></figure>
-  <div class="pair">
-    <figure><div class="cut shelf"><img src="brand/screens/extensions.png" width="2880" height="1800" loading="lazy" alt="The Extensions page of the app: GitHub, Playwright, Context7, Figma, Linear, Sentry, Notion and Supabase, each with a button to add it."></div><figcaption>Extensions, from a list</figcaption></figure>
-    <figure><div class="cut day"><img src="brand/screens/light.png" width="2880" height="1800" loading="lazy" alt="The settings of the app in light mode: appearance, language, updates and your data on this Mac."></div><figcaption>Light mode, language and your data in one place</figcaption></figure>
-  </div>
-</section>
-
 <section id="context" class="context halves wrap" aria-labelledby="context-h">
   <h2 id="context-h">What fills the context</h2>
   <!-- huddle -->
@@ -154,83 +128,73 @@
   </div>
 </section>
 
-<section id="models" class="models halves wrap" aria-labelledby="models-h">
-  <h2 id="models-h">Your accounts, or no account</h2>
-  <div class="beside">
-    <dl class="list two">
-      <div class="row"><dt>Claude</dt><dd>Pro or Max, billed as extra usage</dd></div>
-      <div class="row"><dt>ChatGPT</dt><dd>Plus or Pro</dd></div>
-      <div class="row"><dt>Gemini</dt><dd>Google AI Ultra, renews every 7 days</dd></div>
-      <div class="row"><dt>API key</dt><dd>From these or another provider</dd></div>
-      <div class="row"><dt>Local</dt><dd>Ollama, llama.cpp or LM Studio</dd></div>
-    </dl>
-    <p>When one reaches its limit, the next can take over with the whole conversation. You set the order, and see how much of each is used.</p>
-  </div>
-  <div class="cut list-of"><img src="brand/screens/models.png" width="2880" height="1800" loading="lazy" alt="The list of models in the app: Claude Opus 5.6, Claude Sonnet 5.6, GPT-6.2 Sol, Gemini 4 Argon, qwen3:8b on this machine and DeepSeek V4 Pro, with the context each one has and its price."></div>
+<section id="features" class="wrap" aria-labelledby="features-h">
+  <h2 id="features-h">One window, end to end</h2>
+  <ul class="boxes">
+    <li data-box="mask">
+      <div class="art" aria-hidden="true"><p>card 4242 4242 4242 4242</p><hr><p><b>card</b> ⟦CARD·1⟧</p></div>
+      <h3>Mask</h3>
+      <p>Emails, cards, keys and IDs become stand&#8209;ins before a cloud model sees them.</p>
+    </li>
+    <li data-box="accounts">
+      <div class="art" aria-hidden="true"><dl><dt>Claude</dt><dd><i></i></dd><dt>ChatGPT</dt><dd><i></i></dd><dt>Gemini</dt><dd><i></i></dd></dl></div>
+      <h3>Your accounts</h3>
+      <p>Claude, ChatGPT and Gemini. When one is used up, the next goes on.</p>
+    </li>
+    <li data-box="local">
+      <div class="art" aria-hidden="true"><ul><li><span>qwen3:8b</span> Ollama</li><li><span>gemma3:12b</span> LM Studio</li><li><span>gpt-oss:20b</span> llama.cpp</li></ul></div>
+      <h3>Local models</h3>
+      <p>Ollama, llama.cpp and LM Studio are found on their own. Nothing leaves the Mac.</p>
+    </li>
+    <li data-box="branch">
+      <div class="art" aria-hidden="true"><svg viewBox="0 0 240 92" fill="none"><path d="M0 74H240"/><path class="b1" d="M34 74C56 74 54 46 76 46H168C190 46 188 74 210 74"/><path class="b2" d="M80 74C108 74 100 18 128 18H240"/><path class="dots" d="M31 71h6v6h-6zM207 71h6v6h-6zM77 71h6v6h-6z"/><path class="d1" d="M97 43h6v6h-6zM137 43h6v6h-6z"/><path class="d2" d="M149 15h6v6h-6zM189 15h6v6h-6z"/></svg></div>
+      <h3>Own branches</h3>
+      <p>Let sessions work side by side, each on a copy of its own.</p>
+    </li>
+    <li data-box="pull">
+      <div class="art" aria-hidden="true"><p class="less">- if (user.pin !== pin) return null;</p><p class="more">+ if (blocked(key)) return null;</p><p class="more">+ if (user.pin !== pin) return miss(key);</p></div>
+      <h3>To the pull request</h3>
+      <p>Read the changes, comment on lines, commit, push and open it.</p>
+    </li>
+    <li data-box="web">
+      <div class="art" aria-hidden="true"><div class="pageof"><p>localhost:3000</p><div><i></i><i></i><b></b></div><svg viewBox="0 0 16 20"><path d="M1 1v15l4-3.500 2.500 5.500 3-1.300-2.500-5.500H14Z"/></svg></div></div>
+      <h3>Browser and terminal</h3>
+      <p>The agent uses both beside you, and asks first.</p>
+    </li>
+    <li data-box="friends">
+      <div class="art" aria-hidden="true"><svg viewBox="0 0 240 92"><path class="wire" d="M40 72H148"/><use class="one" href="#emperor" x="-10" y="26" width="48" height="48"/><use class="two" href="#gentoo" x="151" y="26" width="48" height="48"/><path class="word" d="M40 69h10v6H40z"/></svg></div>
+      <h3>Together</h3>
+      <p>Call a friend into your session. Encrypted, straight from Mac to Mac.</p>
+    </li>
+    <li data-box="more">
+      <div class="art" aria-hidden="true"><ul><li><span>GitHub</span> <b>Add</b></li><li><span>Playwright</span> <b>Add</b></li><li><span>Figma</span> <b>Add</b></li></ul></div>
+      <h3>Extensions</h3>
+      <p>MCP servers, hooks and plugins, from a list or your own.</p>
+    </li>
+    <li data-box="time">
+      <div class="art" aria-hidden="true"><ul><li><span>09:00</span> Morning check</li><li><span>13:30</span> Release notes</li><li><span>18:00</span> Dependencies</li></ul></div>
+      <h3>Scheduled</h3>
+      <p>Give a task a time. It runs in a session of its own.</p>
+    </li>
+  </ul>
 </section>
-
-<section id="mask" aria-labelledby="mask-h">
-  <div class="wrap">
-    <h2 id="mask-h">What leaves your Mac</h2>
-    <p class="sub">Change the text. This page keeps it to itself.</p>
-    <div class="composer" id="demo">
-      <div class="field">
-        <div class="mirror" aria-hidden="true"></div>
-        <textarea id="typed" aria-label="Text for the model" spellcheck="false" autocomplete="off" autocapitalize="off" rows="1" readonly>Alice is at alice@example.com and +1 202 555 0147. Card 4242 4242 4242 4242. The server is db-prod-2.internal, 203.0.113.7.</textarea>
-      </div>
-      <div class="bar">
-        <button type="button" id="reset" hidden>Put the example back</button>
-        <fieldset id="levels" disabled>
-          <legend class="vh">Privacy level</legend>
-          <label><input type="radio" name="level" value="Cloud"><span>Cloud</span></label>
-          <label><input type="radio" name="level" value="Mask" checked><span>Mask</span></label>
-          <label><input type="radio" name="level" value="Local"><span>Local</span></label>
-        </fieldset>
-      </div>
-    </div>
-  </div>
-  <div class="border" id="border" data-level="Mask"><div class="wrap">
-    <svg id="visitor" width="36" height="36" aria-hidden="true"></svg>
-    <p><b id="level">Mask</b> <span id="note">Personal data it finds stays here</span></p>
-  </div></div>
-  <div class="wrap">
-    <p class="wire" id="wire">Alice is at ⟦EMAIL·1⟧ and ⟦PHONE·1⟧. Card ⟦CARD·1⟧. The server is ⟦HOST·1⟧, ⟦IP·1⟧.</p>
-    <p class="ledger"><span>Ledger</span> <span id="ledger" role="status">1 EMAIL, 1 PHONE, 1 CARD, 1 HOST, 1 IP</span></p>
-  </div>
-  <div class="limit halves wrap">
-    <div class="beside">
-      <p>It finds patterns, not meaning. Names, street addresses and free text go out as written. For those there is Local.</p>
-      <p class="dim">The model works with the stand-ins, and your Mac puts the real values back. If the guard cannot run, nothing is sent. <a href="privacy.html">How the mask works</a></p>
-    </div>
-    <div class="cut masked"><img src="brand/screens/mask.png" width="2880" height="1800" loading="lazy" alt="The same text in the app. The bar under it says: email, phone, card stay here."></div>
-  </div>
-</section>
-
-<div class="ends halves wrap">
-<section id="together" aria-labelledby="together-h">
-  <h2 id="together-h">Two Macs, one session</h2>
-  <div class="beside">
-    <p>Trade invite codes once. After that a friend calls you by name, and the call waits in your inbox. You choose who only reads and who writes.</p>
-    <p>The two Macs talk to each other directly and encrypted, with no server between them.</p>
-    <p>Each person’s messages run on their own account. Friends see the same stand-ins as the model.</p>
-    <p class="dim">Both need the same network or a VPN.</p>
-  </div>
-</section>
-
-<section id="brand" aria-labelledby="brand-h">
-  <h2 id="brand-h">Brand</h2>
-  <div class="beside">
-    <p>Logo, colors, type, the five penguins and every screen, with the files.</p>
-    <p><a href="brand.html">Brand guidelines</a> <a href="brand/waddle-arch.zip" download>Download all assets</a></p>
-  </div>
-</section>
-</div>
 </main>
 
-<footer class="wrap">
-  <p>No telemetry. Runs inside pi, not a fork.</p>
-  <p><a href="https://github.com/Kungie/waddle/releases/latest/download/Waddle-arm64.dmg">Download</a> <a href="https://github.com/Kungie/waddle">GitHub</a> <a href="brand.html">Brand</a> <a href="privacy.html">How the mask works</a></p>
-  <img src="assets/wordmark.svg" width="393" height="89" loading="lazy" alt="Waddle">
+<footer class="foot wrap">
+  <div class="cols">
+    <p class="last">No telemetry.<br>Runs inside pi, not a fork.</p>
+    <nav aria-label="Waddle">
+      <a href="https://github.com/Kungie/waddle/releases/latest/download/Waddle-arm64.dmg">Download</a>
+      <a href="https://github.com/Kungie/waddle/releases">Releases</a>
+      <a href="https://github.com/Kungie/waddle#install">Install</a>
+    </nav>
+    <nav aria-label="Project">
+      <a href="https://github.com/Kungie/waddle">GitHub</a>
+      <a href="brand.html">Brand</a>
+      <a href="privacy.html">How the mask works</a>
+    </nav>
+  </div>
+  <svg class="group" viewBox="0 -23 393.35 112.21" role="img" aria-label="waddle"><g transform="translate(-0.73 27.99)"><path d="M22.76 60L0.73 1.22L16.8 1.22L31.16 43.94L26.29 44.06L41.01 1.22L52.58 1.22L67.3 44.06L62.43 43.94L76.8 1.22L92.86 1.22L70.95 60L59.39 60L44.54 19.35L49.05 19.35L34.2 60ZM123.77 61.22Q115.74 61.22 109.29 57.2Q102.84 53.18 99.19 46.25Q95.54 39.31 95.54 30.67Q95.54 21.91 99.19 14.97Q102.84 8.03 109.29 4.02Q115.74 0 123.77 0Q130.1 0 135.09 2.56Q140.08 5.11 143.06 9.68Q146.04 14.24 146.29 19.96L146.29 41.14Q146.04 46.98 143.06 51.48Q140.08 55.98 135.09 58.6Q130.1 61.22 123.77 61.22ZM126.69 46.49Q133.39 46.49 137.53 42.05Q141.66 37.61 141.66 30.55Q141.66 25.92 139.78 22.33Q137.89 18.74 134.54 16.73Q131.2 14.73 126.69 14.73Q122.31 14.73 118.97 16.73Q115.62 18.74 113.73 22.33Q111.85 25.92 111.85 30.55Q111.85 35.29 113.73 38.88Q115.62 42.47 118.97 44.48Q122.31 46.49 126.69 46.49ZM140.81 60L140.81 44.18L143.37 29.82L140.81 15.7L140.81 1.22L156.63 1.22L156.63 60ZM194.12 61.22Q185.96 61.22 179.51 57.2Q173.06 53.18 169.35 46.25Q165.64 39.31 165.64 30.67Q165.64 21.91 169.35 14.97Q173.06 8.03 179.45 4.02Q185.84 0 194.12 0Q200.45 0 205.5 2.56Q210.55 5.11 213.65 9.68Q216.75 14.24 217 19.96L217 40.89Q216.75 46.61 213.71 51.24Q210.67 55.86 205.56 58.54Q200.45 61.22 194.12 61.22ZM196.8 46.49Q201.3 46.49 204.65 44.48Q207.99 42.47 209.88 38.88Q211.76 35.29 211.76 30.55Q211.76 25.92 209.88 22.33Q207.99 18.74 204.65 16.73Q201.3 14.73 196.92 14.73Q192.41 14.73 189.07 16.8Q185.72 18.86 183.83 22.39Q181.95 25.92 181.95 30.55Q181.95 35.29 183.83 38.88Q185.72 42.47 189.13 44.48Q192.54 46.49 196.8 46.49ZM226.73 60L210.91 60L210.91 44.18L213.47 29.82L210.79 15.7L210.79 -27.99L226.73 -27.99ZM264.22 61.22Q256.06 61.22 249.61 57.2Q243.16 53.18 239.45 46.25Q235.74 39.31 235.74 30.67Q235.74 21.91 239.45 14.97Q243.16 8.03 249.55 4.02Q255.94 0 264.22 0Q270.55 0 275.6 2.56Q280.65 5.11 283.75 9.68Q286.86 14.24 287.1 19.96L287.1 40.89Q286.86 46.61 283.81 51.24Q280.77 55.86 275.66 58.54Q270.55 61.22 264.22 61.22ZM266.9 46.49Q271.4 46.49 274.75 44.48Q278.09 42.47 279.98 38.88Q281.87 35.29 281.87 30.55Q281.87 25.92 279.98 22.33Q278.09 18.74 274.75 16.73Q271.4 14.73 267.02 14.73Q262.52 14.73 259.17 16.8Q255.82 18.86 253.94 22.39Q252.05 25.92 252.05 30.55Q252.05 35.29 253.94 38.88Q255.82 42.47 259.23 44.48Q262.64 46.49 266.9 46.49ZM296.84 60L281.01 60L281.01 44.18L283.57 29.82L280.89 15.7L280.89 -27.99L296.84 -27.99ZM309.49 60L309.49 -27.99L325.44 -27.99L325.44 60ZM366.21 61.22Q356.96 61.22 349.78 57.26Q342.6 53.31 338.4 46.37Q334.2 39.43 334.2 30.55Q334.2 21.78 338.28 14.91Q342.35 8.03 349.41 3.96Q356.47 -0.12 365.11 -0.12Q373.63 -0.12 380.14 3.71Q386.65 7.55 390.37 14.18Q394.08 20.81 394.08 29.21Q394.08 30.79 393.89 32.43Q393.71 34.08 393.23 36.15L343.81 36.27L343.81 24.34L385.8 24.22L379.35 29.21Q379.11 23.98 377.46 20.45Q375.82 16.92 372.72 15.03Q369.61 13.14 365.11 13.14Q360.37 13.14 356.84 15.27Q353.31 17.4 351.42 21.24Q349.53 25.07 349.53 30.3Q349.53 35.66 351.54 39.61Q353.55 43.57 357.32 45.7Q361.1 47.83 366.09 47.83Q370.59 47.83 374.24 46.31Q377.89 44.79 380.57 41.74L389.94 51.12Q385.68 56.11 379.53 58.66Q373.39 61.22 366.21 61.22Z"/></g><g data-bird="macaroni"><use href="#macaroni" x="98.5" y="-13.7083" width="43" height="43"/></g><g data-bird="gentoo"><use href="#gentoo" x="166" y="-13.7083" width="43" height="43"/></g><g data-bird="rockhopper"><use href="#rockhopper" x="237.5" y="-13.7083" width="43" height="43"/></g><g data-bird="little"><use href="#little" x="297.5" y="-35.4583" width="37" height="37"/></g><g data-bird="emperor"><use href="#emperor" x="341.5" y="-13.7083" width="43" height="43"/></g></svg>
 </footer>
 </body>
 </html>

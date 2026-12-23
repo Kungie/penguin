@@ -3,11 +3,11 @@ import { drawFiles } from './files.js';
 import { drawTerminal } from './term.js';
 import { drawPhone } from './phone.js';
 import { drawPlugins, plugged } from './plug.js';
-import { ago, base, bytes, call, cap, clock, count, familyTone, fill, h, isMac, line, money, native, raw, sq, until, own, spoken, t } from './kit.js';
+import { ago, base, bytes, call, cap, clock, count, familyTone, fill, h, isMac, line, money, native, raw, sq, until, own, spoken, steady, t } from './kit.js';
 import { meta, ofProject, on, room, S, tell } from './state.js';
 import { addPic, focus, notice, rewind, say, setDraft } from './composer.js';
 import { callFriends } from './friends.js';
-import { badge, mine, myBadge } from './ranks.js';
+import { badge, mine, myBadge, way } from './ranks.js';
 import { icon, SPECIES, speciesOf } from './species.js';
 import { link } from './text.js';
 import { leftOver, marks, review, sendMarks } from './review.js';
@@ -43,7 +43,7 @@ export function showSide(quiet) {
   if (shown !== key || !pane) { pane?.remove(); pane = h('div.pane'); shown = key; side.append(pane); }
   if (id !== 'browser') hideWeb();
   const mine = ++turn, box = pane, live = () => mine === turn && box === pane;
-  const put = (...kids) => { if (!live()) return; const top = box.scrollTop; fill(box, ...kids); box.scrollTop = top; };
+  const put = (...kids) => { if (!live()) return; const top = box.scrollTop; fill(box, ...kids); box.scrollTop = top; steady(box); };
   Promise.resolve(draw[id](put, live)).catch((e) => put(h('h2', PANELS[id]), h('p.dim', e.message)));
 }
 const refresh = () => { if (S.open) showSide(true); };
@@ -101,7 +101,7 @@ export const WIDGETS = {
   limits: ['Limits', 'usage', () => limitsView()],
   usage: ['Usage', 'usage', async () => { const u = await ask('usage', { days: 7 }), tokens = S.settings['usage.unit'] === 'tokens', v = (k) => (tokens ? count(u.tokens[k]) : money(u[k])); return [h('div.kv', h('span.dim', 'Today'), h('span', v('today'))), h('div.kv', h('span.dim', '7 days'), h('span', v('week')))]; }],
   changes: ['Changes', 'changes', async () => { const c = hosted() ? null : await ask('changes', { room: S.current }); return !c ? h('p.dim', 'No git repository') : !c.files.length ? h('p.dim', 'Nothing changed') : [c.files.slice(0, 5).map((f) => h('div.file', { title: f.file }, h('span.cut.grow', h('bdi', base(f.file))), h('small', f.state === 'changed' ? `+${f.plus} −${f.minus}` : f.state))), c.files.length > 5 && h('p.dim', `${c.files.length - 5} more`)]; }],
-  agents: ['Agents', 'people', () => { const on = meta()?.agents?.filter((a) => a.state === 'works') ?? []; return on.length ? on.map((a) => worker(a)) : h('div.flock', Object.entries(SPECIES).map(([id, s]) => h('button', { title: `${s.name}  ${s.does}`, disabled: hosted() || !S.settings[`agent.${id}`], onclick: () => setDraft(`${s.name}: `) }, hosted() ? raw(icon(id, 26)) : myBadge(id, 26), h('span', s.name)))); }],
+  agents: ['Agents', 'people', () => { const on = meta()?.agents?.filter((a) => a.state === 'works') ?? []; return on.length ? on.map((a) => worker(a)) : h('div.flock', Object.entries(SPECIES).map(([id, s]) => h('button', { title: `${s.name}  ${s.does}`, disabled: hosted() || !S.settings[`agent.${id}`], onclick: () => setDraft(`${s.name}: `) }, hosted() ? raw(icon(id, 26)) : myBadge(id, 26), !hosted() && mine(id) > 0 && way(id), h('span', s.name)))); }],
   people: ['People', 'people', () => { const all = room()?.visit?.people ?? meta()?.people ?? []; return all.length ? all.map((p) => h('div.kv', raw(icon(p.bird, 20, p.tone ?? 'ink')), h('span.cut', p.name ? own(p.name) : 'Invited'), h('span.dim', p.typing ? 'typing' : p.here ? cap(p.role) : 'not here'))) : h('p.dim', 'Only you'); }],
   schedule: ['Scheduled', null, () => { const l = S.tasks.filter((t) => t.on && t.next).sort((a, b) => a.next - b.next); return l.length ? l.slice(0, 4).map((t) => h('div.kv', h('span.cut', own(t.name)), h('span.dim', `in ${until(t.next)}`))) : h('p.dim', 'Nothing planned'); }],
   local: ['This machine', 'local', async () => { const { machine: x } = await ask('watch'), used = x.free === null ? null : x.total - x.free; return [used !== null && [h('div.meter', h('i', { c: used / x.total > 0.9 ? 'rose' : 'dim', style: `width:${used / x.total * 100}%` })), h('div.kv', h('span.dim', 'Memory'), h('span', `${bytes(used)} of ${bytes(x.total)}`))], h('div.kv', h('span.dim', 'Processor'), h('span', `${Math.round(x.load * 100)}%`))]; }],
@@ -209,7 +209,7 @@ const draw = {
       m.touches?.some((t) => t.over) && [h('div.gap'), h('h2', 'Changed by both'), m.touches.filter((t) => t.over).map((t) => kv('rose', base(t.file), '', `${t.who} after ${t.over}`))],
       h('div.gap'), h('h2', 'Agents'),
       m.agents.filter((a) => a.state === 'works').map(worker),
-      Object.entries(SPECIES).map(([id, s]) => { const on = S.settings[`agent.${id}`]; return h('button.person', { style: `width:100%;${!on ? 'opacity:.45' : ''}`, title: `Ask ${s.name}`, disabled: !on || !!v, onclick: () => setDraft(`${s.name}: `) }, v ? badge(id, 26) : myBadge(id, 26), h('div.grow', h('div', s.name), h('div.dim.cut', { style: 'font-size:.93em' }, s.does)), !on && h('span.dim', 'Off')); }));
+      Object.entries(SPECIES).map(([id, s]) => { const on = S.settings[`agent.${id}`]; return h('button.person', { style: `width:100%;${!on ? 'opacity:.45' : ''}`, title: `Ask ${s.name}`, disabled: !on || !!v, onclick: () => setDraft(`${s.name}: `) }, v ? badge(id, 26) : myBadge(id, 26), h('div.grow', h('div', s.name), h('div.dim.cut', { style: 'font-size:.93em' }, s.does), !v && mine(id) > 0 && way(id, true)), !on && h('span.dim', 'Off')); }));
   },
 
   async local(put, live) {

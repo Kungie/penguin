@@ -3,7 +3,7 @@ import { connect, type TLSSocket } from 'node:tls';
 import type { ModelRuntime } from '@earendil-works/pi-coding-agent';
 import { label } from '../features/models.ts';
 import { walk } from '../membrane/guard.ts';
-import { shown } from '../levels.ts';
+import { shownYours } from '../levels.ts';
 import { get } from '../settings.ts';
 import { proofOf, type Person } from './host.ts';
 import { CIPHERS, decode, line, type Invite, type Role } from './wire.ts';
@@ -49,7 +49,7 @@ export class Guest {
           if (welcomed) this.#hear(m);
         });
         const model = this.#model();
-        send({ t: 'hello', id: this.#invite.id, proof: proofOf(socket, this.#invite.key), name: get('name'), bird: get('bird'), tone: get('tone'), level: shown(get('bird')), pays: model && { provider: model.provider, label: label(model as any) } });
+        send({ t: 'hello', id: this.#invite.id, proof: proofOf(socket, this.#invite.key), name: get('name'), bird: get('bird'), tone: get('tone'), level: shownYours(), pays: model && { provider: model.provider, label: label(model as any) } });
       });
     });
   }

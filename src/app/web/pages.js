@@ -2,7 +2,7 @@
 import { ago, base, call, cap, FAMILY, fill, h, native, raw, sq, t, until, own, spoken } from './kit.js';
 import { on, S, tell } from './state.js';
 import { chooseFolder, notice, say } from './composer.js';
-import { badge, rank } from './ranks.js';
+import { badge, me, mine, way } from './ranks.js';
 import { icon, SPECIES } from './species.js';
 import { copy, limitsView, orderList, select, toggle, usageView } from './side.js';
 import { drawPapers } from './papers.js';
@@ -27,7 +27,7 @@ function control(s) {
 const rows = (page, skip = () => false) => { const out = []; let group; for (const s of S.spec) if (s.page === page && !skip(s)) { if (s.group !== group) { group = s.group; if (group) out.push(h('h4', group)); } out.push(setRow(s.label, s.help, control(s))); } return out; };
 
 const draw = {
-  profile: () => [rows('profile', (s) => s.key !== 'name'), h('h4', 'Penguin'), birds(), drawFriends(() => { if (S.page === 'profile') fillPage(); })],
+  profile: () => [rows('profile', (s) => s.key !== 'name'), h('h4', 'Penguin'), birds(), h('h4', 'Your level'), grown(), rows('profile', (s) => s.key !== 'levels.you'), drawFriends(() => { if (S.page === 'profile') fillPage(); })],
   general: () => [rows('general'), h('h4', 'Guide'), setRow('Show every guide again', '? shows the one for the screen you are on', h('button.btn', { async onclick() { await call('seen', { reset: true }); S.seen = []; tell('page', null); tell('guide', true); } }, 'Show again'))],
   app: () => [rows('app'), versionRow(), h('h4', 'Your data, on this Mac'), WIPES.map(([what, name, help, ask, word = 'Delete']) => setRow(name, help, twice(what, word, ask, () => { if (S.page === 'app') fillPage(); }, () => wipe(what))))],
   models: () => [h('h4', 'Accounts'), accounts(), rows('models')],
@@ -36,7 +36,7 @@ const draw = {
       orderList(order.map(({ id, on }) => { const l = of(id), signs = { anthropic: 'claude', 'openai-codex': 'chatgpt', openai: 'chatgpt', 'google-ai-ultra': 'gemini', google: 'gemini' }[id]; return { id, on, name: l?.name ?? id, note: l?.rest ? `Rests for ${until(l.rest)}` : l?.ready ? 'Ready' : id === 'local' ? 'No local model runs' : 'Not signed in', more: !l?.ready && signs && h('button.link', { onclick: () => signIn(signs, /^(openai|google)$/.test(id) ? 'key' : 'oauth') }, 'Sign in') }; }), (list) => save('relay.order', list.map((x) => (x.on ? '' : '-') + x.id).join())),
       rows('accounts', (s) => !s.key.startsWith('budget.')), h('p.dim', { style: 'margin-top:22px' }, 'One session can differ: /limits. Waddle keeps one account for each line.')]; },
   permissions: () => [rows('permissions'), h('p.dim', { style: 'margin-top:22px' }, 'Plan mode changes nothing. Auto mode still asks before it writes outside the folder, opens a page or uses a server.')],
-  agents: () => [rows('agents', (s) => s.key !== 'levels'), Object.entries(SPECIES).map(([id, s]) => { const of = (k) => control(S.spec.find((x) => x.key === `agent.${id}${k}`)); const l = S.levels[id]; return h('div.set.grown', badge(id, 30, { level: l?.level, own: true }), h('div.grow', s.name, h('p', s.does), l && h('div.way', { title: l.next ? `${l.at} of ${l.next} to level ${l.level + 1}` : 'The last level' }, h('i', { style: `--c:var(--${s.tone})` }, h('u', { style: `width:${l.next ? l.at / l.next * 100 : 100}%` })), h('span.dim', rank(l.level)))), h('div', { style: 'display:flex;gap:10px;align-items:center' }, of('.model'), of('.effort'), of(''))); })],
+  agents: () => [rows('agents', (s) => s.key !== 'levels'), Object.entries(SPECIES).map(([id, s]) => { const of = (k) => control(S.spec.find((x) => x.key === `agent.${id}${k}`)); const l = S.levels[id]; return h('div.set.grown', badge(id, 30, { level: l?.level, own: true }), h('div.grow', s.name, h('p', s.does), l && way(id, true)), h('div', { style: 'display:flex;gap:10px;align-items:center' }, of('.model'), of('.effort'), of(''))); })],
   sharing: () => rows('sharing'),
   context: () => [rows('context'), h('p.dim', { style: 'margin-top:22px' }, 'The core of a project is .waddle/rookery/core.md. It is always sent, to every model.')],
   usage: async () => [h('h4', { style: 'margin-top:0' }, 'Limits'), limitsView(true), h('h4', 'Used'), await usageView(true)],
@@ -62,6 +62,8 @@ const birds = () => {
   go(); return box;
 };
 export { birds };
+/** Your level, made of the five of your agents. */
+const grown = () => S.levels.you && h('div.set.grown', me(34), h('div.grow', `Level ${S.levels.you.level}`, h('p', 'The average of your five agents'), way('you', true)), h('span'));
 
 // Sign-in. pi talks to the provider; what it asks is shown here.
 let step = null, box = null;

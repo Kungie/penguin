@@ -1,5 +1,5 @@
 // Puts the window together: sessions on the left, the conversation in the middle, one utility on the right.
-import { $, about, ago, base, call, clock, fill, h, isMac, line, listen, mark, native, only, onlyPanel, own, raw, spoken } from './kit.js';
+import { $, about, ago, base, call, clock, fill, h, isMac, line, listen, mark, native, only, onlyPanel, own, raw, spoken, steady } from './kit.js';
 import { asks, extreme, keep, loose, meta, ofProject, on, room, S, tell } from './state.js';
 import { addItems, beat, jump, reach, showLive, showTalk, showWaits, talk } from './talk.js';
 import { show as preview } from './files.js';
@@ -12,6 +12,7 @@ import { guide, guideKeys, guiding, setup } from './guide.js';
 import { konami, levelUp, peck, snow, still, sweep } from './fx.js';
 import { icon } from './species.js';
 import { art } from './art.js';
+import { mine, myLevel } from './ranks.js';
 import { noot } from './sound.js';
 
 const app = $('#app');
@@ -103,7 +104,7 @@ function status(id, m) {
 /** You are looking at it now, so its end is no news any more. */
 const looked = () => { if (!away() && S.ends.delete(S.current)) drawRooms(); };
 const wide = new Set(); let opening = '';
-const drawMe = () => fill(me, raw(icon(S.settings.bird ?? 'emperor', 28, S.settings.tone ?? 'ink')), h('span.cut', S.settings.name === 'Me' ? 'Profile' : S.settings.name));
+const drawMe = () => fill(me, raw(icon(S.settings.bird ?? 'emperor', 28, S.settings.tone ?? 'ink')), h('span.cut', S.settings.name === 'Me' ? 'Profile' : S.settings.name), myLevel());
 function drawBar() {
   const r = room(), m = r?.meta;
   fill(title, m?.title ? own(m.title) : (m && r.items.size ? 'New session' : ''));
@@ -111,7 +112,7 @@ function drawBar() {
   if (busy) {
     const steps = m.steps.filter(() => m.steps.some((s) => s.state !== 'done'));
     const shape = steps.map((s) => s.state).join() || 'one';
-    if (track.dataset.shape !== shape) { track.dataset.shape = shape; fill(track, steps.length ? steps.map((s) => h(`i.${s.state === 'todo' ? '' : s.state}`.replace(/\.$/, ''))) : h('i.now')); }
+    if (track.dataset.shape !== shape) { track.dataset.shape = shape; const all = steps.length ? steps.map((s) => (s.state === 'todo' ? '' : s.state)) : ['now']; if (track.children.length !== all.length) fill(track, all.map(() => h('i'))); all.forEach((c, i) => { if (track.children[i].className !== c) track.children[i].className = c; }); steady(track); }
     const step = steps.find((s) => s.state === 'now');
     fill(now, asks(m) ? 'Waits for you' : step ? own(step.text) : m.now, step && !asks(m) && h('span', { style: 'opacity:.7' }, `  ${m.now}`));
     tick();
@@ -286,7 +287,7 @@ function hear(e) {
     case 'update': S.update = { ...e.update, asked: e.update.state === 'none' }; tell('update'); return;
     case 'settings': S.settings = e.settings; tell('settings'); return;
     case 'models': S.models = e.models; tell('models'); return;
-    case 'levels': S.levels = e.levels; if (e.up && S.settings.levels) levelUp(e.bird, e.up); tell('levels'); return;
+    case 'levels': S.levels = e.levels; if (e.up && S.settings.levels) levelUp(e.bird, e.up); if (e.you && mine('you')) levelUp('you', e.you); tell('levels'); return;
     case 'limits': S.limits = e.limits; tell('limits'); return;
     case 'schedule': S.tasks = e.tasks; tell('tasks'); tell('tasks-heard'); return;
     case 'me': S.me = e.me; tell('me'); return;

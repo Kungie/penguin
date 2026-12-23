@@ -50,6 +50,7 @@ export const SPEC: Spec[] = [
     { key: `agent.${b}.model`, page: 'agents', group: names[b]!, label: 'Model', kind: 'choice', options: [{ value: 'same', label: 'Same as the session' }, ...FAMILY_IDS.map((f) => ({ value: f, label: names[f]! }))], def: 'same' },
     { key: `agent.${b}.effort`, page: 'agents', group: names[b]!, label: 'Effort', help: 'The nearest one the model has', kind: 'choice', options: c('same:Same effort', 'low:Low', 'medium:Medium', 'high:High', 'xhigh:Xhigh', 'max:Max'), def: 'same' },
   ]),
+  { key: 'levels.you', page: 'profile', label: 'Show my level', help: 'Under your penguin in the chat, and for friends in a shared session', kind: 'switch', def: true },
   { key: 'levels', page: 'agents', label: 'Show levels', help: 'Level and frame in the chat, and for friends in a shared session', kind: 'switch', def: true },
 
 

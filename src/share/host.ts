@@ -7,7 +7,7 @@ import { createAssistantMessageEventStream, type AssistantMessageEventStream } f
 import type { Room } from '../app/room.ts';
 import { speaker } from '../features/together.ts';
 import { paidBy, vault, walk } from '../membrane/guard.ts';
-import { goodLevel, shown } from '../levels.ts';
+import { goodLevel, shownYours } from '../levels.ts';
 import { get } from '../settings.ts';
 import { payerName } from '../usage.ts';
 import { addresses, CIPHERS, encode, line, newKey, type Role } from './wire.ts';
@@ -57,7 +57,7 @@ export function setRole(id: string, role: Role) { const g = guests.get(id); if (
 export function people(room: Room, codes = true): Person[] {
   const list = inRoom(room);
   if (!list.length) return [];
-  return [{ id: 'host', name: get('name'), bird: get('bird'), tone: get('tone'), level: shown(get('bird')), role: 'host', here: true, typing: false, pays: '' }, ...list.map((g): Person => ({ id: g.id, name: g.name, bird: g.bird, tone: g.tone, level: g.level, role: g.role, here: !!g.send, typing: g.typing, pays: g.role === 'editor' && get('share.pays') === 'sender' ? g.pays?.label ?? '' : '', ...(codes && { code: g.code }) }))];
+  return [{ id: 'host', name: get('name'), bird: get('bird'), tone: get('tone'), level: shownYours(), role: 'host', here: true, typing: false, pays: '' }, ...list.map((g): Person => ({ id: g.id, name: g.name, bird: g.bird, tone: g.tone, level: g.level, role: g.role, here: !!g.send, typing: g.typing, pays: g.role === 'editor' && get('share.pays') === 'sender' ? g.pays?.label ?? '' : '', ...(codes && { code: g.code }) }))];
 }
 
 export const veil = (event: any) => (get<boolean>('share.real') ? event : walk(event, (t) => vault.mask(t)));

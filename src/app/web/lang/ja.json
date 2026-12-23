@@ -883,5 +883,11 @@
 "Terminal input": "ターミナル入力",
 "Folder, or https:// git address": "フォルダ、または https:// の git アドレス",
 "https:// address, or a command": "https:// アドレス、またはコマンド",
-"iPhone simulators come with Xcode, Android phones with adb": "iPhone シミュレータは Xcode に、Android 端末は adb に付属します"
+"iPhone simulators come with Xcode, Android phones with adb": "iPhone シミュレータは Xcode に、Android 端末は adb に付属します",
+"Your level": "あなたのレベル",
+"Level {0}": "レベル {0}",
+"The average of your five agents": "5 体のエージェントの平均です",
+"Show my level": "自分のレベルを表示",
+"Under your penguin in the chat, and for friends in a shared session": "チャットのペンギンの下と、共有セッションの友だちに表示します",
+"You reached level {0}: {1}": "レベル {0} に到達しました：{1}"
 }

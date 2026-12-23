@@ -883,5 +883,11 @@
 "Terminal input": "Saisie du terminal",
 "Folder, or https:// git address": "Dossier ou adresse git https://",
 "https:// address, or a command": "Adresse https:// ou une commande",
-"iPhone simulators come with Xcode, Android phones with adb": "Les simulateurs iPhone viennent avec Xcode, les téléphones Android avec adb"
+"iPhone simulators come with Xcode, Android phones with adb": "Les simulateurs iPhone viennent avec Xcode, les téléphones Android avec adb",
+"Your level": "Votre niveau",
+"Level {0}": "Niveau {0}",
+"The average of your five agents": "La moyenne de vos cinq agents",
+"Show my level": "Afficher mon niveau",
+"Under your penguin in the chat, and for friends in a shared session": "Sous votre manchot dans le chat, et pour vos amis dans une session partagée",
+"You reached level {0}: {1}": "Vous avez atteint le niveau {0} : {1}"
 }

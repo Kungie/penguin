@@ -76,7 +76,7 @@ export async function serve(port = 0) {
     if (room && event.type !== 'notice') share.pass(room, event);
   };
   share.onPeople((room) => { room.touch(); share.tellPeople(room); });
-  onLevel.add((bird, up) => send({ type: 'levels', levels: levels(), bird, up }));
+  onLevel.add((bird, up, you) => send({ type: 'levels', levels: levels(), bird, up, you }));
   for (const on of [onSteps, onAgents, onTouch]) on.add((id) => rooms.get(id)?.touch());
 
   // Your own choice of model for new sessions and for visits.

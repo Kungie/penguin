@@ -2,7 +2,7 @@
 import { $, h, raw } from './kit.js';
 import { S } from './state.js';
 import { notice } from './composer.js';
-import { rank } from './ranks.js';
+import { rank, toneOf } from './ranks.js';
 import { icon, SPECIES, speciesOf } from './species.js';
 
 export const still = () => S.settings.motion === true || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -36,10 +36,10 @@ export function sweep(tone) {
 
 /** Squares fly off an agent that reached a level. A new frame gets three times as many, and a line in words. */
 export function levelUp(id, level) {
-  const el = [...document.querySelectorAll(`.agent[data-bird="${id}"] .lvl, .you .lvl[data-own="${id}"]`)].at(-1), big = level % 10 === 0;
-  if (big) notice(`${speciesOf(id).name} reached level ${level}: ${rank(level)}`, speciesOf(id).tone);
+  const el = [...document.querySelectorAll(`${id === 'you' ? '.you .lvl[data-own="you"]' : `.agent[data-bird="${id}"] .lvl`}`)].at(-1), big = level % 10 === 0;
+  if (big) notice(id === 'you' ? `You reached level ${level}: ${rank(level)}` : `${speciesOf(id).name} reached level ${level}: ${rank(level)}`, toneOf(id));
   if (!el || still()) return;
-  const r = el.getBoundingClientRect(), tones = level === 50 ? ['cloud', 'rose', 'violet', 'mask', 'local'] : [speciesOf(id).tone];
+  const r = el.getBoundingClientRect(), tones = level === 50 ? ['cloud', 'rose', 'violet', 'mask', 'local'] : [toneOf(id)];
   for (let i = 0, n = big ? 36 : 12; i < n; i++) {
     const a = i / n * Math.PI * 2, far = (big ? 54 : 30) * (0.7 + Math.random() * 0.6), size = i % 3 ? 3 : 5;
     const s = h('i', { style: `position:fixed;left:${r.x + r.width / 2 - 2}px;top:${r.y + r.height / 2 - 2}px;width:${size}px;height:${size}px;background:var(--${tones[i % tones.length]});pointer-events:none;z-index:31` });

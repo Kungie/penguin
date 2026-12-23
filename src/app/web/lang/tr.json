@@ -883,5 +883,11 @@
 "Terminal input": "Terminal girişi",
 "Folder, or https:// git address": "Klasör ya da https:// git adresi",
 "https:// address, or a command": "https:// adresi ya da bir komut",
-"iPhone simulators come with Xcode, Android phones with adb": "iPhone simülatörleri Xcode ile, Android telefonlar adb ile gelir"
+"iPhone simulators come with Xcode, Android phones with adb": "iPhone simülatörleri Xcode ile, Android telefonlar adb ile gelir",
+"Your level": "Seviyen",
+"Level {0}": "Seviye {0}",
+"The average of your five agents": "Beş ajanının ortalaması",
+"Show my level": "Seviyemi göster",
+"Under your penguin in the chat, and for friends in a shared session": "Sohbette penguenin altında ve ortak oturumdaki arkadaşlarına",
+"You reached level {0}: {1}": "{0}. seviyeye ulaştın: {1}"
 }

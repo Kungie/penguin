@@ -1,10 +1,10 @@
 // The conversation: what you say on the right, what comes back on the left.
-import { $, base, call as ask, clock, count, fill, h, line, own, raw, sq, t } from './kit.js';
+import { $, base, call as ask, clock, count, fill, h, line, own, raw, sq, steady, t } from './kit.js';
 import { asks, on, S, room, tell } from './state.js';
 import { showTerm } from './term.js';
 import { say } from './composer.js';
 import { still } from './fx.js';
-import { badge, mine, myBadge } from './ranks.js';
+import { badge, me, mine } from './ranks.js';
 import { speciesOf } from './species.js';
 import { code, copy, diff, edits, markdown } from './text.js';
 
@@ -105,7 +105,7 @@ function acts(i) {
 function yours(text) { const m = /^((?:>.*\n?)+)\n*([^]*)$/.exec(text); return m && m[2].trim() ? [h('blockquote', own(m[1].replace(/^> ?/gm, '').trim())), own(m[2])] : own(text); }
 function draw(i, isLive) {
   switch (i.kind) {
-    case 'you': return h(`div.you.item${i.who ? '.from' : ''}`, i.who ? sender(i.who) : myBadge(S.settings.bird ?? 'emperor', 24, S.settings.tone ?? 'ink'), yours(i.text), i.files?.map((f) => h('button.att', { title: f, onclick: () => tell('preview', f) }, line(f.endsWith('/') ? 'folder' : 'file', 14), h('span.cut', own(base(f.replace(/\/$/, '')))))), i.images ? (room()?.visit ? h('div.dim', i.images === 1 ? '1 image' : `${i.images} images`) : shots(i.id)) : null, i.text && acts(i));
+    case 'you': return h(`div.you.item${i.who ? '.from' : ''}`, i.who ? sender(i.who) : me(24), yours(i.text), i.files?.map((f) => h('button.att', { title: f, onclick: () => tell('preview', f) }, line(f.endsWith('/') ? 'folder' : 'file', 14), h('span.cut', own(base(f.replace(/\/$/, '')))))), i.images ? (room()?.visit ? h('div.dim', i.images === 1 ? '1 image' : `${i.images} images`) : shots(i.id)) : null, i.text && acts(i));
     case 'text': { const el = markdown(i.text); el.classList.add('item'); if (i.id && !isLive) { runs(el); el.append(acts(i)); } return el; }
     case 'thinking': return h(`details.think.item${isLive ? '.run' : ''}`, h('summary', isLive ? 'Thinking' : 'Thoughts'), h('div', own(i.text)));
     case 'tool': return call(i);
@@ -180,7 +180,7 @@ export function addItems(id, items) {
   for (const i of items) {
     const el = draw(i), old = nodes.get(i.id); if (i === said && !old) pour(el, i.text, true);
     if (i.kind !== 'you' && i.kind !== 'note') el.classList.add('old'); // it was there already, while it was being written
-    if (old) { if (old.open && el.tagName === 'DETAILS') el.open = true; old.replaceWith(el); } else list.append(el);
+    if (old) { if (old.open && el.tagName === 'DETAILS') el.open = true; old.replaceWith(el); if (el.matches('.run')) steady(el); } else list.append(el);
     nodes.set(i.id, el);
   }
   if (items.some((i) => i.kind === 'you' && !i.who)) stick = true;

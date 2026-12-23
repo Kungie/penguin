@@ -118,7 +118,7 @@ Code: comment `dim`, string `local`, number `cloud`, keyword `violet`, type `ros
 
 **Session row.** The mark of the provider in its tone, the title, and at the right what it is doing: three small squares taking turns while it works, a breathing `cloud` square when it waits for you, a still `local` one when it finished and you have not looked, a `rose` one when it failed. Nothing when there is nothing to say. The provider marks are the providers' real logos as one flat shape in their tone, 14 px, stored in `src/app/web/logos.js`; never redraw them and never fetch them while the app runs. On hover three dots, or a right click, open the list right under the row, not above the composer: rename, pin, move, fork, own branch, delete. A new name is typed in the row itself. Delete asks once and moves the session to the Trash.
 
-**Overview.** The first utility at the right: small versions of the others, split by `line`. You choose which and in what order. A name opens the whole one. Steps is the agent's own to-do list, and it stops when the agent is stopped.
+**Overview.** The first utility at the right: small versions of the others, split by `line`. You choose which and in what order. A name opens the whole one. Steps is the agent's own to-do list, and it stops when the agent is stopped. In the bar above them a short piece slides through the step at work; it keeps its place when the panel is drawn again.
 
 **Order.** A list you arrange: grip, name, a note, arrows on hover, a switch. For the overview and for the accounts.
 
@@ -128,7 +128,9 @@ Code: comment `dim`, string `local`, number `cloud`, keyword `violet`, type `ros
 
 **Agents.** Five penguin species in `src/app/web/species.js`: the arch of the logo with the marking the species is known by, in the species' signal tone, 18 px or larger. Emperor leads and reviews, Macaroni builds, Rockhopper tests, Gentoo finds, Little does small jobs. Each works by a prompt of its own and with the rights of the session; it can only be switched on or off. An agent is shown by its icon and species name; in the overview the name stands under the icon. The arch has no line at its base.
 
-**Level box.** Agents grow with the work they finish, up to level 50. The number stands in a small square box under the penguin, 10 px, tabular. Its frame changes every ten levels: a 1 px `line`; corners in the bird's tone; the whole line in it; two lines; a light that runs along them; at 50 all five tones. The names are Hatchling, Fledgling, Swimmer, Diver, Deep diver and Legend. It stands in the conversation, the overview, People and agents and Settings, where a 2 px line shows the way to the next level. Friends in a shared session see it. A few squares fly off when a level is reached. Never around a profile, and off with one switch.
+**Level box.** Agents grow with the work they finish, up to level 50. The number stands in a small square box under the penguin, 10 px, tabular. Its frame changes every ten levels: a 1 px `line`; corners in the bird's tone; the whole line in it; two lines; a light that runs along them; at 50 all five tones. The names are Hatchling, Fledgling, Swimmer, Diver, Deep diver and Legend. It stands in the conversation, the overview, People and agents and Settings, with a 2 px line for the way to the next level. Friends in a shared session see it. A few squares fly off when a level is reached. Never around a profile, and off with one switch.
+
+**Your level.** The average of your five agents, rounded down. The same box, in your own tone: under your penguin in the conversation, next to your name at the bottom left, and on your profile with the way to the next one. It has a switch of its own.
 
 **Huddle (context).** Nested arches like the logo, the core in the middle: rules, notes, recent, older. The size of an arch is its share. Rules are the system prompt, the tools and your files. Under it stands the limit at which older turns are compacted, and one button, Compact. Or one bar from left to right with the same four parts, if you prefer; the switch stands above it.
 
@@ -172,7 +174,9 @@ Code: comment `dim`, string `local`, number `cloud`, keyword `violet`, type `ros
 
 **Disk image.** The window that opens after the download, 680 by 400, black to the edges (`#000`, not `bg`). “Drag Waddle to Applications” and one `dim` note at the top left. Below, on one level, Waddle at the left and the Applications folder inside the arch of the logo, drawn as in the greeting; a 1 px line with the beak as its tip leads from one to the other. The names under the icons are part of the picture, in `ink`: Finder can only write them in black, and on `#000` its own are not seen. `mac/disk.mjs` holds the places, `brand/src/disk.mjs` draws the picture.
 
-**Footer (site).** One row of links, and under it the wordmark across the full width of the text, the last thing on the page.
+**Features (site).** Nine equal boxes, three in a row, that share their 1 px lines. In each a small piece of the app in its own words and tones, 168 px high, then the name and one sentence. Under the pointer the box turns a little lighter and its piece moves once. Only here: the app has lists, not boxes.
+
+**Footer (site).** A 1 px line, one sentence at the left and two short columns of links at the right. Under it the wordmark across the full width of the text, the last thing on the page, with the five agents standing on its letters, Little on the l. They land when you reach them.
 
 ## 8. Words
 

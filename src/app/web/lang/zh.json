@@ -883,5 +883,11 @@
 "Terminal input": "终端输入",
 "Folder, or https:// git address": "文件夹，或 https:// git 地址",
 "https:// address, or a command": "https:// 地址，或一条命令",
-"iPhone simulators come with Xcode, Android phones with adb": "iPhone 模拟器随 Xcode 提供，Android 手机随 adb 提供"
+"iPhone simulators come with Xcode, Android phones with adb": "iPhone 模拟器随 Xcode 提供，Android 手机随 adb 提供",
+"Your level": "你的等级",
+"Level {0}": "等级 {0}",
+"The average of your five agents": "五个智能体的平均值",
+"Show my level": "显示我的等级",
+"Under your penguin in the chat, and for friends in a shared session": "在聊天中你的企鹅下方，以及共享会话中的朋友可见",
+"You reached level {0}: {1}": "你已达到等级 {0}：{1}"
 }
