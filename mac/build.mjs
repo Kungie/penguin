@@ -43,7 +43,8 @@ try {
   if (release) {
     const dist = join(root, 'dist'), name = join(dist, 'Waddle-arm64'), disk = join(work, 'disk');
     mkdirSync(dist, { recursive: true }); for (const e of ['dmg', 'zip']) rmSync(`${name}.${e}`, { force: true });
-    run('ditto', ['-c', '-k', '--keepParent', app, `${name}.zip`]);
+    // Without the attributes this Mac gave the files: each would be one more file in the zip.
+    run('ditto', ['-c', '-k', '--norsrc', '--noextattr', '--keepParent', app, `${name}.zip`]);
     mkdirSync(disk); renameSync(app, join(disk, 'Waddle.app'));
     image(disk, `${name}.dmg`);
     console.log(run('du', ['-h', `${name}.dmg`, `${name}.zip`]).trim());
