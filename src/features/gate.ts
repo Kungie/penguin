@@ -101,7 +101,7 @@ export function judge(tool: string, input: Record<string, any>, cwd: string, mod
     if (mode === 'plan') return no('Plan mode: commands wait until the plan is approved');
     if (may === 'off') return no('Commands are off in settings');
     // Where the sandbox is on, more than the folder is always a question of its own, in auto mode too.
-    const reach = boxed() ? reachOf(input) : 'folder', wide = reach !== 'folder', net = get('may.net');
+    const reach = boxed() ? reachOf(input) : 'folder', wide = reach !== 'folder', net = wide ? get('may.net') : 'ask';
     if (reach === 'network' && net === 'off') return no('Commands on the network are off in settings');
     const secret = vault.holds(command) || /auth\.json|\.(?:waddle|penguin)\b/i.test(command) || flat(command).includes(flat(HOME));
     const looks = LOOKS.test(command.trim()) && !/(?:^|[ /])\.\.(?:\/|$)| \//.test(command);
