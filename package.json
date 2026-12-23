@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "license": "Apache-2.0",
-  "homepage": "https://penguin.erenkahraman.dev",
+  "homepage": "https://waddle.erenkahraman.dev",
   "repository": "github:Kungie/waddle",
   "description": "Minimal, local-first coding harness built on pi.",
   "type": "module",

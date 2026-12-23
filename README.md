@@ -11,7 +11,7 @@
   <a href="https://github.com/Kungie/waddle/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-dark.png"><img src="docs/images/download-light.png" height="44" alt="Download for Mac"></picture></a>
 </p>
 
-<p align="center"><a href="https://penguin.erenkahraman.dev">Website</a> · <a href="https://github.com/Kungie/waddle/releases">Releases</a></p>
+<p align="center"><a href="https://waddle.erenkahraman.dev">Website</a> · <a href="https://github.com/Kungie/waddle/releases">Releases</a></p>
 
 ![A session: Gentoo has found the callers, Rockhopper and Macaroni work at the same time](brand/01-arch/screens/session.png)
 
