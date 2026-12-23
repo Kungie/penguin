@@ -437,7 +437,8 @@ test('two people, one session, each on their own account', async () => {
   assert.equal(his.seen.length, before + 1);
   assert.ok(!his.seen.at(-1)!.includes(IBAN) && !his.seen.at(-1)!.includes(HIS));
   assert.match(his.seen.at(-1)!, /From Bo:/);
-  const answer = a.texts(room).find((i) => /guest account/.test(i.text ?? ''));
+  // Her window hears of it on a line of its own, maybe a moment later.
+  const answer: any = await a.until('the answer in her window', () => a.texts(room).find((i) => /guest account/.test(i.text ?? '')));
   assert.match(answer.text, new RegExp(IBAN), 'the host has the real value back, and not the value of the guest');
   assert.ok(!JSON.stringify(a.texts(room)).includes(HIS));
 
