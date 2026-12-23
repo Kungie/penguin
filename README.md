@@ -8,7 +8,7 @@
 <p align="center">A coding harness for the Mac. Claude, ChatGPT and Gemini on your own accounts, or a model on your Mac.<br>Personal data is masked before it leaves.</p>
 
 <p align="center">
-  <a href="https://github.com/Kungie/waddle/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-dark.png"><img src="docs/images/download-light.png" height="44" alt="Download for Mac"></picture></a>
+  <a href="https://github.com/Kungie/waddle/releases/latest/download/Waddle-arm64.dmg"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-dark.png"><img src="docs/images/download-light.png" height="44" alt="Download for Mac"></picture></a>
 </p>
 
 <p align="center"><a href="https://waddle.erenkahraman.dev">Website</a> · <a href="https://github.com/Kungie/waddle/releases">Releases</a></p>

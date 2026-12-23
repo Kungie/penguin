@@ -29,4 +29,4 @@ The example projects are in `brand/src/sample.mjs` and `brand/src/past.mjs`. A p
 `.github/workflows/site.yml` puts this folder on GitHub Pages after each push to `main` that changes it.
 
 - Compare the penguins in `index.html` with `src/app/web/species.js` when one of them changes.
-- The download links lead to the page of the newest release.
+- The download links always lead to the newest release.
