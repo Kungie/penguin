@@ -2,7 +2,7 @@
 import { join } from 'node:path';
 import { createAgentSession, createMcpExtension, createToolSearchExtension, DefaultResourceLoader, SessionManager, SettingsManager, type AgentSession, type ExtensionContext, type ModelRuntime } from '@earendil-works/pi-coding-agent';
 import { answerFor, type Choice } from '../ask.ts';
-import { forget, rings, type Ring } from '../context/huddle.ts';
+import { compactAt, forget, rings, type Ring } from '../context/huddle.ts';
 import { PREFERRED, familyOf } from '../family.ts';
 import { agentsOf } from '../features/agents.ts';
 import { heard, loadConfig } from '../features/mcp.ts';
@@ -30,14 +30,6 @@ type Said = { who?: string; images?: { data: string; mimeType: string }[] };
 export type Emit = (event: { type: 'meta'; room: string; meta: Meta } | { type: 'items'; room: string; add?: Item[]; live?: Item[]; all?: Item[] } | { type: 'notice'; room?: string; text: string; tone?: string; page?: string } | { type: 'servers' }) => void;
 
 const VERB: Record<string, string> = { read: 'Reading', grep: 'Searching', find: 'Searching', ls: 'Looking around', edit: 'Editing', write: 'Writing', bash: 'Running', phone: 'Using the phone', task: 'Running', fetch: 'Opening', web_search: 'Searching the web for', agent: 'Working with', recall: 'Remembering', note: 'Taking a note', show: 'Explaining', computer: 'Using the screen', terminal: 'Using the terminal', browser: 'Using the browser', question: 'Asking you' };
-
-/** pi compacts when less than `reserveTokens` are free. A small model must still have something older than what is kept. */
-export function compactAt<T extends { reserveTokens: number; keepRecentTokens: number; enabled: boolean }>(usual: T, size: number): T {
-  const at = get('huddle.auto'); if (at === 'off') return { ...usual, enabled: false };
-  if (!size) return { ...usual, enabled: true };
-  const limit = Math.round(size * Number(at) / 100);
-  return { ...usual, enabled: true, reserveTokens: Math.max(usual.reserveTokens, size - limit), keepRecentTokens: Math.min(usual.keepRecentTokens, Math.round(limit / 3)) };
-}
 
 export class Room {
   readonly session: AgentSession;

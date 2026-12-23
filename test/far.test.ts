@@ -103,3 +103,15 @@ test('a session on another machine: set up over SSH, masked there, and it goes o
   assert.deepEqual(await a.call('machineDrop', { host: 'box', all: true }), []); assert.ok(!existsSync(place)); assert.ok(existsSync(join(project, 'late.txt'))); assert.deepEqual((await a.call('boot')).projects, []);
   await a.end(); cloud.close();
 });
+
+test('the terminal of another machine: names with quotes stay names, and tmux keeps it running', { skip: process.platform === 'win32' }, async () => {
+  const { command } = await import('../src/far/tui.ts'), { execFileSync } = await import('node:child_process'), { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } = await import('node:fs'), { join } = await import('node:path'), { tmpdir } = await import('node:os');
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'waddle-test-'))), odd = "it's $(touch hit) a"; mkdirSync(join(home, odd)); mkdirSync(join(home, 'bin'));
+  writeFileSync(join(home, 'bin', 'node'), '#!/bin/sh\necho "$PWD|$WADDLE_ON|$WADDLE_HOME"\n', { mode: 0o755 });
+  const go = (folder: string, path = '/usr/bin:/bin') => execFileSync('/bin/sh', ['-c', command('me@box', join(home, 'bin', 'node'), folder)], { env: { HOME: home, SHELL: '/bin/sh', PATH: path }, encoding: 'utf8' }).trim();
+  const plain = (s: string) => s.split('|');
+  assert.deepEqual(plain(go(`~/${odd}`)), [join(home, odd), 'me@box', join(home, '.waddle-there/data')]); assert.equal(plain(go(join(home, odd)))[0], join(home, odd)); assert.equal(plain(go('~'))[0], home);
+  // With tmux the same folder always gets the same session.
+  writeFileSync(join(home, 'bin', 'tmux'), '#!/bin/sh\necho "$1 $2 $3 $4"; sh -c "$5"\n', { mode: 0o755 }); writeFileSync(join(home, '.profile'), `PATH=${join(home, 'bin')}:$PATH\n`);
+  const [first, second] = go(`~/${odd}`).split('\n'); assert.match(first!, /^new-session -A -s waddle-[0-9a-f]{6}$/); assert.equal(second!.split('|')[0], join(home, odd)); rmSync(home, { recursive: true, force: true });
+});

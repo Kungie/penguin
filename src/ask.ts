@@ -1,7 +1,7 @@
 // One way to ask, wherever Waddle runs: a list in the terminal, a card in the app, a friend's screen in a shared session.
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { idOf } from './state.ts';
-import { pick, type Row } from './ui/list.ts';
+import { pick, words, type Row } from './ui/list.ts';
 
 export type Question = { title?: string; body?: string; selected?: number; typed?: string; diff?: boolean; /** More than one row can be right. */ many?: boolean; /** An answer in your own words counts. */ words?: boolean; /** Which question of how many. */ step?: [number, number] };
 export type Choice = { at: number[]; text?: string; back?: boolean };
@@ -29,7 +29,7 @@ export async function choose(ctx: ExtensionContext, rows: { name: string; note?:
   for (;;) {
     const at = await pick<number>(ctx, [...rows.map((r, i) => ({ name: q.many ? `${on.has(i) ? '×' : '·'} ${r.name}` : r.name, note: r.note, value: i })), { name: 'Something else', value: -1 }, ...(q.many ? [{ name: 'Done', value: -2 }] : [])], { title });
     if (at === undefined) return undefined;
-    if (at === -1) { const text = (await ctx.ui.input(q.title ?? ''))?.trim(); if (text) return { at: [...on], text }; continue; }
+    if (at === -1) { const text = (await words(ctx, q.title ?? ''))?.trim(); if (text) return { at: [...on], text }; continue; }
     if (at === -2) return { at: [...on] };
     if (!q.many) return { at: [at] };
     on.has(at) ? on.delete(at) : on.add(at);

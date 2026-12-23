@@ -45,6 +45,14 @@ export function fold<T extends { role: string; content?: any }>(messages: readon
   });
 }
 
+/** pi compacts when less than `reserveTokens` are free. A small model must still have something older than what is kept. */
+export function compactAt<T extends { reserveTokens: number; keepRecentTokens: number; enabled: boolean }>(usual: T, size: number): T {
+  const at = get('huddle.auto'); if (at === 'off') return { ...usual, enabled: false };
+  if (!size) return { ...usual, enabled: true };
+  const limit = Math.round(size * Number(at) / 100);
+  return { ...usual, enabled: true, reserveTokens: Math.max(usual.reserveTokens, size - limit), keepRecentTokens: Math.min(usual.keepRecentTokens, Math.round(limit / 3)) };
+}
+
 export type Ring = { id: 'rules' | 'notes' | 'near' | 'far'; name: string; tokens: number; detail: string };
 type Seen = { messages: readonly any[]; until: number; system: string; tools: number };
 const seen = new Map<string, Seen>();

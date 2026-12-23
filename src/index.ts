@@ -31,12 +31,13 @@ import { install } from './membrane/guard.ts';
 import { isLoose } from './loose.ts';
 import { LEVELS, modeOf, state, type Level } from './state.ts';
 import { Composer } from './ui/composer.ts';
+import { settings } from './ui/more.ts';
 import { Header } from './ui/header.ts';
 import { useBar } from './ui/list.ts';
 import { dim } from './ui/theme.ts';
 import { usage } from './usage.ts';
 
-const COMMANDS: [string, string][] = [['plan', 'Plan before editing'], ['rewind', 'Back to a checkpoint'], ['compact', 'Older turns become a note'], ['model', 'Switch model'], ['mask', 'Cloud, mask or local'], ['tasks', 'Background work'], ['ledger', 'What left this machine'], ['login', 'Sign in with a subscription']];
+const COMMANDS: [string, string][] = [['plan', 'Plan before editing'], ['rewind', 'Back to a checkpoint'], ['compact', 'Older turns become a note'], ['model', 'Switch model'], ['mask', 'Cloud, mask or local'], ['tasks', 'Background work'], ['ledger', 'What left this machine'], ['login', 'Sign in with a subscription'], ['sessions', 'Go to another session'], ['settings', 'Permissions, accounts, agents'], ['extensions', 'Servers and skills'], ['machine', 'Work on another machine']];
 /** pi commands that upload the session. */
 const UPLOADS = /^\/(share|bug)(\s|$)/;
 
@@ -80,7 +81,7 @@ function screen(pi: ExtensionAPI, ctx: ExtensionContext) {
     render(width: number) {
       const home = homedir(), folder = ctx.cwd === home || ctx.cwd.startsWith(`${home}/`) ? `~${ctx.cwd.slice(home.length)}` : ctx.cwd;
       const used = `${Math.round(ctx.getContextUsage()?.percent ?? 0)}%`;
-      const left = truncateToWidth(folder, Math.max(0, width - used.length - 2), '…');
+      const left = truncateToWidth(process.env.WADDLE_ON ? `${process.env.WADDLE_ON}  ${folder}` : folder, Math.max(0, width - used.length - 2), '…');
       return ['', dim(left + ' '.repeat(Math.max(1, width - visibleWidth(left) - used.length)) + used)];
     },
     invalidate() {},
@@ -111,6 +112,7 @@ function screen(pi: ExtensionAPI, ctx: ExtensionContext) {
       const clear = () => composer?.setText('');
       if (text === '/model') { clear(); chooseModel(pi, ctx, login).catch(say); return true; }
       if (text === '/login') { clear(); chooseLogin(ctx, login).catch(say); return true; }
+      if (text === '/settings') { clear(); settings(ctx).catch(say); return true; }
       if (UPLOADS.test(text)) { clear(); ui.notify('Off in Waddle: it uploads the session', 'warning'); return true; }
       if (text && !/^[/!]/.test(text) && (!ctx.model || ctx.model.provider === 'unknown')) { composer?.setText(text); chooseModel(pi, ctx, login).catch(say); return true; }
       return false;

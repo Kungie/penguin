@@ -15,7 +15,7 @@ const ID = new Set(['open', 'remove', 'fork', 'scheduleRun', 'scheduleRemove', '
 const ACCOUNT = new Set(['login', 'loginAnswer', 'loginStop', 'logout', 'models']);
 const MAC_ONLY: Record<string, string> = { reveal: 'That file is on another machine', openIn: 'That file is on another machine', invite: 'Only a session on this Mac can be shared', callIn: 'Only a session on this Mac can be shared', move: 'It stays on the machine it began on' };
 /** What a machine is told of your settings. The rest is about this window or this Mac. */
-const TOLD = /^(?:name|relay|may\.|allow\.|agent\.|budget\.|huddle\.|check$|box$|startMode)/;
+export const TOLD = /^(?:name|relay|may\.|allow\.|agent\.|budget\.|huddle\.|check$|box$|startMode)/;
 
 export class Far {
   all = new Map<string, Machine>(); #send: (event: object) => void; #outside: (url: string) => void; #news = new Map<string, { close(): void }>();

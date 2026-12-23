@@ -27,7 +27,7 @@ export function listLines(rows: readonly { name: string; note?: string }[], sele
   });
 }
 
-type Options = { title?: string; body?: string; selected?: number; typed?: string };
+type Options = { title?: string; body?: string; selected?: number; typed?: string; /** Words instead of a row: what stands there at the start. */ text?: string };
 
 class Picker<T> implements Component {
   focused = true;
@@ -43,7 +43,7 @@ class Picker<T> implements Component {
 
   constructor(rows: Row<T>[], options: Options, bar: () => Bar, done: (value: T | undefined) => void, redraw: () => void) {
     this.#rows = rows; this.#options = options; this.#bar = bar; this.#done = done; this.#redraw = redraw;
-    this.#at = options.selected ?? 0;
+    this.#at = options.selected ?? 0; this.#query = options.text ?? '';
   }
 
   /** A question has letter keys; any other list filters as you type. */
@@ -56,6 +56,11 @@ class Picker<T> implements Component {
   handleInput(data: string) {
     const rows = this.#shown;
     if (matchesKey(data, 'escape') || matchesKey(data, 'ctrl+c')) return this.#done(undefined);
+    if (this.#options.text !== undefined) {
+      if (matchesKey(data, 'enter')) return this.#done(this.#query.trim() as T);
+      const pasted = /^\x1b\[200~([\s\S]*?)(?:\x1b\[201~)?$/.exec(data)?.[1];
+      if (pasted !== undefined) { this.#query += one(pasted); return this.#redraw(); }
+    }
     if (matchesKey(data, 'up')) this.#at = (this.#at - 1 + rows.length) % (rows.length || 1);
     else if (matchesKey(data, 'down') || matchesKey(data, 'tab')) this.#at = (this.#at + 1) % (rows.length || 1);
     else if (matchesKey(data, 'enter')) { const row = rows[this.#at]; if (row) this.#done(row.value); return; }
@@ -89,8 +94,7 @@ class Picker<T> implements Component {
     out.push('');
     this.#top = out.length;
     out.push(...listLines(this.#shown, this.#at, width));
-    if (!this.#shown.length) out.push(dim('  Nothing found'));
-    out.push('');
+    if (!this.#shown.length && this.#options.text === undefined) out.push(dim('  Nothing found'), ''); else if (this.#shown.length) out.push('');
     const text = this.#asks ? '' : `${typed ? `${typed} ` : ''}${this.#query}`;
     out.push(...frame(width, [`${ink(text)}${CURSOR_MARKER}\x1b[7m \x1b[27m`], this.#bar()).lines);
     return out;
@@ -98,6 +102,9 @@ class Picker<T> implements Component {
 
   invalidate() {}
 }
+
+/** Asks for words in the composer. Undefined: taken back. */
+export const words = (ctx: ExtensionContext, title: string, text = '') => pick<string>(ctx, [], { title, text });
 
 let barOf: (ctx: ExtensionContext) => Bar;
 export const useBar = (fn: typeof barOf) => { barOf = fn; };
