@@ -1,9 +1,11 @@
 // What the window knows. Screens read it and redraw their part when told.
 export const S = {
-  spec: [], settings: {}, level: 'Mask', seen: [], folders: [], last: null, home: '', models: { families: [], local: [], other: [] }, sessions: [], limits: [], tasks: [], devices: { name: '', off: false, macs: [] }, around: new Map(), marks: new Map(), ends: new Map(),
-  rooms: new Map(), current: null, panel: 'mine', open: true, page: null, mine: ['steps', 'context', 'limits', 'changes', 'agents'], width: 340, left: true, near: 248, shut: [], pinned: [],
+  spec: [], settings: {}, level: 'Mask', seen: [], folders: [], last: null, home: '', models: { families: [], local: [], other: [] }, sessions: [], limits: [], levels: {}, tasks: [], me: { off: false, code: '', friends: [] }, around: new Map(), marks: new Map(), ends: new Map(),
+  rooms: new Map(), current: null, panel: 'mine', open: true, page: null, mine: ['steps', 'context', 'limits', 'changes', 'agents', 'local'], width: 340, left: true, near: 248, shut: [], pinned: [], projects: [], inbox: { list: [], new: 0 },
 };
 export const room = () => S.rooms.get(S.current);
+/** The session waits for you: for an answer, or for a command only you can run. */
+export const asks = (m) => !!(m?.ask || m?.hand);
 export const meta = () => room()?.meta;
 
 const told = new Map();
@@ -18,5 +20,7 @@ export function keep(whole) {
   return r;
 }
 /** A session on its own branch belongs to the project it came from. */
+/** A session without a project: its folder is Waddle's, and nobody needs to see it. */
+export const loose = (cwd) => !!cwd && !!S.loose && cwd.startsWith(`${S.loose}/`);
 export const ofProject = (cwd) => S.trees[cwd]?.parent ?? cwd;
 export const extreme = (m) => !!m && m.effort === 'agentic' && m.mode === 'auto' && S.level === 'Cloud';

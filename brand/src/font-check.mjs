@@ -1,5 +1,5 @@
 // node brand/src/font-check.mjs
-// Does the highlight font show every character as itself? Real source files are laid out in the theme Penguin uses,
+// Does the highlight font show every character as itself? Real source files are laid out in the theme Waddle uses,
 // then every cell is compared with the official Geist Mono and must look most like the character that was typed.
 import { readFileSync, readdirSync } from 'node:fs';
 import { chrome } from './chrome.mjs';

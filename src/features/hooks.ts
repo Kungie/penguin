@@ -1,4 +1,4 @@
-// Hooks: your own commands at fixed moments. They live in ~/.penguin, never in a project, so a cloned repo cannot bring its own.
+// Hooks: your own commands at fixed moments. They live in ~/.waddle, never in a project, so a cloned repo cannot bring its own.
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,23 +7,23 @@ import { getShellConfig } from '@earendil-works/pi-coding-agent';
 import { HOME } from '../state.ts';
 
 export const WHEN = ['start', 'before', 'after', 'done'] as const;
-export type Hook = { name: string; when: (typeof WHEN)[number]; tools: string; run: string; on: boolean };
+export type Hook = { name: string; when: (typeof WHEN)[number]; tools: string; run: string; on: boolean; ready?: boolean };
 const FILE = join(HOME, 'hooks.json');
 
 /** The ones people use most, off until switched on. */
 export const PRESETS: Hook[] = [
-  { name: 'Format after an edit', when: 'after', tools: 'edit write', run: 'case "$PENGUIN_FILE" in *.js|*.ts|*.jsx|*.tsx|*.css|*.json|*.md) [ -x node_modules/.bin/prettier ] && node_modules/.bin/prettier --write --log-level error "$PENGUIN_FILE";; *.py) command -v ruff >/dev/null && ruff format -q "$PENGUIN_FILE";; *.rs) command -v rustfmt >/dev/null && rustfmt "$PENGUIN_FILE";; esac; exit 0', on: false },
-  { name: 'Check types after an edit', when: 'after', tools: 'edit write', run: 'case "$PENGUIN_FILE" in *.ts|*.tsx) [ -x node_modules/.bin/tsc ] && node_modules/.bin/tsc --noEmit;; esac', on: false },
+  { name: 'Format after an edit', when: 'after', tools: 'edit write', run: 'case "$WADDLE_FILE" in *.js|*.ts|*.jsx|*.tsx|*.css|*.json|*.md) [ -x node_modules/.bin/prettier ] && node_modules/.bin/prettier --write --log-level error "$WADDLE_FILE";; *.py) command -v ruff >/dev/null && ruff format -q "$WADDLE_FILE";; *.rs) command -v rustfmt >/dev/null && rustfmt "$WADDLE_FILE";; esac; exit 0', on: false },
+  { name: 'Check types after an edit', when: 'after', tools: 'edit write', run: 'case "$WADDLE_FILE" in *.ts|*.tsx) [ -x node_modules/.bin/tsc ] && node_modules/.bin/tsc --noEmit;; esac', on: false },
   { name: 'Run the tests before it is done', when: 'done', tools: '', run: '[ -f package.json ] && grep -q \'"test"\' package.json && npm test --silent', on: false },
-  { name: 'Keep the main branch safe', when: 'before', tools: 'bash', run: 'case "$PENGUIN_COMMAND" in *"git push"*) b=$(git branch --show-current); [ "$b" = main ] || [ "$b" = master ] && { echo "Pushing $b is blocked by a hook" >&2; exit 2; };; esac; exit 0', on: false },
-  { name: 'Leave .env files alone', when: 'before', tools: 'edit write', run: 'case "$PENGUIN_FILE" in *.env|*.env.*) echo "A hook protects .env files" >&2; exit 2;; esac; exit 0', on: false },
+  { name: 'Keep the main branch safe', when: 'before', tools: 'bash', run: 'case "$WADDLE_COMMAND" in *"git push"*) b=$(git branch --show-current); [ "$b" = main ] || [ "$b" = master ] && { echo "Pushing $b is blocked by a hook" >&2; exit 2; };; esac; exit 0', on: false },
+  { name: 'Leave .env files alone', when: 'before', tools: 'edit write', run: 'case "$WADDLE_FILE" in *.env|*.env.*) echo "A hook protects .env files" >&2; exit 2;; esac; exit 0', on: false },
 ];
 
 export function hooks(): Hook[] {
   let own: Hook[] = [];
   try { own = JSON.parse(readFileSync(FILE, 'utf8')); } catch { /* none yet */ }
   if (!Array.isArray(own)) own = [];
-  return [...PRESETS.map((p) => ({ ...p, on: own.find((h) => h.name === p.name)?.on === true })), ...own.filter((h) => !PRESETS.some((p) => p.name === h.name))];
+  return [...PRESETS.map((p) => ({ ...p, ready: true, on: own.find((h) => h.name === p.name)?.on === true })), ...own.filter((h) => !PRESETS.some((p) => p.name === h.name))];
 }
 export function saveHooks(list: unknown) {
   if (!Array.isArray(list) || list.length > 100) throw new Error('Not a list of hooks');
@@ -54,7 +54,8 @@ function run(hook: Hook, cwd: string, env: Record<string, string>, input: object
 
 export function runHooks(pi: ExtensionAPI) {
   const at = (when: Hook['when'], tool = '') => hooks().filter((h) => h.on && h.when === when && (!h.tools.trim() || h.tools.split(/[\s,|]+/).includes(tool)));
-  const env = (tool: string, input: any) => ({ PENGUIN_TOOL: tool, PENGUIN_FILE: String(input?.path ?? ''), PENGUIN_COMMAND: String(input?.command ?? '') });
+  // Hooks written before the app was called Waddle ask for PENGUIN_…; a guard among them must not go blind.
+  const env = (tool: string, input: any) => Object.fromEntries(['WADDLE', 'PENGUIN'].flatMap((n) => [[`${n}_TOOL`, tool], [`${n}_FILE`, String(input?.path ?? '')], [`${n}_COMMAND`, String(input?.command ?? '')]]));
   let again = 0, changed = false;
 
   pi.on('session_start', async (_e, ctx) => { for (const h of at('start')) await run(h, ctx.cwd, {}, { when: 'start' }); });

@@ -43,7 +43,7 @@ export function rings(session: string, cwd: string, used: number | null | undefi
   const n = (x: number) => Math.round(x * k), turns = (list: readonly any[]) => list.filter((m) => m.role === 'user').length;
   const word = (t: number) => `${t} ${t === 1 ? 'turn' : 'turns'}`;
   return [
-    { id: 'rules', name: 'Rules', tokens: n(rules), detail: 'instructions and tools' },
+    { id: 'rules', name: 'Rules', tokens: n(rules), detail: 'system prompt and tools' },
     { id: 'notes', name: 'Notes', tokens: n(memory), detail: core(cwd) ? 'core.md and titles' : 'titles' },
     { id: 'near', name: 'Recent', tokens: n(near), detail: s ? `${word(turns(s.messages.slice(s.until)))}, every word` : 'every word' },
     { id: 'far', name: 'Older', tokens: n(far), detail: s ? `${word(turns(s.messages.slice(0, s.until)))}, folded` : 'folded' },

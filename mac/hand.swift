@@ -1,15 +1,15 @@
-// The hand of the computer tool: one action, then it ends. Penguin asks before every call.
+// The hand of the computer tool: one action, then it ends. Waddle asks before every call.
 import Cocoa
 
 func fail(_ why: String) -> Never { FileHandle.standardError.write(Data((why + "\n").utf8)); exit(1) }
 let args = Array(CommandLine.arguments.dropFirst())
-func needHands() { if !AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary) { fail("macOS does not allow it yet: System Settings, Privacy and Security, Accessibility, Penguin") } }
+func needHands() { if !AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary) { fail("macOS does not allow it yet: System Settings, Privacy and Security, Accessibility, Waddle") } }
 func post(_ e: CGEvent?) { e?.post(tap: .cghidEventTap); usleep(12_000) }
 
 switch args.first {
 case "look":
   guard args.count == 2 else { fail("look needs a file") }
-  if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess(); fail("macOS does not allow it yet: System Settings, Privacy and Security, Screen Recording, Penguin") }
+  if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess(); fail("macOS does not allow it yet: System Settings, Privacy and Security, Screen Recording, Waddle") }
   let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-m", "-t", "jpg", args[1]]
   do { try p.run() } catch { fail(error.localizedDescription) }
   p.waitUntilExit()

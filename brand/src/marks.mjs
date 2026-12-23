@@ -1,13 +1,13 @@
-// The five Penguin marks and wordmarks. Marks sit on a 12-unit grid and are 60 units high.
+// The five marks and wordmarks. Marks sit on a 12-unit grid and are 60 units high.
 // {i} = ink, {s} = shade, {.6} = ink at 60%.
 import { WORDS } from './words.mjs';
 const n2 = (x) => +x.toFixed(3);
 
-// The letters are one typeface; the dot on the i is taken from the mark.
+// The letters are one typeface; a dot on an i is taken from the mark.
 function word(id, tittle) {
-  const w = WORDS[id], [x0, y0, x1, y1] = w.dot.box, cx = (x0 + x1) / 2;
-  let y = w.y, dot = `<path d="${w.dot.d}" fill="{d}"/>`;
-  if (tittle) { const t = tittle(cx, y0, y1, x1 - x0); dot = t.body; y = Math.min(y, t.top); }
+  const w = WORDS[id], [x0, y0, x1, y1] = w.dot?.box ?? [], cx = (x0 + x1) / 2;
+  let y = w.y, dot = w.dot ? `<path d="${w.dot.d}" fill="{d}"/>` : '';
+  if (tittle && w.dot) { const t = tittle(cx, y0, y1, x1 - x0); dot = t.body; y = Math.min(y, t.top); }
   const h = w.y + w.h - y, wrap = (c) => `<g transform="translate(${n2(-w.x)} ${n2(-y)})"><path d="${w.letters}" fill="{i}"/>${dot.replaceAll('{d}', c)}</g>`;
   return { w: w.w, h: n2(h), font: w.font, two: wrap('{.5}'), one: wrap('{i}') };
 }

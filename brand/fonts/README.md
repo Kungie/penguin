@@ -11,7 +11,7 @@ A color font by Shu Ding that highlights code by itself, based on Geist Mono. SI
 | `GeistMonoHighlight.woff2`, 817,792 bytes | `13406f05de63fe772c0ad2221ff4bd6e134830eb804c37c828e49b5e8fff85fe` |
 
 - `brand/src/font-clean.mjs` rebuilds the font from an allowlist of tables and removes all hinting programs. It rejects fonts with SVG, bitmap or unknown tables.
-- `brand/src/font-check.mjs` renders real source files in the theme Penguin uses and compares every character with the official Geist Mono.
+- `brand/src/font-check.mjs` renders real source files in the theme Waddle uses and compares every character with the official Geist Mono.
 
 To replace it: run `font-clean.mjs` on the official TTF, then `font-check.mjs`, then `build.mjs`, and update this table.
 

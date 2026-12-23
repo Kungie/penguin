@@ -1,5 +1,5 @@
 // What left this machine: one line per request. Types and counts, never values.
-import { appendFileSync, closeSync, fstatSync, mkdirSync, openSync, readSync } from 'node:fs';
+import { appendFileSync, closeSync, fstatSync, mkdirSync, openSync, readSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { HOME, type Level } from './state.ts';
 
@@ -11,6 +11,8 @@ export function record(entry: Entry) {
   mkdirSync(DIR, { recursive: true, mode: 0o700 });
   appendFileSync(FILE, JSON.stringify(entry) + '\n', { mode: 0o600 });
 }
+
+export const clearLedger = () => rmSync(FILE, { force: true });
 
 /** The newest entries, newest first. Reads only the end of the file. */
 export function recent(limit = 200): Entry[] {

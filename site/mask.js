@@ -1,4 +1,4 @@
-// The detectors of Penguin's src/membrane/detect.ts and ids.ts, for this page. Same rules, same order.
+// The detectors of Waddle's src/membrane/detect.ts and ids.ts, for this page. Same rules, same order.
 // Left out: the user name, which a web page does not know.
 (() => {
   'use strict';
@@ -213,5 +213,5 @@
     return out;
   }
 
-  window.PenguinMask = { parts };
+  window.WaddleMask = { parts };
 })();

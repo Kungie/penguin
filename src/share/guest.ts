@@ -3,12 +3,13 @@ import { connect, type TLSSocket } from 'node:tls';
 import type { ModelRuntime } from '@earendil-works/pi-coding-agent';
 import { label } from '../features/models.ts';
 import { walk } from '../membrane/guard.ts';
+import { shown } from '../levels.ts';
 import { get } from '../settings.ts';
 import { proofOf, type Person } from './host.ts';
 import { CIPHERS, decode, line, type Invite, type Role } from './wire.ts';
 
 type Model = Parameters<ModelRuntime['streamSimple']>[0];
-export type Visit = { id: string; role: Role; you: string; people: Person[]; here: boolean; meta?: any; pays: string; mac?: { id: string; name: string } };
+export type Visit = { id: string; role: Role; you: string; people: Person[]; here: boolean; meta?: any; pays: string };
 const PER_MESSAGE = 200;
 /** The host's stand-ins count from 1, and so do yours. Theirs get another form here, so that yours never take their place. */
 const theirs = (v: any) => walk(v, (t) => t.replace(/⟦([A-Z]+)·(\d+)⟧/g, '⟦$1·h$2⟧')) as any;
@@ -21,10 +22,10 @@ export class Guest {
   #invite: Invite; #runtime: ModelRuntime; #model: () => Model | undefined; #tell: (event: any) => void;
   #socket?: TLSSocket; #send: (m: object) => void = () => {}; #over = false; #left = false; #asks = 0; #running = new Map<string, AbortController>(); #tries = 0;
 
-  constructor(code: string, runtime: ModelRuntime, model: () => Model | undefined, tell: (event: any) => void, mac?: { id: string; name: string }) {
+  constructor(code: string, runtime: ModelRuntime, model: () => Model | undefined, tell: (event: any) => void) {
     this.#invite = decode(code); this.#runtime = runtime; this.#model = model; this.#tell = tell;
     this.id = `visit-${this.#invite.id}`;
-    this.visit = { id: this.id, role: 'viewer', you: '', people: [], here: false, pays: '', ...(mac && { mac }) };
+    this.visit = { id: this.id, role: 'viewer', you: '', people: [], here: false, pays: '' };
   }
 
   /** Tries each address; the first that answers with the right key wins. */
@@ -48,7 +49,7 @@ export class Guest {
           if (welcomed) this.#hear(m);
         });
         const model = this.#model();
-        send({ t: 'hello', id: this.#invite.id, proof: proofOf(socket, this.#invite.key), name: get('name'), bird: get('bird'), tone: get('tone'), pays: model && { provider: model.provider, label: label(model as any) } });
+        send({ t: 'hello', id: this.#invite.id, proof: proofOf(socket, this.#invite.key), name: get('name'), bird: get('bird'), tone: get('tone'), level: shown(get('bird')), pays: model && { provider: model.provider, label: label(model as any) } });
       });
     });
   }
@@ -74,9 +75,8 @@ export class Guest {
       case 'ask': return void this.#answer(m);
     }
   }
-  /** The host's Penguin wants an answer from your model. It gets one only for a message you sent. */
+  /** The host's Waddle wants an answer from your model. It gets one only for a message you sent. */
   async #answer(m: any) {
-    if (this.visit.mac) return this.#send({ t: 'fail', request: m.request, text: 'That Mac uses its own accounts' });
     const no = (text: string) => this.#send({ t: 'fail', request: m.request, text });
     if (this.#asks <= 0) return no('This account is only used for messages of its owner');
     this.#asks--;

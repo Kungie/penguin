@@ -1,4 +1,4 @@
-# Penguin
+# Waddle
 
 Minimal, local-first coding harness: a TypeScript package that runs inside pi (`@earendil-works/pi-coding-agent`), never a fork.
 
@@ -20,11 +20,11 @@ Every feature, screen, message and image follows `docs/design/ARCH.md`. Read it 
 - A new way of calling a model needs a test that reads what arrives at the server.
 - The ledger records types and counts, never values.
 - Tests and demos use fake data only.
-- Never commit `auth.json`, keys, or anything from `~/.penguin`.
+- Never commit `auth.json`, keys, or anything from `~/.waddle` or `~/.penguin`.
 
 ## Memory
 
-Penguin has to stay light. No new runtime dependency without a reason, load on demand, keep data on disk.
+Waddle has to stay light. No new runtime dependency without a reason, load on demand, keep data on disk.
 
 ## How to work
 
@@ -41,9 +41,9 @@ Penguin has to stay light. No new runtime dependency without a reason, load on d
 ## Commands
 
 ```bash
-npm start          # Penguin in the terminal
+npm start          # Waddle in the terminal
 npm run app        # the Mac app's server, in a browser
-npm run mac        # build and install Penguin.app
+npm run mac        # build and install Waddle.app
 npm test           # unit tests and the wire test against a local fake server
 npm run typecheck
 node brand/src/build.mjs   # rebuild brand pages and screens (needs Chrome)

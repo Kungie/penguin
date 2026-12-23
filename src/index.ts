@@ -1,4 +1,4 @@
-// Penguin as a pi extension.
+// Waddle as a pi extension.
 import { homedir } from 'node:os';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { truncateToWidth, visibleWidth } from '@earendil-works/pi-tui';
@@ -19,8 +19,11 @@ import { search } from './features/search.ts';
 import { show } from './features/show.ts';
 import { steps } from './features/steps.ts';
 import { tasks } from './features/tasks.ts';
+import { browser, terminal } from './features/desk.ts';
+import { question } from './features/question.ts';
 import { together } from './features/together.ts';
 import { install } from './membrane/guard.ts';
+import { isLoose } from './loose.ts';
 import { LEVELS, modeOf, state, type Level } from './state.ts';
 import { Composer } from './ui/composer.ts';
 import { Header } from './ui/header.ts';
@@ -28,7 +31,7 @@ import { useBar } from './ui/list.ts';
 import { dim } from './ui/theme.ts';
 import { usage } from './usage.ts';
 
-const COMMANDS: [string, string][] = [['plan', 'Plan before editing'], ['rewind', 'Back to a checkpoint'], ['compact', 'Fold old turns into notes'], ['model', 'Switch model'], ['mask', 'Cloud, mask or local'], ['tasks', 'Background work'], ['ledger', 'What left this machine'], ['login', 'Sign in with a subscription']];
+const COMMANDS: [string, string][] = [['plan', 'Plan before editing'], ['rewind', 'Back to a checkpoint'], ['compact', 'Older turns become a note'], ['model', 'Switch model'], ['mask', 'Cloud, mask or local'], ['tasks', 'Background work'], ['ledger', 'What left this machine'], ['login', 'Sign in with a subscription']];
 /** pi commands that upload the session. */
 const UPLOADS = /^\/(share|bug)(\s|$)/;
 
@@ -39,16 +42,17 @@ function base(pi: ExtensionAPI) {
 
   pi.on('before_agent_start', (event) => {
     const parts = (event.systemPromptOptions.sections ??= {});
-    if (state.door) parts.penguin_command = 'The command `penguin do` works the app you run in: it lists, starts, writes to, waits for and reads other sessions, and schedules tasks. `penguin do help` shows how. Use it when the user asks for work in another session, not on your own.';
+    if (state.door) parts.waddle_command = 'The command `waddle do` works the app you run in: it lists, starts, writes to, waits for and reads other sessions, and schedules tasks. `waddle do help` shows how. Use it when the user asks for work in another session, not on your own.';
     if (state.level !== 'Mask') return;
     parts.private_data = 'Private values in this conversation are replaced by stand-ins such as ⟦EMAIL·n⟧, ⟦KEY·n⟧ or ⟦USER·n⟧, with a number in place of n. Treat each one as the value itself and write it exactly as it is, also inside paths, commands, code and file edits: the real value is put back on this machine before anything runs. Never guess or ask for the real value, and do not invent stand-ins.';
   });
 
 }
 
-export default function penguin(pi: ExtensionAPI) {
+export default function waddle(pi: ExtensionAPI) {
   base(pi);
-  plan(pi); rewind(pi); tasks(pi); privacy(pi); steps(pi); show(pi); together(pi); computer(pi); phone(pi); relay(pi); agents(pi, base);
+  pi.on('before_agent_start', (event, ctx) => { if (isLoose(ctx.cwd)) (event.systemPromptOptions.sections ??= {}).no_project = 'This session belongs to no project. The working folder is an empty one of its own: use it for files you need on the way. When the user wants to work on their files, ask which folder they mean.'; (event.systemPromptOptions.sections ??= {}).newest_message = 'The user can write to you while you work. Such a message arrives between two tool calls and is their newest wish: before the next call, answer it or say in one line what you change because of it, then act on it. If it is a question, answer it and go on. If it conflicts with what you were doing, it wins. Never go on as if it had not been said.'; });
+  plan(pi); rewind(pi); tasks(pi); privacy(pi); steps(pi); show(pi); question(pi); terminal(pi); browser(pi); together(pi); computer(pi); phone(pi); relay(pi); agents(pi, base);
   pi.on('session_start', (_event, ctx) => {
     if (ctx.mode === 'tui') screen(pi, ctx);
   });
@@ -62,7 +66,7 @@ function screen(pi: ExtensionAPI, ctx: ExtensionContext) {
   const say = (error: unknown) => ui.notify(error instanceof Error ? error.message : String(error), 'error');
 
   useBar(bar);
-  ui.setTitle('penguin');
+  ui.setTitle('waddle');
   ui.setWorkingIndicator({ frames: [''] });
   ui.setWorkingMessage('Working');
   ui.setHeader(() => new Header(() => !!composer?.listOpen || ctx.sessionManager.getBranch().some((e) => e.type === 'message')));
@@ -101,7 +105,7 @@ function screen(pi: ExtensionAPI, ctx: ExtensionContext) {
       const clear = () => composer?.setText('');
       if (text === '/model') { clear(); chooseModel(pi, ctx, login).catch(say); return true; }
       if (text === '/login') { clear(); chooseLogin(ctx, login).catch(say); return true; }
-      if (UPLOADS.test(text)) { clear(); ui.notify('Off in Penguin: it uploads the session', 'warning'); return true; }
+      if (UPLOADS.test(text)) { clear(); ui.notify('Off in Waddle: it uploads the session', 'warning'); return true; }
       if (text && !/^[/!]/.test(text) && (!ctx.model || ctx.model.provider === 'unknown')) { composer?.setText(text); chooseModel(pi, ctx, login).catch(say); return true; }
       return false;
     },

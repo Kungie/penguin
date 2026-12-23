@@ -1,11 +1,12 @@
 // Turns pi's session entries into what the conversation shows.
 import { unsign } from '../features/together.ts';
 import { unpack } from './look.ts';
+import { paths } from './pictures.ts';
 
 export type Item =
   | { id: string; kind: 'you'; text: string; who?: string; images?: number; files?: string[]; at: number }
   | { id: string; kind: 'text' | 'thinking'; text: string }
-  | { id: string; kind: 'tool'; tool: string; on: string; input: any; state: 'run' | 'ok' | 'error'; out: string; more?: boolean }
+  | { id: string; kind: 'tool'; tool: string; on: string; input: any; state: 'run' | 'ok' | 'error'; out: string; more?: boolean; part?: boolean; /** Pictures or PDFs belong to it, see pictures.ts. */ pics?: boolean }
   | { id: string; kind: 'note'; text: string; tone?: 'error' };
 
 const OUT = 6000;
@@ -14,18 +15,21 @@ const cut = (s: any, n: number) => (typeof s === 'string' && s.length > n ? `${s
 
 /** The one thing a tool call is about. */
 function subject(tool: string, a: any = {}) {
-  const v = tool === 'agent' ? a.who : tool === 'steps' ? '' : a.path ?? a.command ?? a.pattern ?? a.url ?? a.query ?? a.title ?? a.action ?? Object.values(a).find((x) => typeof x === 'string') ?? '';
+  const v = tool === 'agent' ? a.who : tool === 'steps' ? '' : a.path ?? a.command ?? a.pattern ?? a.url ?? a.query ?? a.title ?? a.questions?.[0]?.question ?? a.action ?? Object.values(a).find((x) => typeof x === 'string') ?? '';
   return String(v).split('\n')[0]!.slice(0, 200);
 }
 export function toolItem(call: any): Extract<Item, { kind: 'tool' }> {
   const a = call.arguments ?? {};
-  const input = call.name === 'edit' ? { edits: (Array.isArray(a.edits) ? a.edits : [a]).map((e: any) => ({ oldText: cut(e.oldText, OUT), newText: cut(e.newText, OUT) })) } : call.name === 'write' ? { content: cut(a.content, OUT) } : call.name === 'agent' ? { who: a.who, task: cut(a.task, 1000) } : call.name === 'bash' ? { command: cut(a.command, OUT) } : call.name === 'show' ? { title: cut(a.title, 200), why: cut(a.why, 1000) } : {};
+  const input = call.name === 'edit' ? { edits: (Array.isArray(a.edits) ? a.edits : [a]).map((e: any) => ({ oldText: cut(e.oldText, OUT), newText: cut(e.newText, OUT) })) } : call.name === 'write' ? { content: cut(a.content, OUT) } : call.name === 'agent' ? { who: a.who, task: cut(a.task, 1000) } : call.name === 'bash' ? { command: cut(a.command, OUT) } : call.name === 'terminal' ? { action: a.action, command: cut(a.command, OUT), why: cut(a.why, 400) } : call.name === 'browser' ? { action: a.action } : call.name === 'question' ? { questions: (Array.isArray(a.questions) ? a.questions : []).slice(0, 4).map((q: any) => ({ question: cut(String(q?.question ?? ''), 400) })) } : call.name === 'show' ? { title: cut(a.title, 200), why: cut(a.why, 1000) } : {};
   return { id: call.id, kind: 'tool', tool: call.name, on: subject(call.name, a), input, state: 'run', out: '' };
 }
+/** Whether the tool says that this is not all of it. */
+const partly = (d: any) => !!d && (d.truncation?.truncated === true || d.matchLimitReached !== undefined || d.resultLimitReached !== undefined || d.entryLimitReached !== undefined);
 export function result(item: Extract<Item, { kind: 'tool' }>, content: any, error: boolean, details?: any): Item {
   if (item.tool === 'show' && !error && typeof details?.code === 'string') return { ...item, state: 'ok', input: { ...item.input, from: details.from, code: cut(details.code, OUT * 2) } };
-  const text = textOf(content);
-  return { ...item, state: error ? 'error' : 'ok', out: text.slice(0, OUT), ...(text.length > OUT && { more: true }) };
+  const text = textOf(content), pics = (Array.isArray(content) && content.some((b: any) => b.type === 'image')) || (!error && paths(item.tool, { ...item.input, path: item.on }, text).length > 0);
+  if (item.tool === 'question' && Array.isArray(details?.answers)) item = { ...item, input: { questions: details.answers.map((a: any) => ({ question: String(a.question), answer: a.answer === undefined ? undefined : String(a.answer) })) } };
+  return { ...item, state: error ? 'error' : 'ok', out: text.slice(0, OUT), ...(text.length > OUT && { more: true }), ...(!error && partly(details) && { part: true }), ...(pics && { pics: true }) };
 }
 
 export function blocks(message: any, key: string): Item[] {
@@ -40,7 +44,7 @@ export function blocks(message: any, key: string): Item[] {
 
 /** Items of one entry. Tool results change an item that is there already, found through `known`. */
 export function entryItems(entry: any, known: (id: string) => Item | undefined): Item[] {
-  if (entry.type === 'compaction') return [{ id: entry.id, kind: 'note', text: 'Older turns were folded into a note' }];
+  if (entry.type === 'compaction') return [{ id: entry.id, kind: 'note', text: 'Compacted: older turns are now a note' }];
   if (entry.type === 'custom_message') return entry.display === false ? [] : [{ id: entry.id, kind: 'note', text: textOf(entry.content).split('\n')[0]! }];
   if (entry.type !== 'message') return [];
   const m = entry.message;

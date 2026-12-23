@@ -17,7 +17,7 @@ export function badges(b) {
       };
       for (const [s, [w0, draw]] of Object.entries(styles)) for (const h of s === 'shields' ? [20] : [20, 32, 44]) {
         const w = Math.ceil(w0);
-        out[`${kind}-${s}-${t}-${h}`] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} 32" width="${Math.round(w * h / 32)}" height="${h}" role="img" aria-label="${text} Penguin">${draw(w)}</svg>`;
+        out[`${kind}-${s}-${t}-${h}`] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} 32" width="${Math.round(w * h / 32)}" height="${h}" role="img" aria-label="${text} Waddle">${draw(w)}</svg>`;
       }
     }
   return out;

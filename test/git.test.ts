@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'penguin-git-'))); process.env.PENGUIN_HOME = join(root, 'home', '.penguin'); mkdirSync(process.env.PENGUIN_HOME, { recursive: true });
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'waddle-git-'))); process.env.WADDLE_HOME = join(root, 'home', '.waddle'); mkdirSync(process.env.WADDLE_HOME, { recursive: true });
 Object.assign(process.env, { GIT_AUTHOR_NAME: 'Ada', GIT_AUTHOR_EMAIL: 'ada@example.com', GIT_COMMITTER_NAME: 'Ada', GIT_COMMITTER_EMAIL: 'ada@example.com', GIT_CONFIG_GLOBAL: '/dev/null' });
 after(() => rmSync(root, { recursive: true, force: true }));
 const { bring, commit, fell, plant, push, trees } = await import('../src/app/git.ts');
@@ -30,7 +30,7 @@ test('a commit takes everything, but asks first when a key is in it, and leaves 
 test('a branch of its own: nothing shows in the project until it is brought in, and nothing uncommitted is lost', async () => {
   const d = repo('harbor'); await commit(d, 'First', {});
   const one = await plant(join(d, 'app')), two = await plant(one);
-  assert.equal(one, join(root, 'home', '.trees', 'harbor', '1', 'app')); assert.deepEqual(trees()[two], { parent: join(d, 'app'), branch: 'penguin/2', root: join(root, 'home', '.trees', 'harbor', '2') });
+  assert.equal(one, join(root, 'home', '.trees', 'harbor', '1', 'app')); assert.deepEqual(trees()[two], { parent: join(d, 'app'), branch: 'waddle/2', root: join(root, 'home', '.trees', 'harbor', '2') });
   writeFileSync(join(one, 'a.txt'), 'mine\n'); writeFileSync(join(two, 'a.txt'), 'other\n');
   assert.equal(readFileSync(join(d, 'app', 'a.txt'), 'utf8'), 'one\n');
   await assert.rejects(bring(one), /Commit/); assert.equal(await fell(one), false); assert.ok(existsSync(one));
@@ -38,5 +38,5 @@ test('a branch of its own: nothing shows in the project until it is brought in, 
   assert.equal(await bring(one), 'main'); assert.equal(readFileSync(join(d, 'app', 'a.txt'), 'utf8'), 'mine\n');
   await assert.rejects(bring(two), /does not fit main/); assert.equal(git(d, 'status', '--porcelain'), '', 'a merge that does not fit leaves nothing behind');
   assert.equal(await fell(one), true); assert.equal(await fell(two), true); assert.ok(!existsSync(one) && !existsSync(two)); assert.deepEqual(trees(), {});
-  assert.equal(git(d, 'branch', '--format=%(refname:short)'), 'main\npenguin/2', 'commits that are nowhere else keep their branch');
+  assert.equal(git(d, 'branch', '--format=%(refname:short)'), 'main\nwaddle/2', 'commits that are nowhere else keep their branch');
 });

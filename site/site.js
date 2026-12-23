@@ -14,8 +14,8 @@
   function draw() {
     const level = document.querySelector('[name=level]:checked').value, text = typed.value;
     let parts;
-    // Like Penguin itself: without the guard, nothing goes out.
-    try { parts = window.PenguinMask.parts(text); } catch { parts = undefined; }
+    // Like Waddle itself: without the guard, nothing goes out.
+    try { parts = window.WaddleMask.parts(text); } catch { parts = undefined; }
 
     $('border').dataset.level = level;
     $('level').textContent = level;

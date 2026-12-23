@@ -17,13 +17,13 @@ const LOG = range(1400).map((i) => `${hour((i * 3) % 1440)} ${['plan', 'tide', '
 const FILES = {
   'package.json': '{\n  "name": "tides",\n  "type": "module",\n  "scripts": { "test": "node --test" }\n}\n',
   'README.md': '# Tides\n\nTells a boat when it can enter, and where it fits.\n',
-  '.gitignore': '.penguin\nlog\n',
+  '.gitignore': '.waddle\nlog\n',
   'AGENTS.md': 'Metres and local time everywhere.\nNo dependency without a reason.\n',
   'src/enter.js': `// A boat can enter while there is half a metre of water under it.\nconst SPARE = 0.5;\n\nexport const enter = (depth, height, draft) => depth + height - draft >= SPARE;\n`,
   'test/enter.test.js': `import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { enter } from '../src/enter.js';\n\ntest('enough water', () => assert.equal(enter(1.2, 3.1, 2), true));\ntest('too little', () => assert.equal(enter(1.2, 0.9, 2), false));\n`,
   'log/server.log': `${LOG}\n`,
-  '.penguin/rookery/core.md': `Tides tells a boat when it can enter and where it fits. Plain Node, no dependencies. Tests: npm test.\nHeights are metres above chart datum. Times are local. A boat needs half a metre under it.\n\n## Berths\n\n${range(84).map((i) => { const b = berth(i); return `- ${b.id}: ${b.pier} pier, up to ${b.length} m, draft ${b.draft} m${b.power ? ', power' : ''}`; }).join('\n')}\n`,
-  ...Object.fromEntries(['Decisions', 'Where the depths come from', 'How a berth is chosen', 'Spring and neap tides', 'What the map leaves out', 'Prices by season', 'Names of the piers', 'Rounding of heights', 'Clock changes', 'Old export format', 'Slow requests', 'Wind limits'].map((t) => [`.penguin/rookery/${t}.md`, `# ${t}\n\nSee core.md.\n`])),
+  '.waddle/rookery/core.md': `Tides tells a boat when it can enter and where it fits. Plain Node, no dependencies. Tests: npm test.\nHeights are metres above chart datum. Times are local. A boat needs half a metre under it.\n\n## Berths\n\n${range(84).map((i) => { const b = berth(i); return `- ${b.id}: ${b.pier} pier, up to ${b.length} m, draft ${b.draft} m${b.power ? ', power' : ''}`; }).join('\n')}\n`,
+  ...Object.fromEntries(['Decisions', 'Where the depths come from', 'How a berth is chosen', 'Spring and neap tides', 'What the map leaves out', 'Prices by season', 'Names of the piers', 'Rounding of heights', 'Clock changes', 'Old export format', 'Slow requests', 'Wind limits'].map((t) => [`.waddle/rookery/${t}.md`, `# ${t}\n\nSee core.md.\n`])),
 };
 export function second(dir) {
   for (const [f, text] of Object.entries(FILES)) { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), text); }

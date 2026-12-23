@@ -1,4 +1,4 @@
-// Plugins: a folder with a plugin.json that brings commands, hooks, MCP servers and panels. It holds no code Penguin loads into itself.
+// Plugins: a folder with a plugin.json that brings commands, hooks, MCP servers and panels. It holds no code Waddle loads into itself.
 // Adding one turns nothing on. Turning it on copies its hooks and servers into your own lists, so a file that changes later changes nothing.
 import { execFile } from 'node:child_process';
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';

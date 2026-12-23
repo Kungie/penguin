@@ -10,16 +10,13 @@ import { HOME, idOf, modeOf, state, type Mode } from '../state.ts';
 
 const READS = new Set(['read', 'grep', 'find', 'ls']);
 const WRITES = new Set(['edit', 'write']);
-/** Penguin's own tools that touch nothing but Penguin's notes and lists. */
-const OWN = new Set(['steps', 'recall', 'note', 'agent', 'show']);
-export const PLAN_TOOLS = ['read', 'grep', 'find', 'ls', 'recall', 'steps', 'agent', 'show'];
+/** Waddle's own tools that touch nothing but Waddle's notes and lists. */
+const OWN = new Set(['steps', 'recall', 'note', 'agent', 'show', 'question', 'tool_search']);
+export const PLAN_TOOLS = ['read', 'grep', 'find', 'ls', 'recall', 'steps', 'agent', 'show', 'question'];
 
 /** Commands that only look, with no way to write, chain or run something else. */
 const LOOKS = /^(?:pwd|ls(?: -[alh1]+)?(?: (?!-)[\w./-]+)?|git status(?: (?:-s|--short))?|git log --oneline(?: -\d+)?)$/;
 
-/** Sessions that may only look, whatever their mode: agents with viewer rights. */
-const viewers = new Set<string>();
-export const makeViewer = (session: string) => { viewers.add(session); };
 
 function real(path: string): string {
   if (existsSync(path)) return realpathSync(path);
@@ -43,24 +40,23 @@ const no = (why: string): Verdict => ({ do: 'block', why });
 export const given = new Map<string, Set<string>>();
 
 /** Decides without asking, so that it can be tested on its own. */
-export function judge(tool: string, input: Record<string, any>, cwd: string, mode: Mode, allowed: ReadonlySet<string> = new Set(), viewer = false, theirs: ReadonlySet<string> = new Set()): Verdict {
-  if (OWN.has(tool)) return viewer && tool === 'note' ? no('Viewers write no notes') : yes;
+export function judge(tool: string, input: Record<string, any>, cwd: string, mode: Mode, allowed: ReadonlySet<string> = new Set(), theirs: ReadonlySet<string> = new Set()): Verdict {
+  if (OWN.has(tool)) return yes;
 
   if (READS.has(tool)) {
     const path = target(cwd, input.path), may = get('may.outside');
     if ([...theirs].some((g) => inside(path, real(g)))) return yes;
-    if (inside(path, HOME)) return no("Penguin's own folder holds sign-ins and is closed to tools");
+    if (inside(path, HOME)) return no("Waddle's own folder holds sign-ins and is closed to tools");
     if (inside(path, cwd) || may === 'allow' || allowed.has(`read ${path}`)) return yes;
     if (may === 'off') return no('Reading outside the folder is off in settings');
     return mode === 'auto' ? yes : { do: 'ask', title: 'Read outside this folder', body: path, always: `read ${path}`, note: 'this path' };
   }
 
   if (tool === 'task' && input.action !== 'start') return yes;
-  if (viewer) return no('This agent has viewer rights: it reads and reports');
 
   if (WRITES.has(tool)) {
     const path = target(cwd, input.path), out = !inside(path, cwd);
-    if (inside(path, HOME)) return no("Penguin's own folder holds sign-ins and is closed to tools");
+    if (inside(path, HOME)) return no("Waddle's own folder holds sign-ins and is closed to tools");
     if (mode === 'plan') return no('Plan mode: nothing is changed until the plan is approved');
     // A hook or a git setting runs code later, without anyone asked. Those always get a question.
     const runs = /(?:^|\/)\.git\//.test(relative(real(cwd), path));
@@ -72,7 +68,7 @@ export function judge(tool: string, input: Record<string, any>, cwd: string, mod
     const command = String(input.command ?? ''), may = get('may.run');
     if (mode === 'plan') return no('Plan mode: commands wait until the plan is approved');
     if (may === 'off') return no('Commands are off in settings');
-    const secret = vault.holds(command) || /auth\.json/.test(command) || command.includes(HOME) || /\.penguin\b/.test(command);
+    const secret = vault.holds(command) || /auth\.json/.test(command) || command.includes(HOME) || /\.(?:waddle|penguin)\b/.test(command);
     const looks = LOOKS.test(command.trim()) && !/(?:^|[ /])\.\.(?:\/|$)| \//.test(command);
     if (!secret && (mode === 'auto' || may === 'allow' || looks || allowed.has(`run ${command}`))) return yes;
     return { do: 'ask', title: secret ? 'Run a command that holds private data' : tool === 'task' ? 'Run in the background' : 'Run', body: command, always: secret ? undefined : `run ${command}`, note: 'this exact command' };
@@ -87,6 +83,29 @@ export function judge(tool: string, input: Record<string, any>, cwd: string, mod
     const secret = vault.holds(url) || vault.holds(decode(url));
     if (!secret && (may === 'allow' || allowed.has(`open ${host}`))) return yes;
     return { do: 'ask', title: secret ? `Send private data to ${host}` : `Open ${host}`, body: url, always: secret ? undefined : `open ${host}`, note: host };
+  }
+
+  if (tool === 'terminal') {
+    const action = String(input.action ?? ''), may = get('may.run');
+    if (action === 'list' || action === 'read') return yes;
+    if (mode === 'plan') return no('Plan mode: commands wait until the plan is approved');
+    if (may === 'off') return no('Commands are off in settings');
+    // The user presses the button, or does not.
+    if (action === 'ask') return yes;
+    if (action === 'open') return judge('bash', input, cwd, mode, allowed, theirs);
+    const words = String(input.text ?? ''), secret = vault.holds(words);
+    if (!secret && (mode === 'auto' || may === 'allow' || allowed.has(`type ${input.id}`))) return yes;
+    return { do: 'ask', title: secret ? 'Type private data into the terminal' : 'Type into the terminal', body: words, always: secret ? undefined : `type ${input.id}`, note: 'this terminal' };
+  }
+
+  if (tool === 'browser') {
+    const may = get('may.web'), text = `${input.url ?? ''}\n${input.text ?? ''}`, action = String(input.action ?? '');
+    if (mode === 'plan') return no('Plan mode: the browser is not used until the plan is approved');
+    if (may === 'off') return no('Web pages are off in settings');
+    if (action === 'open' && state.level === 'Local' && !/^(?:https?:\/\/)?(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])(?::\d+)?(?:[/?#]|$)/i.test(String(input.url ?? ''))) return no('The level is Local: nothing is opened from outside');
+    const secret = vault.holds(text) || vault.holds(decode(text));
+    if (!secret && (may === 'allow' || allowed.has('browser'))) return yes;
+    return { do: 'ask', title: secret ? 'Give private data to a web page' : 'Use the browser', body: [action, input.url ?? '', input.text ?? ''].filter(Boolean).join(' '), always: secret ? undefined : 'browser', note: 'the browser' };
   }
 
   if (tool === 'computer') {
@@ -132,7 +151,7 @@ export function gate(pi: ExtensionAPI) {
   const allowed = new Set<string>();
   pi.on('tool_call', async (event, ctx: ExtensionContext) => {
     try {
-      const verdict = judge(event.toolName, event.input as Record<string, any>, ctx.cwd, modeOf(ctx), allowed, viewers.has(idOf(ctx)), given.get(idOf(ctx)));
+      const verdict = judge(event.toolName, event.input as Record<string, any>, ctx.cwd, modeOf(ctx), allowed, given.get(idOf(ctx)));
       if (verdict.do === 'allow') return;
       if (verdict.do === 'block') return { block: true, reason: verdict.why };
       if (!canAsk(ctx)) return { block: true, reason: 'This needs a yes from the user, and there is no screen to ask on' };

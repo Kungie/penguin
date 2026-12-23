@@ -5,26 +5,26 @@ import { chooseFolder, notice } from './composer.js';
 import { accounts, birds } from './pages.js';
 
 const TOURS = {
-  main: [['.box', 'Write here', 'Return sends, Shift Return starts a new line. / opens every command and @ finds a file.'], ['.seg', 'Where your words go', 'Mask swaps personal data for stand-ins before anything leaves this Mac. Cloud sends it as written. Local sends nothing.'], ['.rooms', 'Projects', 'Every folder is a project with its sessions under it. Click one to fold it. A light means a session works or waits for you.'], ['.tabs', 'The other half', 'The first one is yours to put together. Behind it: context, changes, a browser, GitHub, notes, usage, people, this machine and the ledger.'], ['.left .foot', 'You', 'Your penguin, and the settings next to it.']],
-  mine: [['.pane', 'Overview', 'Small versions of the other panels. Edit chooses them and their order, and the left edge makes it wider.']],
+  main: [['.box', 'Write here', 'Return sends, Shift Return starts a new line. / opens every command and @ finds a file.'], ['.seg', 'Where your words go', 'Mask swaps personal data for stand-ins before anything leaves this Mac. Cloud sends it as written. Local sends nothing.'], ['.rooms', 'Projects', 'Folders you add, with their sessions under them. A session can also do without one. Right-click a session to rename, move or delete it. A light means it works or waits for you.'], ['.tabs', 'The other half', 'The first one is yours to put together. Behind it: context, changes, files, a terminal, a browser, GitHub, usage, people and this machine.'], ['.left .foot', 'You', 'Your profile with your invite code, the inbox for invitations and news, and the settings.']],
+  mine: [['.pane', 'Overview', 'Small versions of the other panels. Edit chooses them and their order, and the left edge makes it as wide as you like. Agents gain levels with the work they finish.']],
   files: [['.papers', 'Context', 'The files that go with every request, yours and the project\'s. Change them here.']],
-  schedule: [['.page main', 'Scheduled', 'A message, a folder and a time. Penguin runs it in a session of its own, for as long as it is open.']],
-  devices: [['.page main', 'Devices', 'Your Macs, each with its sessions. A code pairs them once, then they talk to each other directly and encrypted.']],
-  context: [['.arches, .meter.big', 'What the model sees', 'Penguins stand in rings against the cold, and so does the context. Rules and notes are the core and never move. Older turns stand outside and are folded first.']],
+  schedule: [['.page main', 'Scheduled', 'A message, a folder and a time. Waddle runs it in a session of its own, for as long as it is open.']],
+  extensions: [['.page main', 'Extensions', 'Servers, plugins and hooks. Discover shows the ones people use most. Nothing is added until you press Add, and what a server gets still goes through the mask.']],
+  context: [['.arches, .meter.big', 'What the model sees', 'Penguins stand in rings against the cold, and so does the context. Rules and notes are the core and never move. Older turns stand outside and are compacted first, at the limit you set here.']],
   changes: [['.pane', 'Changes', 'What is different from the last commit. A click opens the lines, a click on a line lets you comment. All comments go out as one message.']],
-  browser: [['.addr', 'Browser', 'Look at what you build, next to the agent that builds it.']],
+  browser: [['.addr', 'Browser', 'Look at what you build, next to the agent that builds it. The agent can open pages here too, and asks first.']],
   github: [['.pane', 'GitHub', 'Open pull requests with their checks, and issues. It uses your own gh sign-in.']],
-  notes: [['.pane', 'Notes', 'What the project remembers, as plain Markdown. Every model gets the core, so you can change models without starting over.']],
   usage: [['.pane', 'Usage', 'How full each account is, then tokens or price by model. Point at a day to see it.']],
-  people: [['.pane', 'People and agents', 'An invite is for one person and can be taken back. A viewer reads, an editor also writes. What an editor asks for runs on their own account.']],
+  people: [['.pane', 'People and agents', 'An invite is for one person and can be taken back. A viewer reads, an editor also writes. What an editor asks for runs on their own account. Friends whose code you know can be invited by name.']],
   local: [['.pane', 'This machine', 'Models that run here, and how much memory is left for them.']],
-  ledger: [['.pane', 'Ledger', 'One line for every request that left this Mac. It holds types and counts, never the values.']],
-  settings: [['.page nav', 'Settings', 'What each provider, agent, tool and friend may do. Everything counts from the next message.']],
+  profile: [['.page main', 'Profile', 'Friends see this name and this penguin. With your invite code they can call you into a session, as long as you are on the same network.']],
+  inbox: [['.page main', 'Inbox', 'Invitations from friends, and what is new in Waddle.']],
+  settings: [['.page nav', 'Settings', 'What each provider, agent and tool may do. Language, light mode, updates and your data are under App.']],
 };
 let open = null;
 export const guiding = () => !!open;
 const see = (id) => { if (!S.seen.includes(id)) { S.seen.push(id); void call('seen', { id }).catch(() => {}); } };
-const here = () => (['schedule', 'files', 'devices'].includes(S.page) ? S.page : S.page ? 'settings' : S.open && S.seen.includes('main') ? S.panel : 'main');
+const here = () => (['schedule', 'files', 'extensions', 'profile', 'inbox'].includes(S.page) ? S.page : S.page ? 'settings' : S.open && S.seen.includes('main') ? S.panel : 'main');
 
 /** Shows the guide for what is on screen, if it was not seen yet or if you ask for it. */
 export function guide(again) {
@@ -65,12 +65,12 @@ export function setup() {
       ['Who are you', 'Friends in a shared session see this name and this penguin.', () => [name(), birds()]],
       ['Sign in to a model', 'One is enough. The sign-in is with the provider itself and stays on this Mac. You can skip this and use a model that runs here.', () => accounts()],
       ['Where may your words go', 'You can change it at any time, right under the message.', level],
-      ['Where do you work', 'The agent reads and changes files in this folder. It asks before it does anything else.', place],
+      ['Where do you work', 'Your first project. The agent reads and changes files in this folder, and asks before it does anything else. You can also start without one.', place],
     ];
     const draw = () => {
       const [title, words, body] = pages[at], last = at === pages.length - 1;
-      fill(card, h('img', { src: 'wordmark.svg', alt: 'penguin', style: 'height:30px;margin-bottom:44px;display:block' }), h('h1', { style: 'font:500 1.6em/1.3 var(--text)' }, title), h('p.dim', { style: 'margin:6px 0 22px' }, words), body(),
-        h('div.btns', { style: 'margin:28px 0;align-items:center' }, at > 0 && h('button.btn', { onclick() { at--; draw(); } }, 'Back'), h('button.btn.go', { disabled: last && !folder, onclick() { document.activeElement?.blur(); if (last) { veil.remove(); card.remove(); see('setup'); done(folder); } else { at++; draw(); } } }, last ? 'Start' : 'Continue'), h('span.dim', { style: 'margin-left:auto' }, `${at + 1} of ${pages.length}`)));
+      fill(card, h('img', { src: 'wordmark.svg', alt: 'waddle', style: 'height:24px;margin-bottom:44px;display:block' }), h('h1', { style: 'font:500 1.6em/1.3 var(--text)' }, title), h('p.dim', { style: 'margin:6px 0 22px' }, words), body(),
+        h('div.btns', { style: 'margin:28px 0;align-items:center' }, at > 0 && h('button.btn', { onclick() { at--; draw(); } }, 'Back'), h('button.btn.go', { onclick() { document.activeElement?.blur(); if (last) { veil.remove(); card.remove(); see('setup'); done(folder); } else { at++; draw(); } } }, last ? (folder ? 'Start' : 'Start without a folder') : 'Continue'), h('span.dim', { style: 'margin-left:auto' }, `${at + 1} of ${pages.length}`)));
       card.scrollTop = 0; card.querySelector('input,.go')?.focus();
     };
     document.body.append(veil, card); draw();

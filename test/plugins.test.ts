@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 
-const root = mkdtempSync(join(tmpdir(), 'penguin-plugins-')), home = join(root, 'home'), from = join(root, 'from');
-process.env.PENGUIN_HOME = home; mkdirSync(join(home, 'agent'), { recursive: true }); mkdirSync(join(from, 'pages'), { recursive: true });
+const root = mkdtempSync(join(tmpdir(), 'waddle-plugins-')), home = join(root, 'home'), from = join(root, 'from');
+process.env.WADDLE_HOME = home; mkdirSync(join(home, 'agent'), { recursive: true }); mkdirSync(join(from, 'pages'), { recursive: true });
 after(() => rmSync(root, { recursive: true, force: true }));
 const { addPlugin, panelOf, plugins, removePlugin, setPlugin } = await import('../src/features/plugins.ts');
 const { hooks, saveHooks } = await import('../src/features/hooks.ts');

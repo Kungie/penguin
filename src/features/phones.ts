@@ -33,7 +33,7 @@ export async function phone(id?: unknown): Promise<Phone> {
 
 export async function look(p: Phone): Promise<{ type: string; data: string }> {
   if (p.kind === 'android') return { type: 'image/png', data: (await run(adb(), ['-s', p.id, 'exec-out', 'screencap', '-p'])).toString('base64') };
-  const dir = mkdtempSync(join(tmpdir(), 'penguin-')), file = join(dir, 's.jpg');
+  const dir = mkdtempSync(join(tmpdir(), 'waddle-')), file = join(dir, 's.jpg');
   try { await run(simctl(), ['io', p.id, 'screenshot', '--type=jpeg', file]); return { type: 'image/jpeg', data: readFileSync(file).toString('base64') }; } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 

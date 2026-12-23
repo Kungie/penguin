@@ -14,7 +14,7 @@ type Options = { onPayload?: (payload: unknown, model: AnyModel) => unknown; sig
 
 export const vault = new Vault();
 
-const INSTALLED = Symbol.for('penguin.guard'), SEEN = Symbol('penguin.guarded');
+const INSTALLED = Symbol.for('waddle.guard'), SEEN = Symbol('waddle.guarded');
 /** Fields a provider signs or encrypts, or uses as an address. Changing them breaks the request and they hold no text of ours. */
 const OPAQUE = new Set(['signature', 'thoughtSignature', 'thought_signature', 'encrypted_content', 'encryptedContent', 'redacted_thinking', 'id', 'call_id', 'tool_use_id', 'tool_call_id', 'item_id', 'response_id', 'previous_response_id', 'prompt_cache_key', 'session_id', 'model', 'type', 'role', 'mimeType', 'media_type', 'mime_type']);
 
@@ -69,7 +69,7 @@ function maskMessage(message: Message): Message {
       // Signed thinking cannot be edited, so thinking that holds a real value is left out.
       case 'thinking': return mask(block.thinking) === block.thinking ? [block] : [];
       case 'toolCall': return [{ ...block, arguments: walk(block.arguments, mask), ...(block.argumentsError && { argumentsError: mask(block.argumentsError) }) }];
-      default: throw new Error(`Penguin does not know how to mask "${block.type}"`);
+      default: throw new Error(`Waddle does not know how to mask "${block.type}"`);
     }
   });
   const out: any = { ...message, content };
@@ -175,16 +175,16 @@ function hostOf(model: AnyModel) { try { return new URL(model.baseUrl).host; } c
 function guardOther(name: string, original: (...args: any[]) => any) {
   return function (this: unknown, model: AnyModel, ...rest: any[]) {
     if (isLocal(model)) return original.call(this, model, ...rest);
-    throw new Error(`Not sent: Penguin has no guard for ${name}`);
+    throw new Error(`Not sent: Waddle has no guard for ${name}`);
   };
 }
 
-/** Puts the guard in place. Throws if pi no longer looks the way the guard expects, so Penguin does not start without it. */
+/** Puts the guard in place. Throws if pi no longer looks the way the guard expects, so Waddle does not start without it. */
 export function install() {
   const proto = ModelRuntime.prototype as any;
   if (proto[INSTALLED]) return;
   for (const name of ['stream', 'streamSimple', 'streamDeferred', 'fetchDeferred', 'generateImages', 'classify'])
-    if (typeof proto[name] !== 'function') throw new Error(`Penguin cannot guard this version of pi: ModelRuntime.${name} is missing`);
+    if (typeof proto[name] !== 'function') throw new Error(`Waddle cannot guard this version of pi: ModelRuntime.${name} is missing`);
   proto.stream = guardStream(proto.stream);
   proto.streamSimple = guardStream(proto.streamSimple);
   for (const name of ['streamDeferred', 'fetchDeferred', 'generateImages', 'classify']) proto[name] = guardOther(name, proto[name]);

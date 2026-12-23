@@ -1,15 +1,17 @@
 // Settings: sections on the left, rows on the right, drawn from the table in src/settings.ts.
-import { ago, base, call, cap, FAMILY, fill, h, native, raw, sq, until } from './kit.js';
+import { ago, base, call, cap, FAMILY, fill, h, native, raw, sq, t, until, own, spoken } from './kit.js';
 import { on, S, tell } from './state.js';
 import { chooseFolder, notice, say } from './composer.js';
+import { badge, rank } from './ranks.js';
 import { icon, SPECIES } from './species.js';
 import { copy, limitsView, orderList, select, toggle, usageView } from './side.js';
 import { drawPapers } from './papers.js';
-import { drawDevices, leaveDevices } from './devices.js';
+import { drawFriends, drawInbox, leaveFriends, openInbox, twice } from './friends.js';
+import { drawExtensions, leaveExtensions } from './extensions.js';
 import { noot } from './sound.js';
 import { link } from './text.js';
 
-const PAGES = { profile: 'Profile', general: 'General', models: 'Models', accounts: 'Accounts', permissions: 'Permissions', agents: 'Agents', hooks: 'Hooks', mcp: 'MCP servers', plugins: 'Plugins', sharing: 'Sharing', context: 'Context', usage: 'Usage' };
+const PAGES = { profile: 'Profile', app: 'App', general: 'General', models: 'Models', accounts: 'Accounts', permissions: 'Permissions', agents: 'Agents', sharing: 'Sharing', context: 'Context', usage: 'Usage' };
 let el = null, main = null;
 const save = (key, value) => { S.settings[key] = value; return call('set', { key, value }).catch((e) => { say(e); fillPage(); }); };
 export const setRow = (name, help, control) => h('div.set', h('div', name, help && h('p', help)), control);
@@ -25,49 +27,32 @@ function control(s) {
 const rows = (page, skip = () => false) => { const out = []; let group; for (const s of S.spec) if (s.page === page && !skip(s)) { if (s.group !== group) { group = s.group; if (group) out.push(h('h4', group)); } out.push(setRow(s.label, s.help, control(s))); } return out; };
 
 const draw = {
-  profile: () => [rows('profile', (s) => s.key !== 'name'), h('h4', 'Penguin'), birds()],
-  general: () => [rows('general'), versionRow(), h('h4', 'Guide'), setRow('Show every guide again', '? shows the one for the screen you are on', h('button.btn', { async onclick() { await call('seen', { reset: true }); S.seen = []; tell('page', null); tell('guide', true); } }, 'Show again'))],
+  profile: () => [rows('profile', (s) => s.key !== 'name'), h('h4', 'Penguin'), birds(), drawFriends(() => { if (S.page === 'profile') fillPage(); })],
+  general: () => [rows('general'), h('h4', 'Guide'), setRow('Show every guide again', '? shows the one for the screen you are on', h('button.btn', { async onclick() { await call('seen', { reset: true }); S.seen = []; tell('page', null); tell('guide', true); } }, 'Show again'))],
+  app: () => [rows('app'), versionRow(), h('h4', 'Your data, on this Mac'), WIPES.map(([what, name, help, ask, word = 'Delete']) => setRow(name, help, twice(what, word, ask, () => { if (S.page === 'app') fillPage(); }, () => wipe(what))))],
   models: () => [h('h4', 'Accounts'), accounts(), rows('models')],
   accounts: () => { const [first, ...own] = rows('accounts', (s) => s.key === 'relay.order' || s.key.startsWith('budget.')), order = S.settings['relay.order'].split(',').map((x) => ({ id: x.replace(/^-/, ''), on: !x.startsWith('-') })), of = (id) => S.limits.find((l) => l.id === id);
     return [h('h4', 'Used so far'), limitsView(true), h('h4', 'Switching'), first, own, h('h4', 'Who goes on, from the top'),
       orderList(order.map(({ id, on }) => { const l = of(id), signs = { anthropic: 'claude', 'openai-codex': 'chatgpt', openai: 'chatgpt', 'google-ai-ultra': 'gemini', google: 'gemini' }[id]; return { id, on, name: l?.name ?? id, note: l?.rest ? `Rests for ${until(l.rest)}` : l?.ready ? 'Ready' : id === 'local' ? 'No local model runs' : 'Not signed in', more: !l?.ready && signs && h('button.link', { onclick: () => signIn(signs, /^(openai|google)$/.test(id) ? 'key' : 'oauth') }, 'Sign in') }; }), (list) => save('relay.order', list.map((x) => (x.on ? '' : '-') + x.id).join())),
-      rows('accounts', (s) => !s.key.startsWith('budget.')), h('p.dim', { style: 'margin-top:22px' }, 'One session can differ: /limits. Penguin keeps one account for each line.')]; },
+      rows('accounts', (s) => !s.key.startsWith('budget.')), h('p.dim', { style: 'margin-top:22px' }, 'One session can differ: /limits. Waddle keeps one account for each line.')]; },
   permissions: () => [rows('permissions'), h('p.dim', { style: 'margin-top:22px' }, 'Plan mode changes nothing. Auto mode still asks before it writes outside the folder, opens a page or uses a server.')],
-  agents: () => Object.entries(SPECIES).map(([id, s]) => { const of = (k) => control(S.spec.find((x) => x.key === `agent.${id}${k}`)); return h('div.set', raw(icon(id, 30)), h('div.grow', s.name, h('p', s.does)), h('div', { style: 'display:flex;gap:10px' }, of('.model'), of('.effort'), of(''))); }),
-  async hooks() {
-    const list = await call('hooks'), store = (l) => call('saveHooks', { hooks: l }).then(fillPage, (e) => { say(e); fillPage(); }), WHEN = { start: 'When a session starts', before: 'Before a tool', after: 'After a tool', done: 'When it is done' };
-    const f = { name: h('input.field', { placeholder: 'Name' }), when: h('select', Object.entries(WHEN).map(([v, l]) => h('option', { value: v }, l))), tools: h('input.field', { placeholder: 'Tools, or empty for all: edit write bash' }), run: h('textarea.field', { rows: 3, placeholder: 'Command. $PENGUIN_FILE, $PENGUIN_COMMAND and $PENGUIN_TOOL are set', style: 'font-family:var(--mono);font-size:.93em;resize:vertical' }) };
-    f.when.value = 'after';
-    return [list.map((x, i) => h('div.set', h('div.grow', x.name, h('p.cut', { title: x.run }, [WHEN[x.when], x.tools].filter(Boolean).join('  '))), h('div', { style: 'display:flex;gap:18px;align-items:center' }, i >= 5 && h('button.link', { onclick: () => store(list.filter((y) => y !== x)) }, 'Remove'), toggle(x.on, (on) => store(list.map((y) => (y === x ? { ...y, on } : y))), x.name)))),
-      h('h4', 'New hook'), h('div', { style: 'display:grid;gap:8px;margin-top:8px' }, h('div', { style: 'display:flex;gap:8px' }, f.name, h('span.pick', f.when)), f.tools, f.run, h('div', h('button.btn', { onclick: () => store([...list, { name: f.name.value, when: f.when.value, tools: f.tools.value, run: f.run.value, on: true }]) }, 'Add'))),
-      h('p.dim', { style: 'margin-top:14px' }, 'Exit code 2 before a tool stops it. Hooks live in your own folder, never in a project.')];
-  },
-  async mcp() {
-    const list = await call('mcp'), store = (s) => { notice('Connecting', 'mask'); return call('saveMcp', s).then(fillPage, (e) => { say(e); fillPage(); }); }, name = h('input.field', { placeholder: 'Name', style: 'width:160px' }), to = h('input.field', { placeholder: 'https:// address, or a command' });
-    return [list.map((s) => h('div.set', h('div.grow', s.name, h('p.cut', s.about)), h('div', { style: 'display:flex;gap:18px;align-items:center' }, !s.preset && h('button.link', { onclick: () => store({ name: s.name, remove: true }) }, 'Remove'), toggle(s.on, (on) => store({ name: s.name, on }), s.name)))),
-      h('h4', 'New server'), h('div', { style: 'display:flex;gap:8px;margin-top:8px' }, name, to, h('button.btn', { onclick: () => store({ name: name.value.trim(), ...(/^https?:/.test(to.value.trim()) ? { url: to.value.trim() } : { command: to.value.trim() }) }) }, 'Add')),
-      h('p.dim', { style: 'margin-top:14px' }, 'A server sees what the agent sends it, with the real values. That is why each one asks first.')];
-  },
-  async plugins() {
-    const list = await call('plugins'), done = (l) => { S.plugins = l; tell('plugins'); return fillPage(); }, run = (what, a) => { notice('Changing', 'mask'); return call(what, a).then((l) => { notice(''); return done(l); }, (e) => { say(e); fillPage(); }); };
-    const from = h('input.field', { placeholder: 'Folder, or https:// git address', spellcheck: 'false', onkeydown(e) { if (e.key === 'Enter') add(); } }), add = () => { if (from.value.trim()) run('pluginAdd', { from: from.value }); };
-    // What it can run is said in full before it is switched on.
-    const brings = (p) => [...p.commands.map((c) => ['Command', `/${c.name}`]), ...p.panels.map((x) => ['Panel', x.name]), ...p.hooks.map((x) => ['Runs', x.run]), ...p.mcp.map((s) => ['Server', s.url ?? [s.command, ...s.args].join(' ')])];
-    return [list.length ? list.map((p) => h('div.set', h('div.grow', p.name, h('p', p.wrong ?? p.about), brings(p).map(([k, v]) => h('p.brings', h('span', k), h('code', v)))), h('div', { style: 'display:flex;gap:18px;align-items:center' }, h('button.link', { onclick: () => run('pluginRemove', { name: p.name }) }, 'Remove'), toggle(p.on, (on) => run('pluginSet', { name: p.name, on }), p.name)))) : h('p.dim', 'None yet'),
-      h('h4', 'New plugin'), h('div', { style: 'display:flex;gap:8px;margin-top:8px' }, from, h('button.btn', { onclick: add }, 'Add')),
-      h('p.dim', { style: 'margin-top:14px' }, 'A new plugin is off. What it runs has your rights on this Mac.')];
-  },
+  agents: () => [rows('agents', (s) => s.key !== 'levels'), Object.entries(SPECIES).map(([id, s]) => { const of = (k) => control(S.spec.find((x) => x.key === `agent.${id}${k}`)); const l = S.levels[id]; return h('div.set.grown', badge(id, 30, { level: l?.level, own: true }), h('div.grow', s.name, h('p', s.does), l && h('div.way', { title: l.next ? `${l.at} of ${l.next} to level ${l.level + 1}` : 'The last level' }, h('i', { style: `--c:var(--${s.tone})` }, h('u', { style: `width:${l.next ? l.at / l.next * 100 : 100}%` })), h('span.dim', rank(l.level)))), h('div', { style: 'display:flex;gap:10px;align-items:center' }, of('.model'), of('.effort'), of(''))); })],
   sharing: () => rows('sharing'),
-  context: () => [rows('context'), h('p.dim', { style: 'margin-top:22px' }, 'The core of a project is .penguin/rookery/core.md. It is always sent, to every model.')],
+  context: () => [rows('context'), h('p.dim', { style: 'margin-top:22px' }, 'The core of a project is .waddle/rookery/core.md. It is always sent, to every model.')],
   usage: async () => [h('h4', { style: 'margin-top:0' }, 'Limits'), limitsView(true), h('h4', 'Used'), await usageView(true)],
 };
+const WIPES = [['sessions', 'Conversations', 'All of them, to the Trash. Your projects stay as they are', 'Delete all?'], ['usage', 'Usage and ledger', 'What was used and what left this Mac. Levels stay', 'Delete it?'], ['accounts', 'Accounts', 'Signs you out everywhere, keys included', 'Sign out everywhere?', 'Sign out'], ['settings', 'Settings', 'Everything on these pages, as it was on the first day', 'Reset all?', 'Reset']];
+async function wipe(what) {
+  try { const list = await call('wipe', { what }); if (what === 'sessions') tell('wiped', list); notice({ sessions: 'Every conversation is in the Trash', usage: 'Usage and ledger are empty', accounts: 'Signed out everywhere', settings: 'Settings are as on the first day' }[what]); } catch (e) { say(e); }
+  if (S.page === 'app') fillPage();
+}
 /** The version, and what is known of the next one. */
 const versionRow = () => {
   const u = S.update; if (!u || u.state === 'off') return setRow('Version', null, h('span.dim', u?.version ?? ''));
   const says = { none: u.asked ? 'Nothing newer' : null, checks: 'Asking GitHub', loads: `Loading ${u.next}`, ready: `${u.next} is ready`, failed: u.text }[u.state];
   return setRow(`Version ${u.version}`, says, u.state === 'ready' ? h('button.btn', { onclick: () => native('restart') }, 'Restart') : h('button.btn', { disabled: u.state === 'checks' || u.state === 'loads', onclick: () => call('updateCheck').catch(say) }, 'Check now'));
 };
-on('update', () => { if (S.page === 'general') fillPage(); });
+on('update', () => { if (S.page === 'app') fillPage(); });
 const TONES = { ink: 'White', cloud: 'Amber', mask: 'Blue', local: 'Green', violet: 'Violet', rose: 'Rose' };
 /** Your penguin: five shapes, and each in six tones. */
 const birds = () => {
@@ -115,11 +100,11 @@ on('limits', () => { if ((S.page === 'accounts' || S.page === 'usage') && !el.co
 // Scheduled tasks: a page of its own, opened from the left.
 const EVERY = { once: 'Once', hour: 'Every hour', day: 'Every day', weekdays: 'Every weekday', week: 'Every week' }, DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 let form = null;
-const when = (t) => (t.every === 'once' ? `${new Date(`${t.date}T12:00`).toLocaleDateString('en', { day: 'numeric', month: 'short' })} at ${t.at}` : t.every === 'hour' ? `Every hour at ${t.at.slice(2)}` : `${t.every === 'week' ? `Every ${DAYS[t.day]}` : EVERY[t.every]} at ${t.at}`);
+const when = (t) => (t.every === 'once' ? `${new Date(`${t.date}T12:00`).toLocaleDateString(spoken, { day: 'numeric', month: 'short' })} at ${t.at}` : t.every === 'hour' ? `Every hour at ${t.at.slice(2)}` : `${t.every === 'week' ? `Every ${DAYS[t.day]}` : EVERY[t.every]} at ${t.at}`);
 const stored = (list) => { S.tasks = list; fillPage(); tell('tasks'); };
 function taskRow(t) {
   const l = t.last, says = l && { runs: 'Runs now', done: `Done ${ago(l.at)} ago`, failed: `Failed ${ago(l.at)} ago`, missed: `Missed ${ago(l.at)} ago` }[l.state].replace('now ago', 'just now');
-  return h('div.set.task', h('div.grow', h('button', { onclick() { form = { ...t }; fillPage(); }, title: 'Edit' }, t.name), h('p.cut', [when(t), base(t.cwd), t.on && t.next && `next in ${until(t.next)}`].filter(Boolean).join('   ')), l && h('p.last', { title: l.text }, sq({ runs: 'ink', done: 'local', failed: 'rose', missed: 'cloud' }[l.state]), l.session ? h('button.link', { onclick: () => tell('go', l.session) }, says) : h('span', says), l.text && h('span.cut', l.text))),
+  return h('div.set.task', h('div.grow', h('button', { onclick() { form = { ...t }; fillPage(); }, title: 'Edit' }, own(t.name)), h('p.cut', [when(t), base(t.cwd), t.on && t.next && `next in ${until(t.next)}`].filter(Boolean).join('   ')), l && h('p.last', { title: l.text }, sq({ runs: 'ink', done: 'local', failed: 'rose', missed: 'cloud' }[l.state]), l.session ? h('button.link', { onclick: () => tell('go', l.session) }, says) : h('span', says), l.text && h('span.cut', l.text))),
     h('div', { style: 'display:flex;gap:18px;align-items:center' }, h('button.link', { disabled: l?.state === 'runs', onclick: () => call('scheduleRun', { id: t.id }).then(stored, say) }, 'Run now'), toggle(t.on, (on) => call('scheduleSave', { ...t, on }).then(stored, (e) => { say2(e); fillPage(); }), t.name)));
 }
 let wrong = '';
@@ -134,7 +119,7 @@ function taskForm() {
     setRow('Folder', null, h('div', { style: 'display:flex;gap:10px' }, places.length > 0 && select(places, f.cwd, set('cwd')), h('button.btn', { async onclick() { const to = await chooseFolder().catch(() => null); if (to) set('cwd')(to); } }, 'Choose'))),
     setRow('When', null, h('div', { style: 'display:flex;gap:10px' }, select(Object.entries(EVERY), f.every, set('every')), f.every === 'week' && select(DAYS.map((d, i) => [String(i), d]), String(f.day), (v) => set('day')(+v)), f.every === 'once' && h('input.field', { type: 'date', value: f.date, 'aria-label': 'Date', style: 'width:auto', onchange: typed('date') }), h('input.field', { type: 'time', value: f.at, 'aria-label': f.every === 'hour' ? 'Minute' : 'Time', style: 'width:auto', onchange: typed('at') }))),
     setRow('Mode', { ask: 'Waits for you before it changes anything', auto: 'Works without asking', plan: 'Changes nothing' }[f.mode], select([['ask', 'Ask'], ['plan', 'Plan'], ['auto', 'Auto']], f.mode, set('mode'))),
-    setRow('Catch up', 'Run once when Penguin opens again, if it was closed', toggle(f.late, (v) => { f.late = v; }, 'Catch up')),
+    setRow('Catch up', 'Run once when Waddle opens again, if it was closed', toggle(f.late, (v) => { f.late = v; }, 'Catch up')),
     wrong && h('p', { style: 'display:flex;gap:10px;align-items:baseline;margin-top:16px' }, sq('rose'), wrong),
     h('div.btns', { style: 'margin-top:22px' }, h('button.btn.go', { onclick: save }, 'Save'), h('button.btn', { onclick() { form = null; wrong = ''; fillPage(); } }, 'Cancel'), f.id && h('button.btn', { style: 'margin-left:auto', onclick: () => call('scheduleRemove', { id: f.id }).then((l) => { form = null; stored(l); }, say2) }, 'Remove'))];
 }
@@ -142,19 +127,19 @@ draw.schedule = () => (form ? taskForm() : [
   S.tasks.map(taskRow), !S.tasks.length && h('p.dim', 'Nothing planned. A task is a message, a folder and a time.'),
   wrong && h('p', { style: 'display:flex;gap:10px;align-items:baseline;margin-top:16px' }, sq('rose'), wrong),
   h('div.btns', { style: 'margin-top:22px' }, h('button.btn.go', { onclick() { wrong = ''; form = { name: '', prompt: '', cwd: S.last ?? S.folders[0] ?? '', every: 'day', at: '09:00', day: 1, date: '', mode: 'ask', on: true, late: true }; fillPage(); main.querySelector('textarea')?.focus(); } }, 'New task')),
-  h('p.dim', { style: 'margin-top:22px' }, 'Each run is a session of its own, with the level and the rights you set. Tasks run while Penguin is open.')]);
+  h('p.dim', { style: 'margin-top:22px' }, 'Each run is a session of its own, with the level and the rights you set. Tasks run while Waddle is open.')]);
 on('tasks-heard', () => { if (S.page === 'schedule' && !form) fillPage(); });
 
 draw.files = () => drawPapers(fillPage);
-const machines = () => { if (S.page === 'devices') fillPage(); };
-draw.devices = () => drawDevices(machines);
-on('machines', () => { if (!main?.contains(document.activeElement) || document.activeElement.tagName !== 'INPUT') machines(); });
+draw.extensions = () => drawExtensions(() => { if (S.page === 'extensions') fillPage(); });
+draw.inbox = () => drawInbox(() => { if (S.page === 'inbox') fillPage(); });
+on('me', () => { if (S.page === 'profile' && document.activeElement?.tagName !== 'INPUT') fillPage(); }); on('inbox', () => { if (S.page === 'inbox') fillPage(); });
 
 /** Pages that stand alone, opened from the left column. */
-const SOLO = { schedule: 'Scheduled', files: 'Context', devices: 'Devices' };
+const SOLO = { schedule: 'Scheduled', files: 'Context', extensions: 'Extensions', inbox: 'Inbox' };
 let turn = 0;
 export function showPage(holder) {
-  if (S.page !== 'devices') leaveDevices();
+  if (S.page === 'inbox') openInbox(); if (S.page !== 'profile') leaveFriends(); if (S.page !== 'extensions') leaveExtensions();
   const kind = SOLO[S.page] ? 'solo' : 'page';
   if (!S.page || (el && el.dataset.kind !== kind)) { el?.remove(); el = main = box = form = null; wrong = ''; if (!S.page) return; }
   if (!el) {

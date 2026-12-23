@@ -25,7 +25,7 @@ export class Composer extends CustomEditor {
     super(tui, theme, keys, { paddingX: 0 });
     this.#actions = actions;
     this.#keys = keys;
-    // pi puts its own handler here once the editor is in place. Penguin looks at the text first.
+    // pi puts its own handler here once the editor is in place. Waddle looks at the text first.
     Object.defineProperty(this, 'onSubmit', {
       configurable: true,
       get: () => this.direct && ((text: string) => { if (!this.#actions.submit(text)) return this.direct!(text); }),

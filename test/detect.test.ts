@@ -89,7 +89,7 @@ test('the website finds the same as the app', () => {
   for (const [type, value] of [...PRIVATE, ['ID', 'SSN 078051120'], ['ID', 'SIN 046454286']]) {
     if (type === 'USER') continue;
     const text = `a ${value} b`;
-    const shown = page.window.PenguinMask.parts(text).map((p: any) => p.token ?? p.text).join('');
+    const shown = page.window.WaddleMask.parts(text).map((p: any) => p.token ?? p.text).join('');
     assert.equal(shown, new Vault('').mask(text));
   }
 });

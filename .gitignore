@@ -10,7 +10,9 @@ auth.json
 *.pem
 *.key
 
-# Penguin local data (vault holds real values behind masks)
+# Waddle local data (vault holds real values behind masks)
+.waddle/vault/
+.waddle/ledger/
 .penguin/vault/
 .penguin/ledger/
 

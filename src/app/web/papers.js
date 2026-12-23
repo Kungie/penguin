@@ -1,5 +1,5 @@
 // Context: the files that go along with every request, to read, change and delete.
-import { base, call, fill, h } from './kit.js';
+import { base, call, fill, h, own } from './kit.js';
 import { S } from './state.js';
 import { say } from './composer.js';
 
@@ -28,7 +28,7 @@ export async function drawPapers(again) {
     const save = h('button.btn.go', { onclick: () => call('savePaper', { ...here(), path: f.path, text: body.value, at }).then(() => { drafts.delete(f.path); again(); }, say) }, 'Save');
     const undo = h('button.btn', { onclick() { drafts.delete(f.path); again(); } }, 'Undo');
     let sure = false;
-    const gone = h('button.btn', { style: 'margin-left:auto', onclick() { if (!sure) { sure = true; fill(gone, 'Move to Trash?'); setTimeout(() => { sure = false; fill(gone, 'Delete'); }, 3000); return; } call('removePaper', { ...here(), path: f.path }).then(() => { drafts.delete(f.path); again(); }, say); } }, 'Delete');
+    const gone = h('button.btn', { style: 'margin-left:auto', onclick() { if (!sure) { sure = true; fill(gone, 'Delete?'); setTimeout(() => { sure = false; fill(gone, 'Delete'); }, 3000); return; } call('removePaper', { ...here(), path: f.path }).then(() => { drafts.delete(f.path); again(); }, say); } }, 'Delete');
     const state = () => { const d = drafts.has(f.path); save.disabled = !d; undo.hidden = !d; };
     state();
     fill(side, h('p.dim', f.note), body, !whole && h('div.btns', save, undo, f.there && gone));

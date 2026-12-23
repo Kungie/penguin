@@ -1,4 +1,4 @@
-// The five tones of docs/design/ARCH.md. Nothing else in Penguin names a color.
+// The five tones of docs/design/ARCH.md. Nothing else in Waddle names a color.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -27,7 +27,7 @@ export function writeTheme(agentDir: string) {
   };
   const dir = join(agentDir, 'themes');
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'penguin.json'), JSON.stringify({ name: 'penguin', appearance: 'dark', colors, export: { pageBg: TONE.bg, cardBg: panel, infoBg: panel } }));
+  writeFileSync(join(dir, 'waddle.json'), JSON.stringify({ name: 'waddle', appearance: 'dark', colors, export: { pageBg: TONE.bg, cardBg: panel, infoBg: panel } }));
 }
 
 /** Sets the terminal's own background, text and cursor to ours, and back. */

@@ -6,7 +6,7 @@ for (size, name) in [(16, "16x16"), (32, "16x16@2x"), (32, "32x32"), (64, "32x32
   NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep); NSGraphicsContext.current!.imageInterpolation = .high
   let box = NSRect(x: s * 0.0977, y: s * 0.0977, width: s * 0.8046, height: s * 0.8046), shape = NSBezierPath(roundedRect: box, xRadius: s * 0.181, yRadius: s * 0.181)
   NSColor(srgbRed: 0.047, green: 0.047, blue: 0.047, alpha: 1).setFill(); shape.fill()
-  // The penguin stands on the lower edge.
+  // The waddle stands on the lower edge.
   shape.addClip()
   let h = box.height * 0.66, w = h * 0.8; logo.draw(in: NSRect(x: s / 2 - w / 2, y: box.minY, width: w, height: h))
   NSGraphicsContext.restoreGraphicsState()

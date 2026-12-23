@@ -1,5 +1,5 @@
 // What each answer cost, in tokens, money and time. Kept on this machine; numbers only.
-import { appendFileSync, createReadStream, existsSync, mkdirSync } from 'node:fs';
+import { appendFileSync, createReadStream, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
@@ -15,6 +15,7 @@ const FILE = join(HOME, 'usage.jsonl');
 const append = (o: object) => { mkdirSync(HOME, { recursive: true, mode: 0o700 }); appendFileSync(FILE, JSON.stringify(o) + '\n', { mode: 0o600 }); };
 
 let runs: number[] | undefined;
+export const clearUsage = () => { rmSync(FILE, { force: true }); runs = undefined; };
 async function* rows(): AsyncGenerator<any> {
   if (!existsSync(FILE)) return;
   for await (const line of createInterface({ input: createReadStream(FILE), crlfDelay: Infinity })) { try { yield JSON.parse(line); } catch { /* a cut line */ } }

@@ -7,7 +7,7 @@ import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { get } from '../settings.ts';
 import { state } from '../state.ts';
 
-export const HAND = process.env.PENGUIN_HAND ?? '';
+export const HAND = process.env.WADDLE_HAND ?? '';
 
 export function computer(pi: ExtensionAPI) {
   if (!HAND || !existsSync(HAND) || get('may.computer') === 'off') return;
@@ -18,7 +18,7 @@ export function computer(pi: ExtensionAPI) {
     async execute(_id, p: any, signal) {
       if (p.action === 'look') {
         if (state.level === 'Mask') throw new Error('A picture cannot be masked, so the screen is not shown to a model at the level Mask');
-        const dir = mkdtempSync(join(tmpdir(), 'penguin-'));
+        const dir = mkdtempSync(join(tmpdir(), 'waddle-'));
         try { const file = join(dir, 's.jpg'); const size = await hand(['look', file], signal); return { content: [{ type: 'text', text: size }, { type: 'image', data: readFileSync(file).toString('base64'), mimeType: 'image/jpeg' }], details: undefined }; }
         finally { rmSync(dir, { recursive: true, force: true }); }
       }

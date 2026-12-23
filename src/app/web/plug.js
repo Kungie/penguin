@@ -1,6 +1,6 @@
 // The panels that plugins bring. Each is a page in a box: no network, no storage, no way to the rest of the window.
 // It hears how the session stands, without names, and may offer words for the prompt. You send them.
-import { h } from './kit.js';
+import { h, own } from './kit.js';
 import { meta, on, S, tell } from './state.js';
 import { addWords } from './composer.js';
 
@@ -16,9 +16,9 @@ export function drawPlugins(put, _live, box) {
   const all = plugged(), p = all.find((x) => x.id === shown); box.classList.toggle('full', !!p);
   if (!p) {
     frame = null;
-    return put(h('h2', 'Plugins'), all.length ? all.map((x) => h('div.head', h('button.file.grow', { onclick: () => openPlug(x.id) }, h('span.grow.cut.ltr', x.name), h('small', x.of)))) : h('p.dim', 'No plugin with a panel is on'), h('div.btns', h('button.btn', { onclick: () => tell('page', 'plugins') }, 'All plugins')));
+    return put(h('h2', 'Plugins'), all.length ? all.map((x) => h('div.head', h('button.file.grow', { onclick: () => openPlug(x.id) }, h('span.grow.cut.ltr', own(x.name)), h('small', x.of)))) : h('p.dim', 'No plugin with a panel is on'), h('div.btns', h('button.btn', { onclick: () => tell('page', 'extensions') }, 'All plugins')));
   }
   if (frame?.dataset.id === p.id && frame.parentNode === box) return;
   frame = h('iframe.plug', { title: p.name, 'data-id': p.id, sandbox: 'allow-scripts', src: `/plugin/${p.id}`, onload: inform });
-  put(h('h2.crumb', h('button.link', { onclick() { shown = null; tell('panel-again'); } }, 'Plugins'), h('span.cut', p.name)), frame);
+  put(h('h2.crumb', h('button.link', { onclick() { shown = null; tell('panel-again'); } }, 'Plugins'), h('span.cut', own(p.name))), frame);
 }

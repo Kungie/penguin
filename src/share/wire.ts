@@ -1,4 +1,4 @@
-// The line between two Penguins: TLS with a key that only the invite holds. No server of ours, no certificate, no account.
+// The line between two Waddles: TLS with a key that only the invite holds. No server of ours, no certificate, no account.
 import { randomBytes } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import type { TLSSocket } from 'node:tls';
@@ -8,12 +8,12 @@ export type Role = 'viewer' | 'editor';
 export type Invite = { id: string; key: Buffer; port: number; hosts: string[] };
 
 export const newKey = () => ({ id: randomBytes(9).toString('base64url'), key: randomBytes(32) });
-export const encode = (i: Invite) => `penguin:${Buffer.from(JSON.stringify([1, i.id, i.key.toString('base64url'), i.port, i.hosts])).toString('base64url')}`;
+export const encode = (i: Invite) => `waddle:${Buffer.from(JSON.stringify([1, i.id, i.key.toString('base64url'), i.port, i.hosts])).toString('base64url')}`;
 export const goodPort = (p: unknown): p is number => Number.isInteger(p) && (p as number) > 0 && (p as number) < 65536;
 export const goodHosts = (h: unknown): h is string[] => Array.isArray(h) && h.length > 0 && h.length <= 12 && h.every((x) => typeof x === 'string' && /^[\w.:-]{1,80}$/.test(x));
 export function decode(code: string): Invite {
   try {
-    const [v, id, key, port, hosts] = JSON.parse(Buffer.from(code.trim().replace(/^penguin:/, ''), 'base64url').toString());
+    const [v, id, key, port, hosts] = JSON.parse(Buffer.from(code.trim().replace(/^(?:waddle|penguin):/, ''), 'base64url').toString());
     const raw = Buffer.from(key, 'base64url');
     if (v !== 1 || typeof id !== 'string' || raw.length !== 32 || !goodPort(port) || !goodHosts(hosts)) throw 0;
     return { id, key: raw, port, hosts };

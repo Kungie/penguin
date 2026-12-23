@@ -127,6 +127,8 @@ dt { color: var(--ink); }
 .cut.own { --x: 1101; --y: 42; --w: 339; --h: 400; }
 .cut.files { --x: 248; --y: 50; --w: 720; --h: 450; }
 .cut.found { --x: 410; --y: 101; --w: 620; --h: 387; }
+.cut.shelf { --x: 248; --y: 56; --w: 720; --h: 450; }
+.cut.day { --x: 464; --y: 56; --w: 768; --h: 480; }
 .cut.list-of { --x: 267; --y: 480; --w: 554; --h: 384; }
 .cut.masked { --x: 267; --y: 720; --w: 554; --h: 173; }
 
@@ -239,6 +241,7 @@ td + td { color: var(--dim); padding-right: 0; }
   .cut.two-up { --x: 844; --y: 0; --w: 596; --h: 420; }
   .work .list { margin-bottom: 32px; }
   .cut.files { --x: 260; --w: 520; --h: 380; }
+  .cut.shelf { --x: 260; --w: 520; --h: 380; }
   .cut.found { --x: 436; --y: 140; --w: 440; --h: 310; }
   .cut.list-of { --x: 272; --y: 494; --w: 432; --h: 250; }
   .cut.masked { --x: 272; --y: 734; --w: 432; --h: 125; }

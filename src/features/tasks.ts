@@ -47,7 +47,7 @@ export function tasks(pi: ExtensionAPI) {
   pi.registerTool({
     name: 'task',
     label: 'task',
-    description: 'Run a shell command in the background, for servers, watchers and long jobs. "start" returns an id at once; "read" gives the newest output; "stop" ends it. Background tasks end when Penguin closes.',
+    description: 'Run a shell command in the background, for servers, watchers and long jobs. "start" returns an id at once; "read" gives the newest output; "stop" ends it. Background tasks end when Waddle closes.',
     promptSnippet: 'Run, read and stop background commands',
     parameters: { type: 'object', properties: { action: { type: 'string', enum: ['start', 'read', 'stop'] }, command: { type: 'string', description: 'For start' }, id: { type: 'integer', description: 'For read and stop' } }, required: ['action'] } as any,
     async execute(_id, params: any, _signal, _update, ctx) {

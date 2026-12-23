@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 
-const root = mkdtempSync(join(tmpdir(), 'penguin-phone-')), bin = join(root, 'bin'), log = join(root, 'log');
+const root = mkdtempSync(join(tmpdir(), 'waddle-phone-')), bin = join(root, 'bin'), log = join(root, 'log');
 after(() => rmSync(root, { recursive: true, force: true }));
 mkdirSync(bin);
 const fake = (name: string, body: string) => { writeFileSync(join(bin, name), `#!${process.execPath}\nconst a = process.argv.slice(2), fs = require('fs'); fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify([${JSON.stringify(name)}, ...a]) + '\\n');\n${body}`); chmodSync(join(bin, name), 0o755); };
 fake('simctl', `if (a[0] === 'list') console.log(JSON.stringify({ devices: { 'com.apple.CoreSimulator.SimRuntime.iOS-27-0': [{ udid: 'AAAA', name: 'iPhone 18', state: 'Booted' }, { udid: 'BBBB', name: 'iPad', state: 'Shutdown' }], 'com.apple.CoreSimulator.SimRuntime.watchOS-13-0': [{ udid: 'CCCC', name: 'Watch', state: 'Booted' }] } })); if (a[0] === 'io') fs.writeFileSync(a.at(-1), 'jpeg');`);
 fake('idb', `if (a[0] === 'describe') console.log(JSON.stringify({ screen_dimensions: { width: 1200, height: 2400, density: 3, width_points: 400, height_points: 800 } })); if (a[1] === 'describe-all') console.log(JSON.stringify([{ type: 'Button', AXLabel: 'Sign in', frame: { x: 100, y: 380, width: 200, height: 40 } }]));`);
 fake('adb', `const s = a.join(' '); if (a[0] === 'devices') console.log('List of devices attached\\nemulator-5554  device product:sdk model:Pixel_9 transport_id:1\\nX1  unauthorized'); if (s.includes('wm size')) console.log('Physical size: 1000x2000'); if (s.includes('screencap')) process.stdout.write('png'); if (s.includes('uiautomator')) console.log('<hierarchy><node class="android.widget.Button" text="Pay &amp; go" content-desc="" bounds="[0,900][1000,1100]" /></hierarchy>');`);
-process.env.PATH = [bin, dirname(process.execPath)].join(delimiter); process.env.PENGUIN_HOME = join(root, 'home');
+process.env.PATH = [bin, dirname(process.execPath)].join(delimiter); process.env.WADDLE_HOME = join(root, 'home');
 
 const { act, look, phone, phones, read } = await import('../src/features/phones.ts');
 const { judge } = await import('../src/features/gate.ts');

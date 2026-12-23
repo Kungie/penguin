@@ -20,7 +20,7 @@ export function web(pi: ExtensionAPI) {
     async execute(_id, p: any, signal) {
       const url = new URL(p.url);
       if (!/^https?:$/.test(url.protocol)) throw new Error('Only http and https');
-      const res = await fetch(url, { redirect: 'manual', headers: { accept: 'text/html,text/plain,application/json;q=0.9', 'user-agent': 'penguin' }, signal: AbortSignal.any([AbortSignal.timeout(20_000), ...(signal ? [signal] : [])]) });
+      const res = await fetch(url, { redirect: 'manual', headers: { accept: 'text/html,text/plain,application/json;q=0.9', 'user-agent': 'waddle' }, signal: AbortSignal.any([AbortSignal.timeout(20_000), ...(signal ? [signal] : [])]) });
       const next = res.headers.get('location');
       // The user said yes to one host. Another host is another question.
       if (next && res.status >= 300 && res.status < 400) return { content: [{ type: 'text', text: `It moved to ${new URL(next, url).href}. Open that address if you need it.` }], details: undefined };

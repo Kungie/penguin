@@ -8,7 +8,7 @@ export const EVERY = ['once', 'hour', 'day', 'weekdays', 'week'] as const;
 export type Last = { at: number; session?: string; state: 'runs' | 'done' | 'failed' | 'missed'; text?: string };
 export type Task = { id: string; name: string; prompt: string; cwd: string; every: (typeof EVERY)[number]; at: string; day: number; date: string; mode: Mode; on: boolean; late: boolean; next: number; last?: Last };
 const FILE = join(HOME, 'schedule.json');
-/** A run that starts later than this was missed: Penguin was closed or the Mac slept. */
+/** A run that starts later than this was missed: Waddle was closed or the Mac slept. */
 const LATE = 5 * 60e3;
 
 /** The first time after `from` at which a task is due, or 0. */
@@ -41,8 +41,8 @@ export class Schedule {
   constructor(run: (t: Task, opened: (session: string) => void) => Promise<void>, tell: () => void) {
     this.#run = run; this.#tell = tell;
     try { const l = JSON.parse(readFileSync(FILE, 'utf8')); if (Array.isArray(l)) this.#list = l; } catch { /* none yet */ }
-    // What was running when Penguin closed did not finish.
-    for (const t of this.#list) if (t.last?.state === 'runs') t.last = { ...t.last, state: 'failed', text: 'Penguin was closed' };
+    // What was running when Waddle closed did not finish.
+    for (const t of this.#list) if (t.last?.state === 'runs') t.last = { ...t.last, state: 'failed', text: 'Waddle was closed' };
     this.#clock = setInterval(() => this.check(), 15_000); this.#clock.unref();
     setTimeout(() => this.check(), 3000).unref();
   }

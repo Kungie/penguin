@@ -1,4 +1,4 @@
-// The way in for `penguin do …`: a second key that opens a few calls and no more.
+// The way in for `waddle do …`: a second key that opens a few calls and no more.
 // It cannot answer a question, change a mode or a setting, sign in or read files. Sessions it starts ask before they act.
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ const FILE = join(HOME, 'door.json'), BIN = join(HOME, 'bin');
 /** So many sessions started from outside may work at one time. An agent that starts agents stops here. */
 const MOST = 6;
 
-/** Everything Penguin starts finds the command. */
+/** Everything Waddle starts finds the command. */
 export function onPath() { const p = process.env.PATH ?? ''; if (!p.split(delimiter).includes(BIN)) process.env.PATH = BIN + delimiter + p; }
 
 type Inside = {
@@ -25,12 +25,12 @@ export class Door {
   #token = randomBytes(24).toString('base64url'); #in: Inside; #made = new Set<string>();
   constructor(inside: Inside) { this.#in = inside; }
 
-  /** Written only while Penguin runs, readable only by you. */
+  /** Written only while Waddle runs, readable only by you. */
   opened(url: string) {
     mkdirSync(BIN, { recursive: true, mode: 0o700 });
     writeFileSync(FILE, JSON.stringify({ url, token: this.#token }), { mode: 0o600 });
     const q = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
-    writeFileSync(join(BIN, 'penguin'), `#!/bin/sh\nexec ${q(process.execPath)} ${q(fileURLToPath(new URL('../../bin/penguin.mjs', import.meta.url)))} "$@"\n`, { mode: 0o755 });
+    writeFileSync(join(BIN, 'waddle'), `#!/bin/sh\nexec ${q(process.execPath)} ${q(fileURLToPath(new URL('../../bin/waddle.mjs', import.meta.url)))} "$@"\n`, { mode: 0o755 });
     onPath(); state.door = true;
   }
   close() { state.door = false; try { if (JSON.parse(readFileSync(FILE, 'utf8')).token === this.#token) rmSync(FILE); } catch {} }
@@ -43,7 +43,7 @@ export class Door {
     if (named.length !== 1) throw new Error(named.length ? 'More than one session is called that. Use its id' : 'No session is called that');
     return named[0]!.id;
   }
-  #state(r?: Room) { const m = r?.meta(); return !m ? 'rests' : m.ask ? 'asks' : m.busy ? 'works' : m.failed ? 'failed' : 'rests'; }
+  #state(r?: Room) { const m = r?.meta(); return !m ? 'rests' : m.ask || m.hand ? 'asks' : m.busy ? 'works' : m.failed ? 'failed' : 'rests'; }
   #said(r: Room, count = 1) { return [...r.items.values()].filter((i) => i.kind === 'text' || i.kind === 'you' || (i.kind === 'note' && i.tone === 'error')).slice(-count).map((i: any) => ({ who: i.kind === 'you' ? i.who ?? 'you' : 'agent', text: i.text })); }
   async #tell(r: Room, text: unknown) {
     const words = String(text ?? '').trim(); if (!words) throw new Error('Say what it should do');

@@ -19,7 +19,7 @@ export function tree(dir: string) {
 /** What the preview shows. Only the window asks for this, never an agent. */
 export function peek(path: string) {
   const real = realpathSync(path), s = statSync(real), type = extname(real).toLowerCase(), about = { path, size: s.size };
-  if (own(real) && !inside(real, realpathSync(HOME) + '/attached')) throw new Error("Penguin's own folder is not shown here");
+  if (own(real) && !inside(real, realpathSync(HOME) + '/attached')) throw new Error("Waddle's own folder is not shown here");
   if (!s.isFile()) throw new Error('That is not a file');
   if (PICTURE[type]) return s.size > 12e6 ? { ...about, kind: 'big' } : { ...about, kind: 'picture', type: PICTURE[type], data: readFileSync(real).toString('base64') };
   if (type === '.pdf') return s.size > 24e6 ? { ...about, kind: 'big' } : { ...about, kind: 'pdf', data: readFileSync(real).toString('base64') };

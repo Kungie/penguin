@@ -17,6 +17,8 @@ const changed = () => {
   timer.unref();
 };
 
+export const clearLimits = () => { known = {}; changed(); };
+
 const span = (min: number) => (min >= 10_080 ? '7 days' : min >= 1440 ? `${Math.round(min / 1440)} days` : min >= 60 ? `${Math.round(min / 60)} hours` : `${min} min`);
 /** "1h2m3s", "250ms" or a number of seconds. */
 const wait = (v: string) => { const n = Number(v); if (v && Number.isFinite(n)) return n * 1000; let ms = 0; for (const [, x, u] of v.matchAll(/([\d.]+)(ms|h|m|s)/g)) ms += Number(x) * { ms: 1, s: 1e3, m: 6e4, h: 36e5 }[u as 'ms']; return ms; };

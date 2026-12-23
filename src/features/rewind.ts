@@ -1,5 +1,5 @@
 // /rewind: every message you send is a checkpoint of the files and the chat.
-// Files are kept in a git repository of Penguin's own, next to your project's git and never in it.
+// Files are kept in a git repository of Waddle's own, next to your project's git and never in it.
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -37,7 +37,7 @@ export class Checkpoints {
       mkdirSync(this.#dir, { recursive: true, mode: 0o700 });
       await this.#git(['init', '-q']);
       mkdirSync(join(this.#dir, 'info'), { recursive: true });
-      writeFileSync(join(this.#dir, 'info', 'exclude'), 'node_modules/\n.venv/\n.DS_Store\n.penguin/\n');
+      writeFileSync(join(this.#dir, 'info', 'exclude'), 'node_modules/\n.venv/\n.DS_Store\n.waddle/\n.penguin/\n');
     }
     await this.#git(['add', '-A', '--ignore-errors', '.']);
     const tree = (await this.#git(['write-tree'])).trim();

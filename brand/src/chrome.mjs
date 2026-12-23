@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const BIN = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 export async function chrome() {
-  const dir = mkdtempSync(join(tmpdir(), 'penguin-'));
+  const dir = mkdtempSync(join(tmpdir(), 'waddle-'));
   const p = spawn(BIN, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--hide-scrollbars', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const url = await new Promise((ok) => { let s = ''; p.stderr.on('data', (d) => { s += d; const m = s.match(/ws:\/\/\S+/); if (m) ok(m[0]); }); });
   const ws = new WebSocket(url); await new Promise((ok) => ws.addEventListener('open', ok));

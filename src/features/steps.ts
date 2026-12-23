@@ -16,8 +16,8 @@ export function steps(pi: ExtensionAPI) {
   pi.on('session_tree', (_e, ctx) => load(ctx));
   pi.registerTool({
     name: 'steps', label: 'steps',
-    description: 'Keep the list of steps for this task, so the user can follow it. Send the whole list each time. Use it for work of three steps or more, and update it as each step starts and ends.',
-    promptSnippet: 'Show the user the steps of a longer task',
+    description: 'Your to-do list for this task, which the user follows on screen. Use it for work of three steps or more, and when the user gives several things to do: write the list before you start, one step per thing. Send the whole list each time. Exactly one step is now while you work. Mark a step done as soon as it is really done, not later and not several at once, and never while a test fails or a part is missing. Add what you find on the way, take out what no longer applies. Not for a question or a single small change.',
+    promptSnippet: 'Keep the to-do list of a longer task, on screen for the user',
     parameters: { type: 'object', properties: { steps: { type: 'array', maxItems: 20, items: { type: 'object', properties: { text: { type: 'string', description: 'At most six words' }, state: { type: 'string', enum: ['todo', 'now', 'done'] } }, required: ['text', 'state'] } } }, required: ['steps'] } as any,
     async execute(_id, p: any, _s, _u, ctx) {
       const list: Step[] = p.steps.map((s: any) => ({ text: String(s.text).slice(0, 80), state: ['todo', 'now', 'done'].includes(s.state) ? s.state : 'todo' }));

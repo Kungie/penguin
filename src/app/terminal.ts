@@ -1,5 +1,5 @@
 // Terminals of your own, next to the agent. The system's `script` makes the pseudo-terminal, so no native module is needed.
-// What happens here is yours: no model sees it unless you put it in a message, and then the guard reads it first.
+// The agent of a session can open, read and type in the terminals of its folder, see features/desk.ts. The guard reads what it gets.
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -13,10 +13,10 @@ type Live = Term & { child: ChildProcess; tty: string; cols: number; rows: numbe
 const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 const size = (n: unknown, low: number, high: number) => Math.min(high, Math.max(low, Math.round(Number(n)) || low));
 
-/** What a shell gets: your own environment, without what belongs to Penguin. */
+/** What a shell gets: your own environment, without what belongs to Waddle. */
 function surroundings() {
-  const env: NodeJS.ProcessEnv = { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'penguin' };
-  for (const k of Object.keys(env)) if ((k.startsWith('PENGUIN_') && k !== 'PENGUIN_HOME') || k === 'NODE_OPTIONS') delete env[k];
+  const env: NodeJS.ProcessEnv = { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'waddle' };
+  for (const k of Object.keys(env)) if ((k.startsWith('WADDLE_') && k !== 'WADDLE_HOME') || k === 'NODE_OPTIONS') delete env[k];
   if (!env.LANG && !env.LC_ALL) env.LANG = 'en_US.UTF-8';
   return env;
 }
@@ -24,9 +24,19 @@ function surroundings() {
 export class Terminals {
   private all = new Map<string, Live>();
   private tell: (event: object) => void;
+  private over = new Map<string, ((r: { code?: number; text: string }) => void)[]>();
   constructor(tell: (event: object) => void) { this.tell = tell; }
 
   list(): Term[] { return [...this.all.values()].map(({ id, name, cwd, run, code }) => ({ id, name, cwd, run, code })); }
+  /** Settles when the terminal is done or closed. */
+  ended(id: string) { const t = this.need(id); return new Promise<{ code?: number; text: string }>((ok) => { if (t.code !== undefined) ok({ code: t.code, text: t.past }); else this.over.set(id, [...(this.over.get(id) ?? []), ok]); }); }
+  private done(t: Live) { const list = this.over.get(t.id); this.over.delete(t.id); list?.forEach((f) => f({ code: t.code, text: t.past })); }
+  /** What it shows once it is done, quiet for a moment, or `wait` is over. */
+  async said(id: string, wait: number, signal?: AbortSignal) {
+    const from = Date.now(), t = this.need(id), quiet = Math.max(1500, wait / 4); let n = t.n, since = from;
+    while (t.code === undefined && Date.now() - from < wait && !signal?.aborted) { await new Promise((ok) => setTimeout(ok, 120)); if (!this.all.has(id)) break; if (t.n !== n) { n = t.n; since = Date.now(); } else if (n && Date.now() - since > quiet) break; }
+    return { code: t.code, text: t.past };
+  }
   private changed() { this.tell({ type: 'terms', terms: this.list() }); }
   private need(id: unknown) { const t = this.all.get(String(id)); if (!t) throw new Error('That terminal is closed'); return t; }
 
@@ -57,12 +67,13 @@ export class Terminals {
       timer ??= setTimeout(flush, 8);
     });
     child.stdin!.on('error', () => {});
-    child.on('error', () => { t.code = 1; this.changed(); });
+    child.on('error', () => { t.code = 1; this.done(t); this.changed(); });
     child.on('close', () => {
       clearTimeout(timer); while (t.wait) flush(); clearTimeout(timer);
       if (this.all.get(t.id) !== t) return;
       // A shell you left is gone; a command stays, so you can read what it said.
       if (run) t.code = end; else this.all.delete(t.id);
+      this.done(t);
       this.changed();
     });
     this.changed();
@@ -79,8 +90,8 @@ export class Terminals {
   private fit(t: Live) { execFile('stty', [MAC ? '-f' : '-F', t.tty, 'rows', String(t.rows), 'cols', String(t.cols)], () => {}); }
 
   private end(t: Live) { try { process.kill(-t.child.pid!, 'SIGHUP'); } catch { /* gone */ } }
-  shut(id: unknown) { const t = this.need(id); this.all.delete(t.id); this.end(t); this.changed(); }
-  close() { for (const t of this.all.values()) this.end(t); this.all.clear(); }
+  shut(id: unknown) { const t = this.need(id); this.all.delete(t.id); this.end(t); this.done(t); this.changed(); }
+  close() { for (const t of this.all.values()) { this.end(t); this.done(t); } this.all.clear(); }
 }
 
 /** What a project says can be run: the scripts of package.json and the targets of a Makefile. */

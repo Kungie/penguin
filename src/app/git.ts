@@ -11,7 +11,7 @@ const topOf = (cwd: string) => git(cwd, ['rev-parse', '--show-toplevel']).catch(
 
 /** Keys in what a commit would add. Read from a copy of the index, so what you staged stays as it was. */
 async function keysIn(top: string) {
-  const dir = mkdtempSync(join(tmpdir(), 'penguin-index-')), index = join(dir, 'index');
+  const dir = mkdtempSync(join(tmpdir(), 'waddle-index-')), index = join(dir, 'index');
   try {
     const real = await git(top, ['rev-parse', '--path-format=absolute', '--git-path', 'index']); if (existsSync(real)) copyFileSync(real, index);
     const env = { GIT_INDEX_FILE: index }; await git(top, ['add', '-A'], 60_000, env);
@@ -50,10 +50,10 @@ const store = (t: Record<string, Tree>) => writeFileSync(FILE, JSON.stringify(t,
 export async function plant(cwd: string): Promise<string> {
   const parent = trees()[cwd]?.parent ?? cwd, top = await topOf(parent);
   await git(top, ['rev-parse', '--verify', 'HEAD']).catch(() => { throw new Error('This project needs a first commit'); });
-  // Next to Penguin's own folder and not inside it: that one is closed to tools.
+  // Next to Waddle's own folder and not inside it: that one is closed to tools.
   const home = join(dirname(HOME), '.trees', basename(top)); mkdirSync(home, { recursive: true, mode: 0o700 });
-  let n = 1; while (existsSync(join(home, String(n))) || await git(top, ['rev-parse', '--verify', '--quiet', `refs/heads/penguin/${n}`]).then(() => true, () => false)) n++;
-  const root = join(realpathSync(home), String(n)), branch = `penguin/${n}`;
+  let n = 1; while (existsSync(join(home, String(n))) || await git(top, ['rev-parse', '--verify', '--quiet', `refs/heads/waddle/${n}`]).then(() => true, () => false)) n++;
+  const root = join(realpathSync(home), String(n)), branch = `waddle/${n}`;
   await git(top, ['worktree', 'add', '-b', branch, root, 'HEAD'], 120_000);
   const inside = join(root, relative(realpathSync(top), realpathSync(parent))), at = existsSync(inside) ? inside : root;
   store({ ...trees(), [at]: { parent, branch, root } }); return at;

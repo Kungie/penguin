@@ -1,14 +1,14 @@
-// What the whole of Penguin shares: the privacy level, each session's mode and where data is kept.
+// What the whole of Waddle shares: the privacy level, each session's mode and where data is kept.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { HOME } from './home.ts';
 
 export const LEVELS = ['Cloud', 'Mask', 'Local'] as const;
 export type Level = (typeof LEVELS)[number];
 export const MODES = ['ask', 'auto', 'plan'] as const;
 export type Mode = (typeof MODES)[number];
 
-export const HOME = process.env.PENGUIN_HOME || join(homedir(), '.penguin');
+export { HOME };
 const FILE = join(HOME, 'state.json');
 
 function savedLevel(): Level {
@@ -17,7 +17,7 @@ function savedLevel(): Level {
 }
 
 export const state = {
-  /** The window is open and `penguin do …` works. */
+  /** The window is open and `waddle do …` works. */
   door: false,
   level: savedLevel(),
   setLevel(level: Level) {

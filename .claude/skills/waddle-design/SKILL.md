@@ -1,6 +1,6 @@
 ---
-name: penguin-design
-description: Use when building, changing or reviewing anything a Penguin user sees - terminal UI, commands, lists, prompts, messages, desktop screens, brand pages, screenshots, icons or interface text. Holds the Arch design language that every feature must follow.
+name: waddle-design
+description: Use when building, changing or reviewing anything a Waddle user sees - terminal UI, commands, lists, prompts, messages, desktop screens, brand pages, screenshots, icons or interface text. Holds the Arch design language that every feature must follow.
 ---
 
 # Arch design language

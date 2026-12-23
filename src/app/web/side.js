@@ -3,16 +3,21 @@ import { drawFiles } from './files.js';
 import { drawTerminal } from './term.js';
 import { drawPhone } from './phone.js';
 import { drawPlugins, plugged } from './plug.js';
-import { ago, base, bytes, call, cap, clock, count, familyTone, fill, h, isMac, line, money, native, raw, SIGNAL, sq, until } from './kit.js';
+import { ago, base, bytes, call, cap, clock, count, familyTone, fill, h, isMac, line, money, native, raw, sq, until, own, spoken, t } from './kit.js';
 import { meta, ofProject, on, room, S, tell } from './state.js';
 import { addPic, focus, notice, rewind, say, setDraft } from './composer.js';
+import { callFriends } from './friends.js';
+import { badge, mine, myBadge } from './ranks.js';
 import { icon, SPECIES, speciesOf } from './species.js';
 import { link } from './text.js';
 import { leftOver, marks, review, sendMarks } from './review.js';
 
 let opening = false;
-export const PANELS = { mine: 'Overview', context: 'Context', changes: 'Changes', files: 'Files', terminal: 'Terminal', browser: 'Browser', phone: 'Phone', github: 'GitHub', notes: 'Notes', usage: 'Usage', people: 'People and agents', local: 'This machine', ledger: 'Ledger', plugins: 'Plugins' };
+export const PANELS = { mine: 'Overview', context: 'Context', changes: 'Changes', files: 'Files', terminal: 'Terminal', browser: 'Browser', phone: 'Phone', github: 'GitHub', usage: 'Usage', people: 'People and agents', local: 'This machine', plugins: 'Plugins' };
 const tabs = h('div.tabs', { role: 'tablist' }, Object.entries(PANELS).map(([id, name]) => h('button.tool', { role: 'tab', title: name, 'aria-label': name, 'data-panel': id, onclick: () => tell('panel', id) }, line(id))));
+/** How full the context may get before older turns become a note. */
+const LIMITS = [['50', '50%'], ['60', '60%'], ['70', '70%'], ['80', '80%'], ['90', '90%'], ['off', 'Never']];
+const autoRow = () => !room()?.visit && h('div.kv', h('span.dim', 'Compact on its own at'), select(LIMITS, S.settings['huddle.auto'] ?? '90', (value) => { S.settings['huddle.auto'] = value; call('set', { key: 'huddle.auto', value }).catch(say); }));
 /** The line between two columns. Drag it, use the arrow keys, or double-click for the usual width. `way` is 1 where dragging right makes the column wider. */
 export function divider(name, way, now, set, usual) {
   const done = () => { document.documentElement.classList.remove('drags'); el.classList.remove('held'); void keepLayout(); refresh(); };
@@ -23,7 +28,7 @@ export function divider(name, way, now, set, usual) {
   }, onkeydown(e) { const to = { ArrowLeft: -16, ArrowRight: 16 }[e.key]; if (!to) return; e.preventDefault(); e.stopPropagation(); set(now() + way * to); placeWeb(); done(); }, ondblclick() { set(usual); placeWeb(); done(); } });
   return el;
 }
-export const wide = (to = S.width) => { S.width = Math.round(Math.max(300, Math.min(560, innerWidth - 700, to))); document.documentElement.style.setProperty('--wide', `${S.width}px`); };
+export const wide = (to = S.width) => { S.width = Math.round(Math.max(160, Math.min(innerWidth, to))); document.documentElement.style.setProperty('--wide', `${S.width}px`); };
 export const keepLayout = () => call('layout', { mine: S.mine, width: S.width, left: S.left, near: S.near, shut: S.shut }).catch(say);
 const edge = divider('Right side', -1, () => S.width, wide, 340);
 export const side = h('div.right', edge, tabs);
@@ -79,7 +84,7 @@ export function limitsView(all) {
   const out = list.map((l) => {
     const tone = familyTone(l.family), some = l.windows.length || l.budget;
     if (!some && !all) return null;
-    return h('div.account', h('div.kv', sq(tone), h('span.cut', l.name), h('span.dim', l.rest ? `rests for ${until(l.rest)}` : '')), l.windows.map((w) => bar(w.name, w.used, w.reset, tone)), l.budget && bar(`Your own limit, ${count(l.budget.limit)}`, l.budget.used, 0, tone), !some && h('p.dim', { style: 'font-size:.93em' }, l.family === 'gemini' ? 'Does not say how much is used. Set a limit of your own' : 'Known after the first answer'));
+    return h('div.account', h('div.kv', sq(tone), h('span.cut', own(l.name)), h('span.dim', l.rest ? `rests for ${until(l.rest)}` : '')), l.windows.map((w) => bar(w.name, w.used, w.reset, tone)), l.budget && bar(`Your own limit, ${count(l.budget.limit)}`, l.budget.used, 0, tone), !some && h('p.dim', { style: 'font-size:.93em' }, l.family === 'gemini' ? 'Does not say how much is used. Set a limit of your own' : 'Known after the first answer'));
   }).filter(Boolean);
   return out.length ? h('div', out) : h('p.dim', 'Known after the first answer');
 }
@@ -90,21 +95,19 @@ const held = new Map();
 /** What a widget has asked the server, for ten seconds or until something happened. */
 const ask = async (name, args = {}) => { const key = `${name} ${JSON.stringify(args)}`, old = held.get(key); if (old && Date.now() - old.at < 10e3) return old.data; const data = await call(name, args); held.set(key, { at: Date.now(), data }); return data; };
 const hosted = () => !meta() || !!room().visit;
-const WIDGETS = {
+export const WIDGETS = {
   steps: ['Steps', 'context', () => { const s = meta()?.steps ?? []; return s.length ? [h('div.kv', { style: 'padding-top:0' }, h('span.dim', `${s.filter((x) => x.state === 'done').length} of ${s.length}`)), h('div.track.full', s.map((x) => h(`i${x.state === 'todo' ? '' : `.${x.state}`}`))), stepsOf(s)] : h('p.dim', 'None yet'); }],
-  context: ['Context', 'context', () => { const c = meta()?.context; if (!c) return h('p.dim', 'No session'); const used = Math.max(c.used, c.rings.reduce((n, r) => n + r.tokens, 0)); return [h('div.meter', share(c.rings, c.size)), h('div.kv', h('span.dim', `${count(used)} of ${count(c.size)}`), h('span', `${c.percent}%`))]; }],
+  context: ['Context', 'context', () => { const c = meta()?.context; if (!c) return h('p.dim', 'No session'); const used = Math.max(c.used, c.rings.reduce((n, r) => n + r.tokens, 0)); return [h('div.meter', share(c.rings, c.size)), h('div.kv', h('span.dim', `${count(used)} of ${count(c.size)}`), h('span', `${c.percent}%`)), autoRow()]; }],
   limits: ['Limits', 'usage', () => limitsView()],
   usage: ['Usage', 'usage', async () => { const u = await ask('usage', { days: 7 }), tokens = S.settings['usage.unit'] === 'tokens', v = (k) => (tokens ? count(u.tokens[k]) : money(u[k])); return [h('div.kv', h('span.dim', 'Today'), h('span', v('today'))), h('div.kv', h('span.dim', '7 days'), h('span', v('week')))]; }],
   changes: ['Changes', 'changes', async () => { const c = hosted() ? null : await ask('changes', { room: S.current }); return !c ? h('p.dim', 'No git repository') : !c.files.length ? h('p.dim', 'Nothing changed') : [c.files.slice(0, 5).map((f) => h('div.file', { title: f.file }, h('span.cut.grow', h('bdi', base(f.file))), h('small', f.state === 'changed' ? `+${f.plus} −${f.minus}` : f.state))), c.files.length > 5 && h('p.dim', `${c.files.length - 5} more`)]; }],
-  agents: ['Agents', 'people', () => { const on = meta()?.agents?.filter((a) => a.state === 'works') ?? []; return on.length ? on.map((a) => worker(a)) : h('div.flock', Object.entries(SPECIES).map(([id, s]) => h('button', { title: `${s.name}  ${s.does}`, disabled: hosted() || S.settings[`agent.${id}`] === 'off', onclick: () => setDraft(`${s.name}: `) }, raw(icon(id, 26)), h('span', s.name)))); }],
-  people: ['People', 'people', () => { const all = room()?.visit?.people ?? meta()?.people ?? []; return all.length ? all.map((p) => h('div.kv', raw(icon(p.bird, 20, p.tone ?? 'ink')), h('span.cut', p.name || 'Invited'), h('span.dim', p.typing ? 'typing' : p.here ? cap(p.role) : 'not here'))) : h('p.dim', 'Only you'); }],
-  notes: ['Notes', 'notes', async () => { const l = hosted() ? [] : await ask('notes', { room: S.current }); return l.length ? l.slice(0, 4).map((n) => h('div.kv', h('span.cut', n.title ?? n.file), h('span.dim', ago(n.at)))) : h('p.dim', 'None yet'); }],
-  schedule: ['Scheduled', null, () => { const l = S.tasks.filter((t) => t.on && t.next).sort((a, b) => a.next - b.next); return l.length ? l.slice(0, 4).map((t) => h('div.kv', h('span.cut', t.name), h('span.dim', `in ${until(t.next)}`))) : h('p.dim', 'Nothing planned'); }],
+  agents: ['Agents', 'people', () => { const on = meta()?.agents?.filter((a) => a.state === 'works') ?? []; return on.length ? on.map((a) => worker(a)) : h('div.flock', Object.entries(SPECIES).map(([id, s]) => h('button', { title: `${s.name}  ${s.does}`, disabled: hosted() || !S.settings[`agent.${id}`], onclick: () => setDraft(`${s.name}: `) }, hosted() ? raw(icon(id, 26)) : myBadge(id, 26), h('span', s.name)))); }],
+  people: ['People', 'people', () => { const all = room()?.visit?.people ?? meta()?.people ?? []; return all.length ? all.map((p) => h('div.kv', raw(icon(p.bird, 20, p.tone ?? 'ink')), h('span.cut', p.name ? own(p.name) : 'Invited'), h('span.dim', p.typing ? 'typing' : p.here ? cap(p.role) : 'not here'))) : h('p.dim', 'Only you'); }],
+  schedule: ['Scheduled', null, () => { const l = S.tasks.filter((t) => t.on && t.next).sort((a, b) => a.next - b.next); return l.length ? l.slice(0, 4).map((t) => h('div.kv', h('span.cut', own(t.name)), h('span.dim', `in ${until(t.next)}`))) : h('p.dim', 'Nothing planned'); }],
   local: ['This machine', 'local', async () => { const { machine: x } = await ask('watch'), used = x.free === null ? null : x.total - x.free; return [used !== null && [h('div.meter', h('i', { c: used / x.total > 0.9 ? 'rose' : 'dim', style: `width:${used / x.total * 100}%` })), h('div.kv', h('span.dim', 'Memory'), h('span', `${bytes(used)} of ${bytes(x.total)}`))], h('div.kv', h('span.dim', 'Processor'), h('span', `${Math.round(x.load * 100)}%`))]; }],
-  ledger: ['Ledger', 'ledger', async () => { const l = await ask('ledger'); return l.length ? l.slice(0, 4).map((e) => h('div.kv', sq(SIGNAL[e.level]), h('span.cut', e.model), h('span.dim', ago(e.at)))) : h('p.dim', 'Nothing has left this machine'); }],
 };
-const stepsOf = (s) => s.map((x) => h('div.step', sq(x.state === 'todo' ? 'line' : x.state === 'now' ? 'mask' : 'ink'), h(`span${x.state === 'now' ? '' : '.dim'}`, x.text)));
-const worker = (a) => h('div.agent.run', { style: `--c:var(--${speciesOf(a.bird).tone})` }, raw(icon(a.bird, 26)), h('div.grow', h('div.cut', speciesOf(a.bird).name, h('span.dim', `  ${clock(Date.now() - a.at)}`)), h('div.now.cut', a.now)));
+const stepsOf = (s) => s.map((x) => h('div.step', sq(x.state === 'todo' ? 'line' : x.state === 'now' ? 'mask' : 'ink'), h(`span${x.state === 'now' ? '' : '.dim'}`, own(x.text))));
+const worker = (a) => h('div.agent.run', { style: `--c:var(--${speciesOf(a.bird).tone})` }, badge(a.bird, 26, { level: a.level }), h('div.grow', h('div.cut', speciesOf(a.bird).name, h('span.dim', `  ${clock(Date.now() - a.at)}`)), h('div.now.cut', own(a.now))));
 
 const draw = {
   async mine(put, live) {
@@ -123,8 +126,8 @@ const draw = {
       view === 'bar' ? h('div.meter.big', share(c.rings, c.size)) : arches(c.rings, c.size),
       c.rings.filter((r) => r.tokens || r.id !== 'far').map((r) => kv(RINGS.find(([id]) => id === r.id)[1], r.name, r.detail, count(r.tokens))),
       kv('line', 'Free', '', c.size ? count(Math.max(0, c.size - used)) : ''),
-      h('div.thin'), h('div.kv.dim', h('span', 'In use'), h('span', `${count(used)} of ${count(c.size)}`)),
-      !room().visit && h('div.btns', h('button.btn', { disabled: m.busy, onclick: () => call('compact', { room: m.id }).catch(say) }, 'Fold older turns'), h('button.btn', { disabled: m.busy, onclick: rewind }, 'Go back')),
+      h('div.thin'), h('div.kv.dim', h('span', 'In use'), h('span', `${count(used)} of ${count(c.size)}`)), autoRow(),
+      !room().visit && h('div.btns', h('button.btn', { disabled: m.busy, onclick: () => call('compact', { room: m.id }).catch(say) }, 'Compact'), h('button.btn', { disabled: m.busy, onclick: rewind }, 'Go back')),
     );
   },
 
@@ -143,7 +146,7 @@ const draw = {
       for (const b of rest) b.disabled = false;
     };
     // With comments waiting, sending them is the one thing to do here.
-    const tally = () => { const n = marks(r).length; go.hidden = !n; for (const b of rest) b.hidden = n > 0; message.hidden = n > 0 || !c.files.length; go.textContent = n === 1 ? 'Send 1 comment' : `Send ${n} comments`; bar.classList.toggle('stuck', n > 0); };
+    const tally = () => { const n = marks(r).length; go.hidden = !n; for (const b of rest) b.hidden = n > 0; message.hidden = n > 0 || !c.files.length; go.textContent = t(n === 1 ? 'Send 1 comment' : `Send ${n} comments`); bar.classList.toggle('stuck', n > 0); };
     // Files that changed while a comment was open are read again once it closes.
     const told = (why) => { tally(); if (S.panel === 'changes' && (why === 'sent' || (why && late && !side.querySelector('textarea')))) refresh(); };
     const lines = async (f) => review(await call('diff', { room: m.id, file: f.file }).catch((e) => e.message), f.file, r, told);
@@ -176,53 +179,37 @@ const draw = {
     put(h('h2', 'GitHub'), h('p.dim', 'Loading'));
     let g; try { g = await call('pulls', { room: S.current }); } catch (e) { return put(nothing('GitHub', /not installed/.test(e.message) ? 'The gh command is not installed' : /auth|log ?in/i.test(e.message) ? 'Sign in with gh auth login in a terminal' : 'This folder has no GitHub repository')); }
     if (!live()) return;
-    const row = (p, state, tone, next) => h('div', { style: 'padding:7px 0' }, h('div.cut', link(p.url, p.title)), h('div.dim', { style: 'display:flex;gap:8px;align-items:center;font-size:.93em' }, tone && sq(tone), h('span.cut.grow', state), next));
+    const row = (p, state, tone, next) => h('div', { style: 'padding:7px 0' }, h('div.cut', link(p.url, own(p.title))), h('div.dim', { style: 'display:flex;gap:8px;align-items:center;font-size:.93em' }, tone && sq(tone), h('span.cut.grow', state), next));
     const act = (words, text) => h('button.link', { onclick: () => setDraft(text) }, words);
     if (opening) {
       const title = h('input.field', { value: await call('subject', { room: S.current }), placeholder: 'Title', 'aria-label': 'Title' }), body = h('textarea.note.short', { placeholder: 'What it does', 'aria-label': 'What it does', style: 'margin-top:8px' }), back = () => { opening = false; refresh(); };
       const send = h('button.btn.go', { async onclick() { send.disabled = true; try { const url = await call('pull', { room: S.current, title: title.value, body: body.value }); notice(`Opened ${url.split('/').slice(-1)[0] ? `#${url.split('/').at(-1)}` : ''}`, 'local'); back(); } catch (e) { say(e); send.disabled = false; } } }, 'Push and open');
       if (!live()) return; return put(h('h2.crumb', h('button.link', { onclick: back }, 'GitHub'), h('span', 'New pull request')), title, body, h('div.btns', send, h('button.btn', { onclick() { opening = false; setDraft('Open a pull request for this branch.'); refresh(); } }, 'Let the agent')));
     }
-    put(h('h2', 'GitHub'), h('p', link(g.repo.url, g.repo.nameWithOwner)),
+    put(h('h2', 'GitHub'), h('p', link(g.repo.url, own(g.repo.nameWithOwner))),
       h('p.dim', 'Pull requests'), g.pulls.length ? g.pulls.map((p) => row(p, `#${p.number}  ${p.branch}  ${[p.state, p.checks && `checks ${p.checks}`].filter(Boolean).join(', ')}`, { failed: 'rose', passed: 'local', running: 'mask' }[p.checks], p.checks === 'failed' && act('Fix', `The checks of pull request #${p.number} failed. Read them with gh pr checks ${p.number} and gh run view --log-failed, then fix the cause.`))) : h('p', 'None open'),
       h('div.gap'), h('p.dim', 'Issues'), g.issues.length ? g.issues.map((p) => row(p, `#${p.number}  ${ago(p.updatedAt ? +new Date(p.updatedAt) : Date.now())}`, null, act('Start', `Work on issue #${p.number}. Read it with gh issue view ${p.number} --comments first.`))) : h('p', 'None open'),
       h('div.btns', h('button.btn', { onclick() { opening = true; refresh(); } }, 'New pull request')));
-  },
-
-  async notes(put, live) {
-    if (!meta() || room().visit) return put(nothing('Notes', 'The files are on the host\'s machine'));
-    const list = await call('notes', { room: S.current }); if (!live()) return;
-    const edit = async (title, file) => {
-      const old = file ? await call('note', { room: S.current, file }) : '';
-      const name = h('input.field', { value: title, placeholder: 'Title', 'aria-label': 'Title' }), body = h('textarea.note', { value: old, 'aria-label': 'Note', style: 'margin-top:8px' });
-      if (file) name.readOnly = true;
-      put(h('h2', h('button.link', { onclick: () => showSide(true) }, 'Notes')), name, body, h('div.btns', h('button.btn.go', { async onclick() { try { await call('saveNote', { room: S.current, title: name.value, text: body.value }); showSide(true); } catch (e) { say(e); } } }, 'Save'), h('button.btn', { onclick: () => showSide(true) }, 'Cancel')));
-      (file ? body : name).focus();
-    };
-    const core = list.find((n) => n.file === 'core.md'), rest = list.filter((n) => n !== core);
-    put(h('h2', 'Notes'),
-      h('button.kv.click', { style: 'width:100%', onclick: () => edit('core', core?.file) }, sq('mask'), h('span.cut', 'core', h('span.dim', '  always sent')), h('span.dim', core ? ago(core.at) : 'empty')),
-      rest.map((n) => h('button.kv.click', { style: 'width:100%', onclick: () => edit(n.title, n.file) }, h('span.cut', n.title), h('span.dim', ago(n.at)))),
-      h('div.btns', h('button.btn', { onclick: () => edit('') }, 'New note')), h('div.gap'), h('p.dim', 'Markdown in .penguin/rookery. Opens in Obsidian.'));
   },
 
   async usage(put, live) { const el = await usageView(); if (live()) put(h('h2', 'Limits'), limitsView(true), h('div.btns', h('button.btn', { onclick: () => tell('page', 'accounts') }, 'Order and own limits')), h('div.gap'), h('h2', 'Usage'), el); },
 
   people(put) {
     const m = meta(), r = room(); if (!m) return put(nothing('People and agents', 'No session'));
-    const v = r.visit, all = v ? v.people : m.people ?? [], bird = (p) => { const b = raw(icon(p.bird, 26, p.tone ?? 'ink')); if (!p.here) b.classList.add('away'); return b; };
+    const v = r.visit, all = v ? v.people : m.people ?? [], bird = (p) => { const b = badge(p.bird, 26, { level: p.level, tone: p.tone ?? 'ink' }); if (!p.here) b.classList.add('away'); return b; };
     const role = (p) => (v || p.role === 'host' ? h('span.dim', { style: 'margin-left:auto' }, p.role === 'host' ? 'Host' : cap(p.role)) : select([['viewer', 'Viewer'], ['editor', 'Editor']], p.role, (x) => call('role', { id: p.id, role: x }).catch(say)));
     const invite = async () => { try { const code = await call('invite', { room: m.id, role: S.settings['share.role'] }); await copy(code); notice('The invite is copied. It is for one person', 'local'); } catch (e) { say(e); } };
     put(h('h2', 'People'),
-      all.map((p) => [h('div.person', bird(p), h('div.grow', h('div.cut', p.name || 'Invited'), h('div.dim.cut', { style: 'font-size:.93em' }, p.typing ? 'typing' : !p.here ? 'not here' : p.role === 'host' ? '' : p.pays ? `pays with ${p.pays}` : p.role === 'editor' ? (v?.mac ? '' : 'you pay') : 'reads along')), role(p)),
+      all.map((p) => [h('div.person', bird(p), h('div.grow', h('div.cut', p.name ? own(p.name) : 'Invited'), h('div.dim.cut', { style: 'font-size:.93em' }, p.typing ? 'typing' : !p.here ? 'not here' : p.role === 'host' ? '' : p.pays ? `pays with ${p.pays}` : p.role === 'editor' ? 'you pay' : 'reads along')), role(p)),
         p.code && h('div', { style: 'display:flex;gap:18px;padding:0 0 10px 38px;font-size:.93em' }, !p.here && h('button.link', { onclick: () => copy(p.code).then(() => notice('Copied')) }, 'Copy invite'), h('button.link', { onclick: () => call('revoke', { id: p.id }).catch(say) }, p.here ? 'Remove' : 'Take back'))]),
       !all.length && h('p.dim', 'Only you'),
       v ? h('div.btns', h('button.btn', { onclick: () => call('leave', { room: r.id }).catch(say) }, 'Leave')) : h('div.btns', h('button.btn', { onclick: invite }, 'Invite'), h('button.btn', { onclick: () => tell('join') }, 'Join a friend')),
-      h('div.gap'), h('p.dim', v?.mac ? `This session runs on ${v.mac.name}, with the accounts there. You see stand-ins in place of personal data.` : v ? 'You see stand-ins in place of personal data. Your messages run on your own model.' : S.settings['share.pays'] === 'sender' ? 'Each person pays for their own messages. The link is encrypted and goes straight from Mac to Mac.' : 'All messages run on your account. The link is encrypted and goes straight from Mac to Mac.'),
+      !v && callFriends(m.id, all.filter((p) => p.here).map((p) => p.name)),
+      h('div.gap'), h('p.dim', v ? 'You see stand-ins in place of personal data. Your messages run on your own model.' : S.settings['share.pays'] === 'sender' ? 'Each person pays for their own messages. The link is encrypted and goes straight from Mac to Mac.' : 'All messages run on your account. The link is encrypted and goes straight from Mac to Mac.'),
       m.touches?.some((t) => t.over) && [h('div.gap'), h('h2', 'Changed by both'), m.touches.filter((t) => t.over).map((t) => kv('rose', base(t.file), '', `${t.who} after ${t.over}`))],
       h('div.gap'), h('h2', 'Agents'),
       m.agents.filter((a) => a.state === 'works').map(worker),
-      Object.entries(SPECIES).map(([id, s]) => { const rights = S.settings[`agent.${id}`]; return h('button.person', { style: `width:100%;${rights === 'off' ? 'opacity:.45' : ''}`, title: `Ask ${s.name}`, disabled: rights === 'off' || !!v, onclick: () => setDraft(`${s.name}: `) }, raw(icon(id, 26)), h('div.grow', h('div', s.name), h('div.dim.cut', { style: 'font-size:.93em' }, s.does)), h('span.dim', cap(rights))); }));
+      Object.entries(SPECIES).map(([id, s]) => { const on = S.settings[`agent.${id}`]; return h('button.person', { style: `width:100%;${!on ? 'opacity:.45' : ''}`, title: `Ask ${s.name}`, disabled: !on || !!v, onclick: () => setDraft(`${s.name}: `) }, v ? badge(id, 26) : myBadge(id, 26), h('div.grow', h('div', s.name), h('div.dim.cut', { style: 'font-size:.93em' }, s.does)), !on && h('span.dim', 'Off')); }));
   },
 
   async local(put, live) {
@@ -232,18 +219,11 @@ const draw = {
       put(h('h2', 'This machine'), h('p.dim', x.chip),
         used !== null && [h('div.kv', h('span', 'Memory'), h('span', `${bytes(used)} of ${bytes(x.total)}`)), h('div.meter', { role: 'img', 'aria-label': `${Math.round(used / x.total * 100)} percent of memory in use` }, h('i', { c: 'local', style: `width:${held / x.total * 100}%` }), h('i', { c: used / x.total > 0.9 ? 'rose' : 'dim', style: `width:${(used - held) / x.total * 100}%` })), held > 0 && h('div.keys', h('span', sq('local'), 'Models'), h('span', sq('dim'), 'Everything else'))],
         h('div.gap'), h('div.kv', h('span', 'Processor'), h('span', `${Math.round(x.load * 100)}%`)), h('div.meter', h('i', { c: x.load > 0.9 ? 'rose' : 'dim', style: `width:${x.load * 100}%` })),
-        h('div.gap'), h('div.kv', h('span', 'Penguin itself'), h('span', bytes(x.own))), h('div.thin'), h('h2', 'Models'),
-        servers.length ? servers.map((s) => [h('p.dim', `${s.name}  :${s.port}`), s.models.map((m) => h('button.kv.click', { style: 'width:100%', onclick: () => call('model', { room: S.current, provider: m.provider, id: m.id }).then(() => notice(`${m.id} answers now`, 'local'), say) }, sq(m.loaded ? 'local' : 'line'), h('span.cut', m.id), h('span.dim', m.memory ? bytes(m.memory) : m.size ? bytes(m.size) : m.loaded ? 'ready' : ''))), h('div.gap')]) : h('p.dim', 'None. Penguin finds Ollama, llama.cpp and LM Studio as soon as they run.'));
+        h('div.gap'), h('div.kv', h('span', 'Waddle itself'), h('span', bytes(x.own))), h('div.thin'), h('h2', 'Models'),
+        servers.length ? servers.map((s) => [h('p.dim', `${s.name}  :${s.port}`), s.models.map((m) => h('button.kv.click', { style: 'width:100%', onclick: () => call('model', { room: S.current, provider: m.provider, id: m.id }).then(() => notice(`${m.id} answers now`, 'local'), say) }, sq(m.loaded ? 'local' : 'line'), h('span.cut', own(m.id)), h('span.dim', m.memory ? bytes(m.memory) : m.size ? bytes(m.size) : m.loaded ? 'ready' : ''))), h('div.gap')]) : h('p.dim', 'None. Waddle finds Ollama, llama.cpp and LM Studio as soon as they run.'));
     };
     await show(true); clearInterval(poll);
     if (live()) poll = setInterval(() => { if (!live()) clearInterval(poll); else if (!document.hidden && S.open) void show().catch(() => {}); }, 3000);
-  },
-
-  async ledger(put, live) {
-    const list = await call('ledger'); if (!live()) return;
-    const types = (e) => Object.entries(e.masked).map(([t, n]) => `${n} ${t}`).join(', ');
-    put(h('h2', 'Ledger'), h('p.dim', list.length ? 'What left this machine, newest first. Types and counts, never values.' : 'Nothing has left this machine'),
-      list.slice(0, 120).map((e) => h('div', { style: 'padding:6px 0', title: `${e.model}\n${e.host}\n${new Date(e.at).toLocaleString()}` }, h('div.kv', { style: 'padding:0' }, sq(SIGNAL[e.level]), h('span.cut', e.model), h('span.dim', bytes(e.bytes))), h('div.dim.cut', { style: 'padding-left:16px;font-size:.93em' }, `${ago(e.at)}   ${e.level === 'Cloud' ? 'as written' : types(e) ? `masked ${types(e)}` : 'nothing to mask'}`))));
   },
 };
 const opened = new Set();
@@ -273,12 +253,12 @@ export async function usageView(big = false) {
 function chart(list, W, H) {
   const n = list.length, slot = W / n, wide = Math.min(24, slot - 2), of = (d) => { const src = unit === 'price' ? d.by : d.tokens, out = { other: 0 }; for (const [f, v] of Object.entries(src)) if (f !== 'local') { if (NAMES[f]) out[f] = (out[f] ?? 0) + v; else out.other += v; } return out; };
   const rows = list.map((d) => ({ day: d.day, of: of(d) })), top = Math.max(...rows.map((r) => ORDER.reduce((s, f) => s + (r.of[f] ?? 0), 0)), 1e-9), word = unit === 'price' ? money : count, used = ORDER.filter((f) => rows.some((r) => r.of[f] > 0));
-  const day = (d) => new Date(`${d}T12:00`).toLocaleDateString('en', { day: 'numeric', month: 'short' });
+  const day = (d) => new Date(`${d}T12:00`).toLocaleDateString(spoken, { day: 'numeric', month: 'short' });
   let svg = `<line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="var(--line)"/><line x1="0" x2="${W}" y1=".5" y2=".5" stroke="var(--line)" stroke-dasharray="1 4"/>`;
   rows.forEach((r, i) => { let y = H; const x = i * slot + (slot - wide) / 2; svg += `<g data-i="${i}">`; for (const f of ORDER) { const v = r.of[f] ?? 0; if (!v) continue; const high = Math.max(1.5, v / top * (H - 4)); y -= high; svg += `<rect class="seg2" x="${x}" y="${y}" width="${wide}" height="${Math.max(1, high - (y + high < H ? 2 : 0))}" fill="var(--${familyTone(f === 'other' ? '' : f)})"/>`; } svg += `<rect class="hit" x="${i * slot}" y="0" width="${slot}" height="${H}"/></g>`; });
   svg += `<text x="0" y="${H + 16}">${day(rows[0].day)}</text><text x="${W}" y="${H + 16}" text-anchor="end">Today</text>`;
   const el = raw(`<svg viewBox="0 0 ${W} ${H + 20}" role="img">${svg}</svg>`), tip = h('div.tip', { hidden: true }), box = h('div.chart', h('div.dim', { style: 'font-size:.86em;margin-bottom:4px' }, word(top)), el, tip);
-  el.setAttribute('aria-label', `${unit === 'price' ? 'Price' : 'Tokens'} by day, at most ${word(top)}`);
+  el.setAttribute('aria-label', t(`${unit === 'price' ? 'Price' : 'Tokens'} by day, at most ${word(top)}`));
   el.onmousemove = (e) => { const g = e.target.closest('g'); tip.hidden = !g; if (!g) return; const r = rows[g.dataset.i], sum = ORDER.reduce((s, f) => s + (r.of[f] ?? 0), 0); fill(tip, h('div.kv', h('span', day(r.day)), h('span', word(sum))), used.filter((f) => r.of[f]).map((f) => h('div.kv', sq(familyTone(f === 'other' ? '' : f)), h('span.dim', NAMES[f]), h('span', word(r.of[f]))))); const b = box.getBoundingClientRect(), x = e.clientX - b.left; tip.style.left = `${Math.max(0, Math.min(b.width - tip.offsetWidth, x - tip.offsetWidth / 2))}px`; tip.style.bottom = '100%'; tip.style.marginBottom = '-14px'; };
   el.onmouseleave = () => { tip.hidden = true; };
   if (used.length > 1) box.append(h('div.keys', used.map((f) => h('span', sq(familyTone(f === 'other' ? '' : f)), NAMES[f]))));
@@ -319,6 +299,25 @@ export function placeWeb() {
   const r = web.getBoundingClientRect(); visible = true; void native('web', { do: 'show', x: r.x, y: r.y + 1, w: r.width, h: r.height - 1 });
 }
 export function hideWeb() { if (isMac && visible) { visible = false; void native('web', { do: 'hide' }); } }
+/** What the agent does in the browser. It answers with the page as it then is. */
+let source = '';
+export async function work(e) {
+  if (!isMac) return;
+  const w = e.what, run = async (what) => JSON.parse(await native('web', { do: 'run', script: `return JSON.stringify((${source ||= (await (await fetch('hand.js')).text()).replace(/;\s*$/, '')})(what) ?? {})`, what })) ?? {};
+  const page = async () => { await native('web', { do: 'settle' }); return run({ do: 'read' }); };
+  let result;
+  try {
+    if (e.room === S.current && w.do !== 'where' && (S.panel !== 'browser' || !S.open)) tell('panel', 'browser');
+    if (w.do === 'open') { go(w.url); if (e.room !== S.current) hideWeb(); result = await page(); }
+    else if (!at) result = { error: 'No page is open. Use open first' };
+    else if (w.do === 'where') result = await run(w);
+    else if (w.do === 'look') { await native('web', { do: 'settle' }); const picture = await native('web', { do: 'picture' }); result = picture ? { picture, url: at } : { error: 'No picture could be taken. The browser panel must be open' }; }
+    else if (w.do === 'back') { await native('web', { do: 'back' }); result = await page(); }
+    else if (w.do === 'read') result = await page();
+    else { result = await run(w); if (!result.error) result = await page(); }
+  } catch (x) { result = { error: x.message ?? String(x) }; }
+  void call('webDone', { ask: e.ask, result }).catch(() => {});
+}
 export const webMoved = (url) => { if (url && document.activeElement !== address) at = address.value = url; };
 new ResizeObserver(() => { if (S.panel === 'browser') placeWeb(); }).observe(web);
 
@@ -327,7 +326,8 @@ let last = 0, wait = 0;
 on('meta', () => { if (!soon[S.panel] || (editing && S.panel === 'mine') || document.activeElement?.tagName === 'SELECT') return; clearTimeout(wait); const due = Math.max(0, 400 - (Date.now() - last)); wait = setTimeout(() => { last = Date.now(); if (soon[S.panel]) refresh(); }, due); });
 /** A tool may have changed files, so what the overview knows is old. */
 on('worked', () => { held.clear(); if (S.panel === 'mine' && !editing) { clearTimeout(wait); wait = setTimeout(refresh, 400); } });
-on('settled', () => { held.clear(); if (!/^(mine|changes|usage|ledger|notes)$/.test(S.panel)) return; if (side.querySelector('textarea')) late = true; else refresh(); });
+on('settled', () => { held.clear(); if (!/^(mine|changes|usage)$/.test(S.panel)) return; if (side.querySelector('textarea')) late = true; else refresh(); });
+for (const e of ['panel', 'go', 'new']) on(e, (id) => { if (id !== 'mine') editing = false; });
 on('settings', () => { if (S.panel === 'people' || (S.panel === 'mine' && !editing)) refresh(); });
 on('limits', () => { if (S.panel === 'usage' || (S.panel === 'mine' && !editing && S.mine.includes('limits'))) refresh(); });
 on('tasks', () => { if (S.panel === 'mine' && !editing && S.mine.includes('schedule')) refresh(); });

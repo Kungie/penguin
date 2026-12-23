@@ -1,4 +1,4 @@
-// The Arch list: name on the left, a few words on the right, the selected row on a panel. Every choice in Penguin uses it.
+// The Arch list: name on the left, a few words on the right, the selected row on a panel. Every choice in Waddle uses it.
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { type Component, CURSOR_MARKER, decodePrintableKey, matchesKey, truncateToWidth, type TuiMouseEvent, visibleWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui';
 import { frame, type Bar } from './frame.ts';

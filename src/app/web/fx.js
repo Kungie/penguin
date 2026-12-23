@@ -1,7 +1,9 @@
 // Effects for the extremes, and three things a penguin hides. All of it stops with "Reduce motion".
 import { $, h, raw } from './kit.js';
 import { S } from './state.js';
-import { icon, SPECIES } from './species.js';
+import { notice } from './composer.js';
+import { rank } from './ranks.js';
+import { icon, SPECIES, speciesOf } from './species.js';
 
 export const still = () => S.settings.motion === true || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -13,11 +15,12 @@ export function snow(want) {
   const c = $('#fx'), g = c.getContext('2d');
   if (!want) { clearInterval(timer); flakes = null; g.clearRect(0, 0, c.width, c.height); c.width = c.height = 1; return; }
   const fit = () => { c.width = innerWidth; c.height = innerHeight; };
+  const ink = getComputedStyle(document.body).color;
   fit(); flakes = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), size: Math.random() < 0.25 ? 3 : 2, speed: 0.0008 + Math.random() * 0.0016, sway: Math.random() * 7 }));
   timer = setInterval(() => {
     if (document.hidden) return;
     if (c.width !== innerWidth || c.height !== innerHeight) fit();
-    g.clearRect(0, 0, c.width, c.height); g.fillStyle = '#f1f1f1';
+    g.clearRect(0, 0, c.width, c.height); g.fillStyle = ink;
     const t = Date.now() / 1400;
     for (const f of flakes) { f.y += f.speed; if (f.y > 1) { f.y = -0.01; f.x = Math.random(); } g.globalAlpha = f.size === 3 ? 0.4 : 0.22; g.fillRect(Math.round(f.x * c.width + Math.sin(t + f.sway) * 9), Math.round(f.y * c.height), f.size, f.size); }
   }, 33);
@@ -29,6 +32,20 @@ export function sweep(tone) {
   const el = h('i', { style: `position:absolute;left:-1px;top:-1px;height:1px;width:calc(100% + 2px);background:var(--${tone});transform-origin:0 0` });
   $('.box').append(el);
   el.animate([{ transform: 'scaleX(0)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: 0.55 }, { transform: 'scaleX(1)', opacity: 0 }], { duration: 900, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => el.remove();
+}
+
+/** Squares fly off an agent that reached a level. A new frame gets three times as many, and a line in words. */
+export function levelUp(id, level) {
+  const el = [...document.querySelectorAll(`.agent[data-bird="${id}"] .lvl, .you .lvl[data-own="${id}"]`)].at(-1), big = level % 10 === 0;
+  if (big) notice(`${speciesOf(id).name} reached level ${level}: ${rank(level)}`, speciesOf(id).tone);
+  if (!el || still()) return;
+  const r = el.getBoundingClientRect(), tones = level === 50 ? ['cloud', 'rose', 'violet', 'mask', 'local'] : [speciesOf(id).tone];
+  for (let i = 0, n = big ? 36 : 12; i < n; i++) {
+    const a = i / n * Math.PI * 2, far = (big ? 54 : 30) * (0.7 + Math.random() * 0.6), size = i % 3 ? 3 : 5;
+    const s = h('i', { style: `position:fixed;left:${r.x + r.width / 2 - 2}px;top:${r.y + r.height / 2 - 2}px;width:${size}px;height:${size}px;background:var(--${tones[i % tones.length]});pointer-events:none;z-index:31` });
+    document.body.append(s);
+    s.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${Math.round(Math.cos(a) * far)}px,${Math.round(Math.sin(a) * far)}px)`, opacity: 1, offset: 0.6 }, { transform: `translate(${Math.round(Math.cos(a) * far * 1.1)}px,${Math.round(Math.sin(a) * far + 26)}px)`, opacity: 0 }], { duration: (big ? 1300 : 800) + Math.random() * 300, easing: 'cubic-bezier(.1,.7,.3,1)' }).onfinish = () => s.remove();
+  }
 }
 
 const bird = (id, size, css, tone = 'ink') => { const el = raw(icon(id, size)); el.style.cssText = `position:absolute;color:var(--${tone});pointer-events:none;z-index:4;${css}`; return el; };

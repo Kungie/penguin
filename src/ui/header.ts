@@ -21,7 +21,7 @@ export class Header implements Component {
     this.#load();
     const small = this.#quiet() || width < 60 || (process.stdout.rows ?? 24) < 24;
     const image = small ? this.#small : this.#large;
-    return image ? [...image.render(width), '', ''] : [ink('penguin'), '', ''];
+    return image ? [...image.render(width), '', ''] : [ink('waddle'), '', ''];
   }
   invalidate() { this.#large?.invalidate(); this.#small?.invalidate(); }
 }

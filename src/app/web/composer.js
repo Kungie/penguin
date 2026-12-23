@@ -1,6 +1,6 @@
 // The composer, the list above it, questions, and the status row.
-import { ago, base, call, cap, count, EFFORT, FAMILY, fill, h, later, line, MODE, money, native, isMac, SIGNAL, sq } from './kit.js';
-import { extreme, meta, ofProject, on, room, S, tell } from './state.js';
+import { ago, base, call, cap, count, EFFORT, FAMILY, fill, h, later, line, MODE, money, native, isMac, own, SIGNAL, sq, t } from './kit.js';
+import { extreme, loose, meta, ofProject, on, room, S, tell } from './state.js';
 import { diff } from './text.js';
 import { egg } from './fx.js';
 
@@ -29,13 +29,13 @@ const row = (r, at, i, pick, over) => h(`button.row${i === at ? '.on' : ''}`, { 
 
 function draw() {
   const a = meta()?.ask;
-  if (a && a.id !== asked?.id) { asked = { id: a.id, at: 0 }; askedAt = Date.now(); if (!text.value && Date.now() - typedAt > 700) text.blur(); } else if (!a) asked = null;
+  if (a && a.id !== asked?.id) { asked = { id: a.id, at: 0, on: new Set() }; askedAt = Date.now(); if (!text.value && Date.now() - typedAt > 700) text.blur(); } else if (!a) asked = null;
   if (L) {
     const rows = rowsOf(); L.at = Math.max(0, Math.min(L.at, rows.length - 1));
     const el = h('div.list', { role: 'listbox' }, (L.title || L.filter) && h('div.q', h('p', L.title ?? '', L.filter && !L.driven ? h('span.dim', `  ${L.filter}`) : null), L.body), rows.length ? rows.map((r, i) => row(r, L.at, i, pick, (n) => { if (L && L.at !== n) { L.at = n; mark(el, n); } })) : h('div.q.dim', L.empty ?? 'Nothing found'));
     swap(el, L.at);
   } else if (a?.rows) {
-    const el = h('div.list', { role: 'dialog', 'aria-label': a.title }, h('div.q', h('p', a.title), a.body && h('div.body', a.diff ? diff(a.body) : a.body)), a.rows.map((r, i) => row(r, asked.at, i, answer, (n) => { if (asked && asked.at !== n) { asked.at = n; mark(el, n); } })));
+    const el = h('div.list', { role: 'dialog', 'aria-label': a.title }, h('div.q', h('div.turn', h('p', own(a.title)), a.step && h('span.dim', `${a.step[0]} of ${a.step[1]}`), a.step?.[0] > 1 && h('button.link', { tabindex: -1, onclick: () => reply({ at: [], back: true }) }, 'Back')), a.body && h('div.body', a.diff ? diff(a.body) : a.body)), a.rows.map((r, i) => row(a.many ? { ...r, icon: h(`i.tickbox${asked.on.has(i) ? '.on' : ''}`) } : r, asked.at, i, answer, (n) => { if (asked && asked.at !== n) { asked.at = n; mark(el, n); } })), a.many && h('div.q.dim', 'Space ticks, Enter confirms', h('button.link', { tabindex: -1, onclick: confirm }, 'Done')));
     swap(el, asked.at);
   } else if (a) swap(h('div.list', h('div.q.dim', `Waiting for the host: ${a.title}`)), 0);
   else over.replaceChildren();
@@ -49,7 +49,10 @@ function swap(el, at) {
   el.querySelectorAll('.row')[at]?.scrollIntoView({ block: 'nearest' });
 }
 function pick(i) { const r = rowsOf()[i], l = L; if (!r) return; L = null; if (!r.quiet) text.focus(); r.run?.(); if (!L) draw(); if (l.driven && !r.keep) { /* the text was only a command */ } }
-function answer(i) { const a = meta()?.ask; if (!a?.rows[i] || Date.now() - askedAt < 250) return; void call('answer', { room: S.current, id: a.id, at: i }).catch(say); meta().ask = null; draw(); text.focus(); }
+/** An answer that is more than one row. */
+function reply(more) { const a = meta()?.ask; if (!a) return; void call('answer', { room: S.current, id: a.id, at: null, more }).catch(say); meta().ask = null; draw(); hint(); text.focus(); }
+const confirm = () => reply({ at: asked.on.size ? [...asked.on].sort() : [asked.at] });
+function answer(i) { const a = meta()?.ask; if (!a?.rows[i] || Date.now() - askedAt < 250) return; if (a.many) { asked.at = i; asked.on.has(i) ? asked.on.delete(i) : asked.on.add(i); return draw(); } void call('answer', { room: S.current, id: a.id, at: i }).catch(say); meta().ask = null; draw(); text.focus(); }
 
 /** Keys while a list or a question is open. True when it was used. */
 export function listKeys(e) {
@@ -67,7 +70,9 @@ export function listKeys(e) {
   }
   if (!a?.rows || document.activeElement === text && text.value || /^(INPUT|SELECT)$/.test(document.activeElement?.tagName) || (document.activeElement?.tagName === 'TEXTAREA' && document.activeElement !== text)) return false;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { asked.at = (asked.at + (e.key === 'ArrowDown' ? 1 : a.rows.length - 1)) % a.rows.length; draw(); return true; }
-  if (e.key === 'Enter') { answer(asked.at); return true; }
+  if (e.key === 'Enter') { if (Date.now() - askedAt >= 250) a.many ? confirm() : answer(asked.at); return true; }
+  if (e.key === ' ' && a.many) { answer(asked.at); return true; }
+  if (e.key === 'ArrowLeft' && a.step?.[0] > 1) { reply({ at: [], back: true }); return true; }
   if (e.key === 'Escape') { void call('answer', { room: S.current, id: a.id, at: null }).catch(say); return true; }
   const by = plain ? a.rows.findIndex((r) => r.key === e.key) : -1;
   if (by >= 0 && document.activeElement !== text) { answer(by); return true; }
@@ -76,15 +81,23 @@ export function listKeys(e) {
 
 // One line above the composer, gone after five seconds.
 let gone;
-export function notice(words, tone) { clearTimeout(gone); if (!words) return notices.replaceChildren(); fill(notices, h('div.notice', { role: 'status' }, tone && sq(tone), h('span', words))); gone = setTimeout(() => notices.replaceChildren(), Math.max(5000, words.length * 70)); }
+export function notice(words, tone, page) { clearTimeout(gone); if (!words) return notices.replaceChildren(); fill(notices, h('div.notice', { role: 'status' }, tone && sq(tone), h('span', words), page && h('button.link', { onclick() { notices.replaceChildren(); tell('page', page); } }, 'Open'))); gone = setTimeout(() => notices.replaceChildren(), Math.max(5000, words.length * 70)); }
 export const say = (e) => notice(e.message ?? String(e), 'rose');
 
 const busyEmpty = () => !!meta()?.busy && !text.value.trim() && !room()?.pics.length && !room()?.files.length;
-const stop = () => call('stop', { room: S.current }).catch(say);
+/** Ends the run. What still waited comes back into the draft. */
+export async function halt() { const id = S.current, back = await call('stop', { room: id }).catch(say); if (back?.length && S.current === id) before(back.join('\n\n')); }
+const stop = halt;
+/** Puts something above what you already wrote. */
+const before = (words) => { const old = text.value.trim(); setDraft(old ? `${words}\n\n${old}` : words); };
+on('take', before);
+on('reply', (words) => { const all = words.trim(), part = all.length > 700 ? `${all.slice(0, 700).trimEnd()} …` : all; before(`${part.split('\n').map((l) => `> ${l}`.trimEnd()).join('\n')}\n\n`); });
 async function submit() {
   if (hearing !== null) void dictate();
   const r = room(), words = text.value.trim();
   if (!r || (!words && !r.pics.length && !r.files.length)) return;
+  // While a question of the agent is open, what you write is the answer.
+  if (words && !r.visit && r.meta?.ask?.words) { const at = asked ? [...asked.on].sort() : []; setDraft(''); return reply({ at, text: words }); }
   if (egg(words)) return setDraft('');
   const command = /^\/(\S+)\s*(.*)$/s.exec(words), hit = command && commands().find((c) => c.name === `/${command[1]}`);
   if (hit) { setDraft(''); return void hit.run(command[2].trim()); }
@@ -123,7 +136,7 @@ let ghost = '';
 function hint() {
   const r = room(), m = r?.meta, v = r?.visit;
   ghost = m?.busy || m?.ask ? '' : guess();
-  text.placeholder = ghost || (v ? (v.role === 'editor' ? 'Write to everyone here' : 'You read along') : m?.ask ? 'Or say what to do instead' : m?.busy ? 'Add something while it works' : '/ for commands, @ for files');
+  text.placeholder = ghost || t(v ? (v.role === 'editor' ? 'Write to everyone here' : 'You read along') : m?.ask?.words ? 'Or answer in your own words' : m?.ask ? 'Or say what to do instead' : m?.busy ? 'Add something while it works' : '/ for commands, @ for files');
   tab.hidden = !ghost || !!text.value;
 }
 const take = () => { if (!ghost || text.value) return false; setDraft(ghost); return true; };
@@ -208,7 +221,6 @@ function drawPics() { const list = room()?.pics ?? [], files = room()?.files ?? 
 
 // Lists behind the buttons.
 export function models() {
-  if (room()?.visit?.mac) return notice('Its own Mac chooses the model', 'dim');
   const set = (m) => () => call('model', { room: S.current, provider: m.provider, id: m.id }).catch(say), now = room()?.visit ? null : meta()?.model;
   const rowOf = (m, tone) => ({ name: m.name, also: m.provider, sq: now?.id === m.id && now.provider === m.provider ? 'ink' : tone, note: m.local ? 'This machine' : [m.window && `${count(m.window)} context`, m.in && `${money(m.in)} in, ${money(m.out)} out`].filter(Boolean).join('   '), run: set(m) });
   const { families, local, other } = S.models, rows = [];
@@ -224,7 +236,7 @@ export async function level(l) {
   try { const r = await call('level', { level: l, room: S.current }); notice(NOTE[l], SIGNAL[l]); if (r?.none) { notice('No local model runs. Start Ollama, llama.cpp or LM Studio', 'local'); tell('panel', 'local'); } } catch (e) { say(e); }
 }
 export async function chooseFolder() { return isMac ? native('folder') : call('folder'); }
-export function folders() { openList({ id: 'folder', title: 'New session in', rows: [...(meta() && !room().visit ? [{ name: 'Own branch', note: `A copy of ${base(ofProject(meta().cwd))}`, run: () => tell('branch') }] : []), ...S.folders.map((f) => ({ name: base(f), note: f.replace(S.home, '~'), run: () => tell('new', f) })), { name: 'Another folder', note: 'Choose', run: async () => { const f = await chooseFolder(); if (f) tell('new', f); } }] }); }
+export function folders() { openList({ id: 'folder', title: 'New session in', rows: [...S.projects.map((f) => ({ name: own(base(f)), note: own(f.replace(S.home, '~')), run: () => tell('new', f) })), { name: 'No folder', note: 'Only a conversation', run: () => tell('new', null) }, ...(meta() && !room().visit && !loose(meta().cwd) ? [{ name: 'Own branch', note: 'A copy of this project', run: () => tell('branch') }] : []), { name: 'New project', note: 'Choose a folder', run: () => tell('new-project') }] }); }
 export async function rewind() {
   const id = S.current, list = await call('points', { room: id }).catch(() => []);
   openList({ id: 'rewind', title: 'Back to before', empty: 'Nothing to go back to', rows: list.map((p) => ({ name: p.text, note: ago(p.at), async run() {
@@ -244,16 +256,16 @@ export const COMMANDS = [
   { name: '/plan', note: 'Plan first, change nothing', run: () => mode(meta()?.mode === 'plan' ? 'ask' : 'plan') },
   { name: '/model', note: 'Choose the model', run: models }, { name: '/effort', note: 'How hard it thinks', run: efforts }, { name: '/mode', note: 'Ask, auto or plan', run: modes },
   { name: '/mask', note: 'Cloud, mask or local', run: () => openList({ id: 'mask', at: ['Cloud', 'Mask', 'Local'].indexOf(S.level), rows: Object.entries(NOTE).map(([l, note]) => ({ name: l, note, sq: SIGNAL[l], run: () => level(l) })) }) },
-  { name: '/rewind', note: 'Back to a checkpoint', run: rewind }, { name: '/compact', note: 'Fold older turns', run: compact }, { name: '/tasks', note: 'Background work', run: () => call('tasks', { room: S.current }).catch(say) },
-  { name: '/changes', note: 'What changed on disk', run: () => tell('panel', 'changes') }, { name: '/context', note: 'What the model sees', run: () => tell('panel', 'context') }, { name: '/notes', note: 'What the project remembers', run: () => tell('panel', 'notes') },
-  { name: '/usage', note: 'Tokens, price and time', run: () => tell('panel', 'usage') }, { name: '/ledger', note: 'What left this machine', run: () => tell('panel', 'ledger') }, { name: '/share', note: 'Work with others', run: () => tell('panel', 'people') }, { name: '/join', note: 'Enter a friend\'s session', run: (code) => tell('join', code) },
+  { name: '/mcp', note: 'Servers: sign in, switch on or off', run: () => tell('page', 'extensions') }, { name: '/rewind', note: 'Back to a checkpoint', run: rewind }, { name: '/compact', note: 'Older turns become a note', run: compact }, { name: '/tasks', note: 'Background work', run: () => call('tasks', { room: S.current }).catch(say) },
+  { name: '/changes', note: 'What changed on disk', run: () => tell('panel', 'changes') }, { name: '/context', note: 'What the model sees', run: () => tell('panel', 'context') },
+  { name: '/usage', note: 'Tokens, price and time', run: () => tell('panel', 'usage') }, { name: '/share', note: 'Work with others', run: () => tell('panel', 'people') }, { name: '/join', note: 'Enter a friend\'s session', run: (code) => tell('join', code) },
   { name: '/limits', note: 'What happens at a limit', run: relays }, { name: '/schedule', note: 'Tasks for later', run: () => tell('page', 'schedule') },
   { name: '/files', note: 'Files of the folder', run: () => tell('panel', 'files') }, { name: '/terminal', note: 'A shell and the project\'s scripts', run: () => tell('panel', 'terminal') }, { name: '/beside', note: 'Two at a time', run: () => tell('beside') }, { name: '/new', note: 'New session', run: () => tell('new') }, { name: '/branch', note: 'New session on its own branch', run: () => tell('branch') }, { name: '/login', note: 'Sign in to a model', run: () => tell('page', 'models') }, { name: '/settings', note: 'Everything else', run: () => tell('page', 'general') },
 ];
 
 export function buttons() {
   const r = room(), m = r?.meta, v = r?.visit;
-  fill(modelBtn, v && !v.mac ? v.pays || 'Your model' : m?.model?.label ?? 'Choose a model');
+  fill(modelBtn, v ? v.pays || 'Your model' : m?.model?.label ?? 'Choose a model');
   modeBtn.hidden = effortBtn.hidden = !m || !!v; effortBtn.hidden ||= (m?.efforts.length ?? 0) < 2;
   if (m && !v) {
     fill(modeBtn, m.mode !== 'ask' && sq(MODE[m.mode]), cap(m.mode));
@@ -262,8 +274,8 @@ export function buttons() {
   box.classList.toggle('aurora', !!m && !v && m.effort === 'agentic' && !!S.settings.effects);
   tell('extreme', !v && extreme(m) && !!S.settings.effects);
   for (const b of seg.children) { const now = b.dataset.level === S.level; b.classList.toggle('on', now); b.setAttribute('aria-checked', now); }
-  const halt = busyEmpty(); send.replaceChildren(line(halt ? 'stop' : 'up')); send.setAttribute('aria-label', halt ? 'Stop' : 'Send'); send.disabled = !halt && !text.value.trim() && !r?.pics.length && !r?.files.length;
-  fill(folder, m ? m.cwd.replace(S.home, '~') : 'Choose a folder');
+  const halt = busyEmpty(); send.replaceChildren(line(halt ? 'stop' : 'up')); send.setAttribute('aria-label', t(halt ? 'Stop' : 'Send')); send.disabled = !halt && !text.value.trim() && !r?.pics.length && !r?.files.length;
+  fill(folder, !m ? 'Choose a folder' : loose(m.cwd) ? 'No folder' : own(m.cwd.replace(S.home, '~')));
   hint();
   const c = m?.context; fill(used, c?.percent >= 80 && h('i.sq', { c: 'rose', style: 'display:inline-block;margin-right:8px;transform:translateY(-1px)' }), `${c?.percent ?? 0}%`);
 }

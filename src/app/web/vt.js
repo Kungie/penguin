@@ -201,7 +201,7 @@ export function keyOf(e, arrows) {
   return undefined; // the letters come through the field, so that accents and other keyboards work
 }
 
-/** The colors of a program in the colors of Penguin: the nearest signal, or a grey. */
+/** The colors of a program in the colors of Waddle: the nearest signal, or a grey. */
 const SIXTEEN = ['panel', 'rose', 'local', 'cloud', 'mask', 'violet', 'mask', 'ink', 'dim', 'rose', 'local', 'cloud', 'mask', 'violet', 'mask', 'ink'];
 export function tone(c) {
   if (c === null) return null;

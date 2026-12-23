@@ -30,7 +30,7 @@ export async function fakeServer(reply: (body: any, n: number) => Reply, status 
       res.end('data: [DONE]\n\n');
     });
   });
-  // 0.0.0.0 reaches this machine but does not count as local, so Penguin treats it as a cloud.
+  // 0.0.0.0 reaches this machine but does not count as local, so Waddle treats it as a cloud.
   await new Promise<void>((ok) => server.listen(0, '0.0.0.0', ok));
   server.unref(); // a test that fails before close() must not keep the run open
   const { port } = server.address() as AddressInfo;

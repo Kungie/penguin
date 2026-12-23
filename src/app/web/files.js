@@ -1,5 +1,5 @@
 // The files of the folder, and what one looks like: pictures, PDF, Markdown, code.
-import { base, bytes, call, fill, h, line } from './kit.js';
+import { base, bytes, call, fill, h, line, own } from './kit.js';
 import { meta, room, S, tell } from './state.js';
 import { addFiles, openList, say } from './composer.js';
 import { code, markdown } from './text.js';
@@ -9,7 +9,7 @@ let shown = null, blob = null;
 export const showing = () => shown;
 export const show = (path) => { shown = path; };
 const read = async (dir) => { open.set(dir, await call('tree', { dir })); };
-const handle = (path) => ({ draggable: 'true', ondragstart(e) { e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('application/x-penguin', path); e.dataTransfer.setData('text/plain', path); } });
+const handle = (path) => ({ draggable: 'true', ondragstart(e) { e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('application/x-waddle', path); e.dataTransfer.setData('text/plain', path); } });
 
 export async function drawFiles(put, live) {
   if (blob) { URL.revokeObjectURL(blob); blob = null; }
@@ -19,7 +19,7 @@ export async function drawFiles(put, live) {
   const list = h('div.tree');
   const level = (dir, deep) => open.get(dir)?.map((f) => {
     const on = open.has(f.path), mine = meta()?.touches.find((t) => t.file === f.path.slice(m.cwd.length + 1));
-    return [h('div.head', h('button.leaf', { ...handle(f.path), style: `padding-left:${20 + deep * 16}px`, title: f.path, ...(f.dir && { 'aria-expanded': on }), async onclick() { if (!f.dir) return tell('preview', f.path); try { if (on) open.delete(f.path); else await read(f.path); draw(); } catch (e) { say(e); } } }, f.dir ? line('next', 12) : h('i.none'), h('span.cut.grow', f.name), mine && h('small', mine.who)), h('button.add', { title: 'Attach', 'aria-label': `Attach ${f.name}`, onclick: () => addFiles([f.path]) }, line('plus', 14))), f.dir && on && level(f.path, deep + 1)];
+    return [h('div.head', h('button.leaf', { ...handle(f.path), style: `padding-left:${20 + deep * 16}px`, title: f.path, ...(f.dir && { 'aria-expanded': on }), async onclick() { if (!f.dir) return tell('preview', f.path); try { if (on) open.delete(f.path); else await read(f.path); draw(); } catch (e) { say(e); } } }, f.dir ? line('next', 12) : h('i.none'), h('span.cut.grow', own(f.name)), mine && h('small', mine.who)), h('button.add', { title: 'Attach', 'aria-label': `Attach ${f.name}`, onclick: () => addFiles([f.path]) }, line('plus', 14))), f.dir && on && level(f.path, deep + 1)];
   });
   const draw = () => fill(list, level(m.cwd, 0));
   draw(); put(h('h2', 'Files'), list);

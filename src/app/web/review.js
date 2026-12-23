@@ -1,5 +1,5 @@
 // Comments in the Changes panel. They wait here, in this window, until you send them all at once.
-import { h, line } from './kit.js';
+import { h, line, own } from './kit.js';
 import { S } from './state.js';
 import { closeList, post, ready } from './composer.js';
 import { letter, mark, parse, place, where } from './marks.js';

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { papers, readPaper, removePaper, writePaper } from '../src/app/papers.ts';
 
 test('the files that go along are listed, saved and guarded', async (t) => {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'penguin-papers-'))), cwd = join(home, 'work', 'harbor'), agent = join(home, 'agent');
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'waddle-papers-'))), cwd = join(home, 'work', 'harbor'), agent = join(home, 'agent');
   t.after(() => rmSync(home, { recursive: true, force: true }));
   mkdirSync(cwd, { recursive: true }); mkdirSync(agent); writeFileSync(join(home, 'work', 'CLAUDE.md'), 'Above\n'); writeFileSync(join(cwd, 'AGENTS.md'), 'Here\n'); writeFileSync(join(cwd, 'secret.txt'), 'x');
   const at = (path: string) => papers(cwd, agent).find((p) => p.path === path);

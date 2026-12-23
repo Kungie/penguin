@@ -1,21 +1,21 @@
-// Builds Penguin.app and puts it into ~/Applications. Nothing is downloaded.
-// With --release it installs nothing and writes dist/Penguin-arm64.dmg (for people) and .zip (for updates), with the Node that runs this script inside.
+// Builds Waddle.app and puts it into ~/Applications. Nothing is downloaded.
+// With --release it installs nothing and writes dist/Waddle-arm64.dmg (for people) and .zip (for updates), with the Node that runs this script inside.
 import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { image } from './disk.mjs';
 
-if (process.arch !== 'arm64') throw new Error('Penguin.app is for Macs with Apple Silicon');
+if (process.arch !== 'arm64') throw new Error('Waddle.app is for Macs with Apple Silicon');
 
 const root = new URL('..', import.meta.url).pathname, { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const run = (bin, args, o = {}) => execFileSync(bin, args, { cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 64 << 20, ...o });
-const work = mkdtempSync(join(tmpdir(), 'penguin-build-')), app = join(work, 'Penguin.app'), inside = join(app, 'Contents'), res = join(inside, 'Resources');
-const release = process.argv.includes('--release'), ID = 'dev.penguin.app', target = join(homedir(), 'Applications', 'Penguin.app');
+const work = mkdtempSync(join(tmpdir(), 'waddle-build-')), app = join(work, 'Waddle.app'), inside = join(app, 'Contents'), res = join(inside, 'Resources');
+const release = process.argv.includes('--release'), ID = 'dev.waddle.app', target = join(homedir(), 'Applications', 'Waddle.app');
 try {
   for (const d of ['MacOS', 'Resources/app']) mkdirSync(join(inside, d), { recursive: true });
   const swift = (out, ...files) => run('swiftc', ['-O', '-swift-version', '5', '-target', 'arm64-apple-macos14.0', '-o', out, ...files.map((f) => (f.startsWith('-') ? f : join('mac', f)))]);
-  swift(join(inside, 'MacOS', 'Penguin'), '-parse-as-library', 'Penguin.swift'); swift(join(res, 'penguin-hand'), 'hand.swift');
+  swift(join(inside, 'MacOS', 'Waddle'), '-parse-as-library', 'Waddle.swift'); swift(join(res, 'waddle-hand'), 'hand.swift');
 
   const icons = join(work, 'icon.iconset'); mkdirSync(icons);
   swift(join(work, 'icon'), 'icon.swift'); run(join(work, 'icon'), [join(root, 'brand/01-arch/assets/logo-transparent-dark.svg'), icons]); run('iconutil', ['-c', 'icns', '-o', join(res, 'icon.icns'), icons]);
@@ -36,15 +36,15 @@ try {
   }
 
   const why = 'The agent works in the folder you choose.', x = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const plist = { CFBundleIdentifier: ID, CFBundleName: 'Penguin', CFBundleDisplayName: 'Penguin', CFBundleExecutable: 'Penguin', CFBundleIconFile: 'icon', CFBundlePackageType: 'APPL', CFBundleShortVersionString: version, CFBundleVersion: version, LSMinimumSystemVersion: '14.0', LSApplicationCategoryType: 'public.app-category.developer-tools', ...(release ? {} : { PenguinNode: process.execPath }), NSMicrophoneUsageDescription: 'Penguin writes down what you say. The sound stays on this Mac.', NSSpeechRecognitionUsageDescription: 'Your words are written down on this Mac and sent nowhere.', NSDesktopFolderUsageDescription: why, NSDocumentsFolderUsageDescription: why, NSDownloadsFolderUsageDescription: why, NSRemovableVolumesUsageDescription: why, NSNetworkVolumesUsageDescription: why, NSLocalNetworkUsageDescription: 'Your other Macs and your friends reach your sessions over the local network.' };
+  const plist = { CFBundleIdentifier: ID, CFBundleName: 'Waddle', CFBundleDisplayName: 'Waddle', CFBundleExecutable: 'Waddle', CFBundleIconFile: 'icon', CFBundlePackageType: 'APPL', CFBundleShortVersionString: version, CFBundleVersion: version, LSMinimumSystemVersion: '14.0', LSApplicationCategoryType: 'public.app-category.developer-tools', ...(release ? {} : { WaddleNode: process.execPath }), NSMicrophoneUsageDescription: 'Waddle writes down what you say. The sound stays on this Mac.', NSSpeechRecognitionUsageDescription: 'Your words are written down on this Mac and sent nowhere.', NSDesktopFolderUsageDescription: why, NSDocumentsFolderUsageDescription: why, NSDownloadsFolderUsageDescription: why, NSRemovableVolumesUsageDescription: why, NSNetworkVolumesUsageDescription: why, NSLocalNetworkUsageDescription: 'Your friends reach your sessions over the local network.' };
   writeFileSync(join(inside, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n${Object.entries(plist).map(([k, v]) => `<key>${k}</key><string>${x(v)}</string>`).join('\n')}\n<key>NSHighResolutionCapable</key><true/>\n<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/><key>NSAllowsArbitraryLoadsInWebContent</key><true/></dict>\n</dict></plist>\n`);
-  run('codesign', ['--force', '--sign', '-', join(res, 'penguin-hand')]); run('codesign', ['--force', '--sign', '-', app]); run('codesign', ['--verify', '--strict', app]);
+  run('codesign', ['--force', '--sign', '-', join(res, 'waddle-hand')]); run('codesign', ['--force', '--sign', '-', app]); run('codesign', ['--verify', '--strict', app]);
 
   if (release) {
-    const dist = join(root, 'dist'), name = join(dist, 'Penguin-arm64'), disk = join(work, 'disk');
+    const dist = join(root, 'dist'), name = join(dist, 'Waddle-arm64'), disk = join(work, 'disk');
     mkdirSync(dist, { recursive: true }); for (const e of ['dmg', 'zip']) rmSync(`${name}.${e}`, { force: true });
     run('ditto', ['-c', '-k', '--keepParent', app, `${name}.zip`]);
-    mkdirSync(disk); renameSync(app, join(disk, 'Penguin.app'));
+    mkdirSync(disk); renameSync(app, join(disk, 'Waddle.app'));
     image(disk, `${name}.dmg`);
     console.log(run('du', ['-h', `${name}.dmg`, `${name}.zip`]).trim());
   } else install(packages.length);

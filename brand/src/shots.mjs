@@ -9,12 +9,12 @@ import { ANTHROPIC_MODELS } from '@earendil-works/pi-ai/providers/anthropic.mode
 import { DEEPSEEK_MODELS } from '@earendil-works/pi-ai/providers/deepseek.models';
 import { GOOGLE_MODELS } from '@earendil-works/pi-ai/providers/google.models';
 import { OPENAI_MODELS } from '@earendil-works/pi-ai/providers/openai.models';
-import { named, otherMac } from './mac.mjs';
+import { named } from './mac.mjs';
 import { PAST, second } from './past.mjs';
 import { claude, FIRST, project, SECOND, THIRD } from './sample.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url)), out = join(root, 'brand/shots'), KEY = 'pictures-of-the-app';
-const home = realpathSync(mkdtempSync(join(tmpdir(), 'penguin-shots-'))), work = join(home, 'harbor'), other = join(home, 'tides'), own = join(home, '.penguin'), profile = join(home, 'chrome');
+const home = realpathSync(mkdtempSync(join(tmpdir(), 'waddle-shots-'))), work = join(home, 'harbor'), other = join(home, 'tides'), own = join(home, '.waddle'), profile = join(home, 'chrome');
 mkdirSync(work); mkdirSync(other); mkdirSync(join(own, 'agent'), { recursive: true }); mkdirSync(out, { recursive: true }); project(work); second(other);
 const model = await claude();
 // A key that is none, so that the list of models is the one a person sees after signing in. One model of each provider answers through the stand-in.
@@ -22,14 +22,16 @@ const here = ({ id, name, reasoning, input, cost, contextWindow, maxTokens, thin
 writeFileSync(join(own, 'agent', 'models.json'), JSON.stringify({ providers: {
   anthropic: { apiKey: 'none', baseUrl: model.url }, openai: { apiKey: 'none', models: [here(OPENAI_MODELS['gpt-6.2-sol'])] }, google: { apiKey: 'none', models: [here(GOOGLE_MODELS['gemini-pro-latest'])] },
 } }));
-writeFileSync(join(own, 'app.json'), JSON.stringify({ seen: ['setup', 'main', 'files', 'devices', 'context', 'changes', 'browser', 'github', 'notes', 'usage', 'people', 'local', 'ledger', 'settings', 'mine', 'schedule', 'terminal', 'phone', 'plugins'], folders: [work, other], last: work }));
+writeFileSync(join(own, 'app.json'), JSON.stringify({ seen: ['setup', 'main', 'files', 'context', 'changes', 'browser', 'github', 'usage', 'people', 'local', 'settings', 'mine', 'schedule', 'terminal', 'phone', 'extensions', 'profile', 'inbox'], folders: [work, other], projects: [work, other], last: work }));
 
 // A shell in the pictures says where it is, not whose machine this is.
 writeFileSync(join(home, '.zshrc'), "PROMPT='%1~ %# '\n");
 writeFileSync(join(own, 'settings.json'), JSON.stringify({ name: 'Ada', tone: 'mask', bird: 'emperor', sound: 'off' }));
+// Agents that have been at work for some weeks.
+writeFileSync(join(own, 'levels.json'), JSON.stringify({ emperor: { xp: 7400, tasks: 212 }, macaroni: { xp: 4100, tasks: 131 }, rockhopper: { xp: 2150, tasks: 88 }, gentoo: { xp: 1300, tasks: 61 }, little: { xp: 520, tasks: 34 } }));
 
 const until = (child, from, what) => new Promise((ok, no) => { let s = ''; child[from].on('data', (d) => { s += d; const m = what.exec(s); if (m) ok(m[0]); }); child.once('exit', () => no(new Error(s || 'ended'))); });
-const node = spawn(process.execPath, [join(root, 'bin/penguin-app.mjs')], { env: { ...process.env, ...named('Studio'), HOME: home, PENGUIN_HOME: own, PENGUIN_KEY: KEY, SHELL: '/bin/zsh', ZDOTDIR: home }, stdio: ['ignore', 'pipe', 'inherit'] });
+const node = spawn(process.execPath, [join(root, 'bin/waddle-app.mjs')], { env: { ...process.env, ...named('Studio'), HOME: home, WADDLE_HOME: own, WADDLE_KEY: KEY, SHELL: '/bin/zsh', ZDOTDIR: home }, stdio: ['ignore', 'pipe', 'inherit'] });
 const browser = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--hide-scrollbars', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 try {
   const [url, dev] = await Promise.all([until(node, 'stdout', /http:\S+/), until(browser, 'stderr', /ws:\/\/\S+/)]);
@@ -39,7 +41,7 @@ try {
   ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id) { m.error ? waits.get(m.id)[1](new Error(m.error.message)) : waits.get(m.id)[0](m.result); waits.delete(m.id); } });
   const send = (method, params = {}) => new Promise((ok, no) => { waits.set(++n, [ok, no]); ws.send(JSON.stringify({ id: n, method, params })); });
   const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  const js = async (code) => { const r = await send('Runtime.evaluate', { expression: `(async()=>{const $=(q)=>document.querySelector(q),call=async(n,a)=>(await fetch('/api/'+n,{method:'POST',headers:{'x-penguin':'${KEY}'},body:JSON.stringify(a)})).json();${code}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(`${r.exceptionDetails.exception?.description}\n${code}`); return r.result.value; };
+  const js = async (code) => { const r = await send('Runtime.evaluate', { expression: `(async()=>{const $=(q)=>document.querySelector(q),call=async(n,a)=>(await fetch('/api/'+n,{method:'POST',headers:{'x-waddle':'${KEY}'},body:JSON.stringify(a)})).json();${code}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(`${r.exceptionDetails.exception?.description}\n${code}`); return r.result.value; };
   const only = process.argv.slice(2), shot = async (name) => { await pause(700); if (only.length && !only.includes(name)) return; writeFileSync(join(out, `${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); console.log(name); };
   const write = async (text) => { await js(`const t=$('.box textarea');t.focus();t.value='';t.dispatchEvent(new Event('input'))`); if (text) await send('Input.insertText', { text }); };
   const press = async (key, code) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, windowsVirtualKeyCode: code }); };
@@ -81,9 +83,9 @@ try {
   await js(`$('.talk').scrollTop=0`); await shot('session-top');
   model.open('agents'); await wait('the end', `${state} return !m.busy&&S.rooms.get(S.current).items.size>5`); await tell('jump'); await panel('changes'); await pause(400); await js(`[...document.querySelectorAll('.file')].find((f)=>f.title==='src/login.js').click()`); await shot('answer');
   await panel('usage'); await shot('usage');
-  await tell('new'); await pause(900); room = await id(); await api('mode', { room, mode: 'ask' }); await say(SECOND);
+  await tell('new', work); await pause(900); room = await id(); await api('mode', { room, mode: 'ask' }); await say(SECOND);
   await wait('a question', `${state} return !!m.ask`); await panel('mine'); await shot('ask'); await press('Enter', 13); await wait('the end', `${state} return !m.busy`);
-  await tell('new'); await pause(900); await shot('app');
+  await tell('new', work); await pause(900); await shot('app');
   await tell('go', example); await pause(700);
   await js(`$('.pickbtn[title=Attach]').click()`); await shot('attach'); await press('Escape', 27);
   await write('/'); await shot('commands'); await press('Escape', 27);
@@ -97,21 +99,21 @@ try {
   await js(`$('.search').click()`); await send('Input.insertText', { text: 'cache' }); await pause(600);
   if (await need('Search in past sessions', `return !!$('.find .list b')`)) await shot('search'); await press('Escape', 27);
   await tell('page', 'files'); await pause(500); if (await need('Context page', `return !!$('.papers')`)) await shot('files');
-  const laptop = await otherMac(home, model.url, ['Write the readme', 'Name the lamps', 'Why does the light turn twice?']);
-  try { await tell('page', 'devices'); await laptop.call('devicePair', { code: await api('deviceCode') }); await wait('the other Mac', `return document.querySelectorAll('.far').length>=3`); await pause(2500); await shot('devices'); } finally { await laptop.close(); }
+  await tell('page', 'extensions'); await pause(1200); await shot('extensions');
   await tell('page', null); room = await id();
   if (await need('Agentic effort', `${state} return m.efforts.includes('agentic')`)) { await api('effort', { room, effort: 'agentic' }); await pause(600); await shot('agentic'); await api('effort', { room, effort: 'high' }); }
-  await tell('new'); await pause(900); await panel('mine');
-  await wait('the overview', `return !!$('.pane .split .link')`); await js(`$('.pane .split .link').click()`); await shot('overview'); await js(`$('.pane .split .link').click()`);
+  await panel('mine'); await pause(900); await shot('overview');
+  await tell('new', work); await pause(900);
   for (const t of [{ name: 'Morning check', prompt: 'Run the tests and tell me what broke since yesterday.', every: 'weekdays', at: '09:00' }, { name: 'Dependencies', prompt: 'Look for outdated or unsafe packages. Change nothing.', every: 'week', day: 1, at: '08:30', mode: 'plan' }, { name: 'Release notes', prompt: 'Write notes from the commits of this week.', every: 'week', day: 5, at: '17:00', on: false }]) await api('scheduleSave', { cwd: work, day: 1, mode: 'ask', late: true, on: true, ...t });
   await tell('page', 'schedule'); await shot('schedule');
   await tell('page', 'accounts'); await shot('accounts');
+  await api('set', { key: 'theme', value: 'light' }); await tell('page', 'app'); await shot('light'); await api('set', { key: 'theme', value: 'dark' });
   await js(`$('[data-page=permissions]').click()`); await shot('permissions');
-  await js(`$('[data-page=profile]').click()`); await shot('profile'); await press('Escape', 27);
+  await tell('page', 'profile'); await shot('profile'); await press('Escape', 27);
   // Two side by side: the session, and its terminal with the tests in it.
-  await tell('go', example); await pause(700); await tell('jump'); await js(`penguin.menu('side');penguin.beside({id:'${example}',panel:'terminal'})`); await pause(3000);
+  await tell('go', example); await pause(700); await tell('jump'); await js(`waddle.menu('side');waddle.beside({id:'${example}',panel:'terminal'})`); await pause(3000);
   await js(`[...$('.beside iframe').contentDocument.querySelectorAll('.pane .file')].find((b)=>b.textContent.startsWith('npm test')||b.textContent.startsWith('test')).click()`); await pause(3000); await shot('beside');
-  await js(`penguin.beside(null);penguin.menu('side')`); await pause(400);
+  await js(`waddle.beside(null);waddle.menu('side')`); await pause(400);
   // A session on a branch of its own, ready to commit.
   await tell('branch'); await wait('the branch', `return (await import('/state.js')).S.current!=='${example}'`); await pause(900); room = await id(); await api('mode', { room, mode: 'auto' }); await say(THIRD);
   await wait('the greeting', `${state} return !m.busy&&S.rooms.get(S.current).items.size>4`); await panel('changes'); await pause(900); await js(`$('.pane .file')?.click();$('.commit input').focus()`); await send('Input.insertText', { text: 'Greet people by name' }); await shot('branch');

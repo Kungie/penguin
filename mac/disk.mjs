@@ -7,17 +7,17 @@ import { join } from 'node:path';
 export const WIDTH = 680, HEIGHT = 400, FLOOR = 330, ICON = 112, APP = { x: 85, y: 285 }, FOLDER = { x: 510, y: 285 };
 const BAR = 28; // The title bar counts as part of the window.
 
-/** Makes the disk image `out` from a folder that holds Penguin.app. */
+/** Makes the disk image `out` from a folder that holds Waddle.app. */
 export function image(folder, out) {
-  const work = mkdtempSync(join(tmpdir(), 'penguin-image-')), draft = join(work, 'draft.dmg');
+  const work = mkdtempSync(join(tmpdir(), 'waddle-image-')), draft = join(work, 'draft.dmg');
   // On build machines the disk is sometimes still busy with the last write.
   const hdiutil = (...args) => { for (let left = 4; ; left--) try { return execFileSync('hdiutil', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }); } catch (e) { if (!left) throw e; execFileSync('sleep', ['10']); } };
   try {
     symlinkSync('/Applications', join(folder, 'Applications')); mkdirSync(join(folder, '.background'));
     cpSync(new URL('disk.tiff', import.meta.url), join(folder, '.background/disk.tiff'));
-    hdiutil('create', '-ov', '-volname', 'Penguin', '-srcfolder', folder, '-fs', 'HFS+', '-format', 'UDRW', draft);
+    hdiutil('create', '-ov', '-volname', 'Waddle', '-srcfolder', folder, '-fs', 'HFS+', '-format', 'UDRW', draft);
     const volume = /\/Volumes\/.*$/m.exec(hdiutil('attach', draft, '-readwrite', '-nobrowse', '-noautoopen'))[0].trim();
-    try { arrange(volume, 'Penguin', '.background/disk.tiff'); rmSync(join(volume, '.fseventsd'), { recursive: true, force: true }); execFileSync('sync'); } finally { hdiutil('detach', volume); }
+    try { arrange(volume, 'Waddle', '.background/disk.tiff'); rmSync(join(volume, '.fseventsd'), { recursive: true, force: true }); execFileSync('sync'); } finally { hdiutil('detach', volume); }
     hdiutil('convert', draft, '-ov', '-format', 'ULMO', '-o', out);
     if (!existsSync(out)) throw new Error('hdiutil made no disk image');
   } finally { rmSync(work, { recursive: true, force: true }); }
@@ -30,7 +30,7 @@ export function arrange(volume, name, picture) {
   const frame = { ContainerShowSidebar: false, ShowPathbar: false, ShowSidebar: false, ShowStatusBar: false, ShowTabView: false, ShowToolbar: false, SidebarWidth: 0, WindowBounds: `{{200, 200}, {${WIDTH}, ${HEIGHT + BAR}}}` };
   writeFileSync(join(volume, '.DS_Store'), store([
     ['.', 'bwsp', 'blob', plist(frame)], ['.', 'icvp', 'blob', plist(look)], ['.', 'pBBk', 'blob', bookmark], ['.', 'vSrn', 'long', 1],
-    ['Applications', 'Iloc', 'blob', place(FOLDER)], ['Penguin.app', 'Iloc', 'blob', place(APP)],
+    ['Applications', 'Iloc', 'blob', place(FOLDER)], ['Waddle.app', 'Iloc', 'blob', place(APP)],
   ]));
 }
 

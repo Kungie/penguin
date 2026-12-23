@@ -3,16 +3,17 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { named } from '../home.ts';
 import { vault } from '../membrane/guard.ts';
 
 const CORE = 'core.md', CORE_MAX = 6000;
-export const folder = (cwd: string) => join(cwd, '.penguin', 'rookery');
+export const folder = (cwd: string) => join(named(cwd), 'rookery');
 
 export function ready(cwd: string) {
   const dir = folder(cwd);
   mkdirSync(dir, { recursive: true });
   // Notes describe your work, so they stay out of git unless you decide otherwise.
-  const ignore = join(cwd, '.penguin', '.gitignore');
+  const ignore = join(named(cwd), '.gitignore');
   if (!existsSync(ignore)) writeFileSync(ignore, '*\n');
   return dir;
 }

@@ -1,7 +1,7 @@
-// Turns "penguin" in an open-licensed (OFL) typeface into plain paths → words.mjs. Run only to change a typeface.
-// The font is read in memory; nothing but the seven outlines is kept.
+// Turns the name in an open-licensed (OFL) typeface into plain paths → words.mjs. Run only to change a typeface.
+// The font is read in memory; nothing but the outlines is kept. With an id it changes only that one: node brand/src/outline.mjs 01-arch
 import { writeFileSync } from 'node:fs';
-const FONTS = { '01-arch': ['Outfit', 600, -.012], '02-beak': ['Red Hat Display', 700, -.015], '03-emperor': ['Questrial', 400, -.012], '04-huddle': ['Geist Mono', 600, -.05], '05-brood': ['Unbounded', 500, -.02] };
+const FONTS = { '01-arch': ['Outfit', 600, -.012, 'waddle'], '02-beak': ['Red Hat Display', 700, -.015], '03-emperor': ['Questrial', 400, -.012], '04-huddle': ['Geist Mono', 600, -.05], '05-brood': ['Unbounded', 500, -.02] };
 const r1 = (v) => +v.toFixed(2);
 
 function parse(buf) {
@@ -31,17 +31,17 @@ function parse(buf) {
 const path = (c, f) => { const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, on: 1 }), pts = []; c.forEach((q, i) => { const n = c[(i + 1) % c.length]; pts.push(q); if (!q.on && !n.on) pts.push(mid(q, n)); });
   while (!pts[0].on) pts.push(pts.shift()); const P = (q) => f(q).map(r1).join(' '); let s = `M${P(pts[0])}`; for (let i = 1; i < pts.length; i++) s += pts[i].on ? `L${P(pts[i])}` : `Q${P(pts[i])} ${P(pts[++i] ?? pts[0])}`; return s + 'Z'; };
 
-const out = {};
-for (const [id, [fam, w, track]] of Object.entries(FONTS)) {
+const only = process.argv[2], out = only ? { ...(await import('./words.mjs')).WORDS } : {};
+for (const [id, [fam, w, track, word = 'penguin']] of Object.entries(FONTS).filter(([id]) => !only || id === only)) {
   const q = `https://fonts.googleapis.com/css2?family=${fam.replaceAll(' ', '+')}${w === 400 ? '' : `:wght@${w}`}`;
   const css = await (await fetch(q, { headers: { 'user-agent': 'node' } })).text();
   const font = parse(await (await fetch(css.match(/url\((\S+?\.ttf)\)/)[1])).arrayBuffer());
-  const gl = [...'penguin'].map(font.glyph), xh = Math.max(...gl[2].cs.flat().map((p) => p.y)), k = 60 / xh; // x-height = 60
+  const gl = [...word].map(font.glyph), xh = Math.max(...gl[word.search(/[na]/)].cs.flat().map((p) => p.y)), k = 60 / xh; // x-height = 60
   let x = 0; const letters = []; let dot, l = 1e9, r = -1e9, t = 1e9, b = -1e9;
   gl.forEach((g, i) => { const f = (p) => [(p.x + x) * k, (xh - p.y) * k]; let s = '';
     for (const c of g.cs) { const pts = c.map(f), bx = [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
       l = Math.min(l, bx[0]); r = Math.max(r, bx[2]); t = Math.min(t, bx[1]); b = Math.max(b, bx[3]);
-      if (i === 5 && bx[3] <= 0) dot = { d: path(c, f), box: bx.map(r1) }; else s += path(c, f); }
+      if (word[i] === 'i' && bx[3] <= 0) dot = { d: path(c, f), box: bx.map(r1) }; else s += path(c, f); }
     letters.push(s); x += g.adv + track * font.em; });
   out[id] = { font: fam, x: r1(l), y: r1(t), w: r1(r - l), h: r1(b - t), letters: letters.join(''), dot };
   console.log(id, fam, out[id].w, out[id].h, dot?.box);

@@ -9,7 +9,7 @@ import { PAST } from './past.mjs';
 const FILES = {
   'package.json': '{\n  "name": "harbor",\n  "type": "module",\n  "scripts": { "test": "node --test" }\n}\n',
   'README.md': '# Harbor\n\nSign-in for a small booking site.\n',
-  '.gitignore': '.penguin\n',
+  '.gitignore': '.waddle\n',
   'AGENTS.md': 'Plain Node, no dependencies.\nEvery change comes with a test.\nNever write a PIN to a log.\n',
   'src/users.js': `const users = new Map([['alice', { pin: '4821', name: 'Alice' }]]);\n\nexport const find = (name) => users.get(name);\n`,
   'src/login.js': `import { find } from './users.js';\n\n// Returns the user, or null when the PIN is wrong.\nexport function login(name, pin, ip) {\n  const user = find(name);\n  if (!user || user.pin !== pin) return null;\n  return { name: user.name, at: Date.now() };\n}\n`,
@@ -21,7 +21,7 @@ export function project(dir) {
   put(FILES);
   const git = (...a) => execFileSync('git', ['-c', 'user.name=Harbor', '-c', 'user.email=harbor@example.com', '-c', 'commit.gpgsign=false', ...a], { cwd: dir, stdio: 'ignore' });
   git('init', '-b', 'main'); git('add', '.'); git('commit', '-m', 'Sign-in with a PIN'); git('checkout', '-b', 'limit-logins');
-  put({ '.penguin/rookery/core.md': 'Harbor signs people in with a PIN. Plain Node, no dependencies.\nTests: npm test. Small files, one job each.\n', '.penguin/rookery/Decisions.md': 'PINs stay four digits. Protection comes from limits, not from length.\n' });
+  put({ '.waddle/rookery/core.md': 'Harbor signs people in with a PIN. Plain Node, no dependencies.\nTests: npm test. Small files, one job each.\n', '.waddle/rookery/Decisions.md': 'PINs stay four digits. Protection comes from limits, not from length.\n' });
 }
 
 const LIMIT = `// Five wrong tries, then a pause of fifteen minutes.\nconst TRIES = 5, PAUSE = 15 * 60_000;\nconst wrong = new Map();\n\nexport function blocked(key, now = Date.now()) {\n  const w = wrong.get(key);\n  return !!w && w.count >= TRIES && now - w.last < PAUSE;\n}\n\nexport function miss(key, now = Date.now()) {\n  const w = wrong.get(key);\n  const fresh = !w || now - w.last >= PAUSE;\n  wrong.set(key, { count: fresh ? 1 : w.count + 1, last: now });\n}\n\nexport const clear = (key) => wrong.delete(key);\n`;

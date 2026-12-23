@@ -1,9 +1,12 @@
 // The conversation: what you say on the right, what comes back on the left.
-import { $, base, clock, count, fill, h, line, raw, sq } from './kit.js';
-import { S, room, tell } from './state.js';
+import { $, base, call as ask, clock, count, fill, h, line, own, raw, sq, t } from './kit.js';
+import { asks, on, S, room, tell } from './state.js';
+import { showTerm } from './term.js';
+import { say } from './composer.js';
 import { still } from './fx.js';
-import { icon, speciesOf } from './species.js';
-import { code, diff, edits, markdown } from './text.js';
+import { badge, mine, myBadge } from './ranks.js';
+import { speciesOf } from './species.js';
+import { code, copy, diff, edits, markdown } from './text.js';
 
 const PAGE = 160;
 export const talk = h('div.talk');
@@ -15,47 +18,96 @@ const settle = () => { if (stick) talk.scrollTop = talk.scrollHeight; };
 new ResizeObserver(settle).observe(talk);
 
 const lines = (t) => (t ? t.replace(/\n$/, '').split('\n').length : 0);
-/** What came of a call, in two words. */
-function gist(i, body) {
-  if (i.state === 'run') return '';
-  if (i.state === 'error') return i.out === 'Stopped' ? 'stopped' : 'failed';
-  if (body) { const n = (c) => body.querySelectorAll(c).length, plus = n('.add'), minus = n('.cut2'); return [plus && `+${plus}`, minus && `−${minus}`].filter(Boolean).join(' '); }
-  const n = lines(i.out); return /^(read|grep|find|ls|bash)$/.test(i.tool) && n > 1 ? `${n}${i.more ? '+' : ''} lines` : '';
+/** What came of a call, in two words, and the tone that says how it went: as expected, only in part, or not at all. */
+function came(i, body) {
+  if (i.state === 'run') return ['ink', ''];
+  if (i.state === 'error') return i.out === 'Stopped' || /aborted$/.test(i.out) ? ['cloud', 'stopped'] : /timed out after/.test(i.out) ? ['cloud', 'timed out'] : ['rose', 'failed'];
+  if (body) { const n = (c) => body.querySelectorAll(c).length, plus = n('.add'), minus = n('.cut2'); return ['local', own([plus && `+${plus}`, minus && `−${minus}`].filter(Boolean).join(' ') || '0')]; }
+  if (i.tool === 'terminal' && /^The user did not run it/.test(i.out)) return ['cloud', 'not run'];
+  { const c = i.tool === 'terminal' && /Ended with exit code (\d+)$/.exec(i.out); if (c) return c[1] === '0' ? ['local', 'done'] : ['rose', own(`exit code ${c[1]}`)]; }
+  if (/^(grep|find|ls)$/.test(i.tool) && (!i.out.trim() || /^(No \w+ found|\(empty)/.test(i.out))) return ['cloud', 'nothing found'];
+  const n = lines(i.out), many = /^(read|grep|find|ls|bash)$/.test(i.tool) && n > 1 ? `${n}${i.more ? '+' : ''} lines` : '';
+  return i.part ? ['cloud', many ? `part, ${many}` : 'part'] : ['local', many || 'done'];
 }
+// Pictures and PDFs, small, under what they belong to. They are read when they come into view, and open beside the conversation.
+const SHOTS = new IntersectionObserver((all) => { for (const e of all) if (e.isIntersecting) { SHOTS.unobserve(e.target); void e.target.load(); } }, { rootMargin: '600px' });
+function shots(id) {
+  const at = shown, el = h('div.shots'); SHOTS.observe(el);
+  el.load = async () => {
+    const got = await ask('shown', { room: at, id }).catch(() => []); if (!got.length) return el.remove();
+    fill(el, got.map((f) => { const open = async () => { f.path ??= await ask('attach', { name: `${f.name}.${f.type.split('/')[1]?.replace('jpeg', 'jpg') ?? 'png'}`, data: f.data }).catch(() => null); if (f.path) tell('preview', f.path); };
+      return f.data ? h('button.shot', { title: own(f.name), 'aria-label': own(f.name), onclick: open }, h('img', { src: `data:${f.type};base64,${f.data}`, alt: '', onload: settle })) : h('button.att', { title: own(f.path), onclick: open }, line('file', 14), h('span.cut', own(f.name))); }));
+    settle();
+  };
+  return el;
+}
+const withShots = (el, id) => { if (room()?.visit) return el; el.classList.remove('item'); return h('div.item', el, shots(id)); };
+
+// A command that only you can run: it runs in the terminal, and the agent reads what came out.
+const begun = new Map();
+async function runIt(id, command) { try { const { id: term } = await ask('deskRun', { room: shown, id, command }); begun.set(id, term); showTerm(term); return term; } catch (e) { say(e); } }
+function handed(i) {
+  const foot = h('div.btns'), mine = !room()?.visit;
+  const draw = () => fill(foot, begun.has(i.id) ? h('button.link', { onclick: () => showTerm(begun.get(i.id)) }, 'Open the terminal') : [h('button.btn', { onclick: async () => { await runIt(i.id, i.input.command); draw(); } }, 'Run in terminal'), i.state === 'run' && h('button.btn', { onclick: () => ask('deskSkip', { room: shown, id: i.id }).catch(() => {}) }, 'Skip')]);
+  if (mine) draw();
+  return h('div.hand.item', i.input.why && h('p', own(i.input.why)), code(i.input.command, 'bash'), foot);
+}
+/** What you were asked, and what you said. */
+const asked = (i) => h('div.answers.item', i.input.questions.map((q) => h('div', h('p.dim', own(q.question)), h('p', q.answer === undefined ? h('span.dim', 'No answer') : own(q.answer)))));
+/** Commands in an answer can go to the terminal too. */
+function runs(el) { if (!room()?.visit) for (const c of el.querySelectorAll('.code[data-lang]')) if (/^(bash|sh|zsh|shell)$/i.test(c.dataset.lang)) { const words = c.querySelector('pre').textContent; c.querySelector('.copy').before(h('button.link.run', { onclick: () => runIt('', words) }, 'Run in terminal')); } return el; }
+
 function call(i) {
   if (i.tool === 'agent') return agent(i);
-  if (i.tool === 'show' && i.state !== 'error') return place(i);
+  if (i.tool === 'show' && i.state !== 'error') return i.pics ? withShots(place(i), i.id) : place(i);
+  if (i.tool === 'terminal' && i.input.action === 'ask' && i.input.command && (i.state === 'run' || (i.state === 'error' && i.out === 'Stopped'))) return handed(i);
+  if (i.tool === 'question' && i.state === 'ok' && i.input.questions?.some((q) => 'answer' in q)) return asked(i);
+  const el = plainCall(i); return i.pics ? withShots(el, i.id) : el;
+}
+function plainCall(i) {
   const body = i.tool === 'edit' ? diff(edits(i.input.edits ?? [])) : i.tool === 'write' ? diff((i.input.content ?? '').replace(/\n$/, '').split('\n').map((l) => `+ ${l}`).join('\n')) : null;
   const more = i.tool === 'bash' && i.input.command?.includes('\n') ? code(i.input.command) : null;
   const text = body ? (i.state === 'error' ? i.out : '') : i.out;
-  const el = h(`details.call.item.${i.state}`, { open: i.state === 'error' }, h('summary', sq(i.state === 'error' ? 'rose' : i.state === 'run' ? 'ink' : 'line'), h('b', i.tool.replace(/^mcp__(.+?)__/, '$1 ')), h('span.cut', { title: i.on }, i.on), h('small', gist(i, body))));
+  const [tone, word] = came(i, body);
+  const el = h(`details.call.item.${i.state}`, { open: tone === 'rose' }, h('summary', sq(tone), h('b', own(i.tool.replace(/^mcp__(.+?)__/, '$1 '))), h('span.cut', { title: i.on }, own(i.on)), h('small', { c: tone }, word)));
   let drawn = false;
-  const draw = () => { if (drawn || !el.open) return; drawn = true; el.append(...[more, body, text && (i.tool === 'read' && i.state === 'ok' ? h('pre.file2', text + (i.more ? '\n…' : '')) : h('div.out', text + (i.more ? '\n…' : '')))].filter(Boolean)); };
+  const draw = () => { if (drawn || !el.open) return; drawn = true; el.append(...[more, body, text && (i.tool === 'read' && i.state === 'ok' ? h('pre.file2', own(text + (i.more ? '\n…' : ''))) : h('div.out', own(text + (i.more ? '\n…' : ''))))].filter(Boolean)); };
   el.ontoggle = draw; draw();
   if (!body && !text && !more) el.firstChild.onclick = (e) => e.preventDefault();
   return el;
 }
 /** A place in the code that carries a decision: what, why, then the lines. */
-const place = (i) => h('div.place.item', h('b', i.input.title ?? ''), i.input.why && h('p', i.input.why), i.input.code && [h('small', `${i.on}:${i.input.from}`), code(i.input.code)]);
+const place = (i) => h('div.place.item', h('b', own(i.input.title)), i.input.why && h('p', own(i.input.why)), i.input.code && [h('small', own(`${i.on}:${i.input.from}`)), code(i.input.code)]);
+/** Who wrote it, when it was not you. */
+const sender = (name) => { const p = (room()?.visit?.people ?? room()?.meta?.people ?? []).find((x) => x.name === name); return [p && badge(p.bird, 24, { level: p.level, tone: p.tone ?? 'ink' }), h('small', own(name))]; };
 /** An agent speaks like the model does, under its own name and in its own tone. */
 function agent(i) {
-  const id = i.input.who ?? 'little', s = speciesOf(id), r = room()?.meta?.agents?.findLast((a) => a.bird === id && i.input.task?.startsWith(a.task.slice(0, 900))), works = i.state === 'run';
+  const id = i.input.who ?? 'little', s = speciesOf(id), r = room()?.meta?.agents?.findLast((a) => a.bird === id && i.input.task?.startsWith(a.task.slice(0, 900))), works = i.state === 'run', level = room()?.visit ? r?.level ?? 0 : mine(id);
   const facts = works ? '' : [r && clock(r.ms), r?.out && `${count(r.out)} tokens`].filter(Boolean).join('   ');
-  const el = h(`div.agent.item.${i.state}`, { style: `--c:var(--${s.tone})` }, raw(icon(id, 26)), h('div.grow', h('div.who', h('b', s.name), h('span.cut', { title: i.input.task }, (i.input.task ?? '').split('\n')[0]), h('small', facts)), works && h('div.now.cut', r?.now || 'Starting'), i.state === 'error' && h('div.dim', i.out || 'Failed')));
+  const el = h(`div.agent.item.${i.state}`, { 'data-bird': id, style: `--c:var(--${s.tone})` }, badge(id, 26, { level, own: !room()?.visit }), h('div.grow', h('div.who', h('b', s.name), h('span.cut', { title: i.input.task }, own((i.input.task ?? '').split('\n')[0])), h('small', facts)), works && h('div.now.cut', r?.now || 'Starting'), i.state === 'error' && h('div.dim', i.out || 'Failed')));
   if (i.state === 'ok' && i.out) {
     const said = markdown(i.out), long = lines(i.out) > 14 || i.out.length > 900, told = opened.has(i.id);
     said.classList.add('report'); if (long && !told) said.classList.add('short');
     el.children[1].append(said);
-    if (long) { const b = h('button.link', { onclick() { const short = said.classList.toggle('short'); short ? opened.delete(i.id) : opened.add(i.id); b.textContent = short ? 'All of it' : 'Less'; } }, told ? 'Less' : 'All of it'); el.children[1].append(b); }
+    if (long) { const b = h('button.link', { onclick() { const short = said.classList.toggle('short'); short ? opened.delete(i.id) : opened.add(i.id); b.textContent = t(short ? 'All of it' : 'Less'); } }, told ? 'Less' : 'All of it'); el.children[1].append(b); }
   }
   return el;
 }
 const opened = new Set();
+/** Under a message, on hover: copy it, or answer it. What you have selected in it goes first. */
+function acts(i) {
+  const words = () => { const s = getSelection(), text = String(s).trim(); return text && el.parentNode?.contains(s.anchorNode) ? text : i.text; };
+  const again = h('button.tool.small', { title: 'Copy', 'aria-label': 'Copy', onclick: () => { void copy(words()); again.replaceChildren(line('check', 14)); setTimeout(() => again.replaceChildren(line('copy', 14)), 1200); } }, line('copy', 14));
+  const el = h('div.acts', again, h('button.tool.small', { title: 'Reply', 'aria-label': 'Reply', onclick: () => tell('reply', words()) }, line('reply', 14)));
+  return el;
+}
+/** What you said. The part you answered stands above it. */
+function yours(text) { const m = /^((?:>.*\n?)+)\n*([^]*)$/.exec(text); return m && m[2].trim() ? [h('blockquote', own(m[1].replace(/^> ?/gm, '').trim())), own(m[2])] : own(text); }
 function draw(i, isLive) {
   switch (i.kind) {
-    case 'you': return h(`div.you.item${i.who ? '.from' : ''}`, i.who && h('small', i.who), i.text, i.files?.map((f) => h('button.att', { title: f, onclick: () => tell('preview', f) }, line(f.endsWith('/') ? 'folder' : 'file', 14), h('span.cut', base(f.replace(/\/$/, ''))))), i.images ? h('div.dim', i.images === 1 ? '1 image' : `${i.images} images`) : null);
-    case 'text': { const el = markdown(i.text); el.classList.add('item'); return el; }
-    case 'thinking': return h(`details.think.item${isLive ? '.run' : ''}`, h('summary', isLive ? 'Thinking' : 'Thoughts'), h('div', i.text));
+    case 'you': return h(`div.you.item${i.who ? '.from' : ''}`, i.who ? sender(i.who) : myBadge(S.settings.bird ?? 'emperor', 24, S.settings.tone ?? 'ink'), yours(i.text), i.files?.map((f) => h('button.att', { title: f, onclick: () => tell('preview', f) }, line(f.endsWith('/') ? 'folder' : 'file', 14), h('span.cut', own(base(f.replace(/\/$/, '')))))), i.images ? (room()?.visit ? h('div.dim', i.images === 1 ? '1 image' : `${i.images} images`) : shots(i.id)) : null, i.text && acts(i));
+    case 'text': { const el = markdown(i.text); el.classList.add('item'); if (i.id && !isLive) { runs(el); el.append(acts(i)); } return el; }
+    case 'thinking': return h(`details.think.item${isLive ? '.run' : ''}`, h('summary', isLive ? 'Thinking' : 'Thoughts'), h('div', own(i.text)));
     case 'tool': return call(i);
     default: return h(`div.note.item${i.tone === 'error' ? '.error' : ''}`, h('span', i.text));
   }
@@ -92,11 +144,11 @@ function earlier() {
 const SLOW = 260;
 let flow = null;
 /** Ends it at once, with the whole text in its place. */
-const stop = () => { const f = flow; flow = null; if (!f) return; clearTimeout(f.timer); if (f.text !== f.goal) f.el.replaceChildren(...draw({ kind: 'text', text: f.goal }).childNodes); };
+const stop = () => { const f = flow; flow = null; if (!f) return; clearTimeout(f.timer); if (f.text === f.goal) return; f.el.replaceChildren(...draw({ kind: 'text', text: f.goal }).childNodes, ...f.tail); if (f.tail.length) runs(f.el); };
 function pour(el, text, last) {
   if (still() || document.hidden) { stop(); return el; }
   if (!flow || !text.startsWith(flow.text)) { stop(); flow = { text: '', long: 0, born: [] }; }
-  const f = flow; clearTimeout(f.timer); f.el = el; f.goal = text;
+  const f = flow; clearTimeout(f.timer); f.el = el; f.goal = text; f.tail = [...el.children].filter((x) => x.className === 'acts');
   const next = () => {
     const now = performance.now(), left = text.length - f.text.length;
     if (left > 0 && now - (f.at ?? 0) >= 30) {
@@ -106,8 +158,8 @@ function pour(el, text, last) {
     const fresh = draw({ kind: 'text', text: f.text });
     const long = fresh.textContent.length; f.born = f.born.filter((b) => now - b.at < SLOW && b.from < long);
     if (long > f.long) f.born.push({ from: f.long, at: now }); f.long = long;
-    fade(fresh, f.born, now); el.replaceChildren(...fresh.childNodes); settle();
-    if (f.text !== text) f.timer = setTimeout(next, 33); else if (last && flow === f) flow = null;
+    fade(fresh, f.born, now); el.replaceChildren(...fresh.childNodes, ...f.tail); settle();
+    if (f.text !== text) f.timer = setTimeout(next, 33); else if (last && flow === f) { flow = null; runs(el); }
   };
   next(); return el;
 }
@@ -155,9 +207,12 @@ export function showLive() {
 export function showWaits() {
   const m = room()?.meta;
   for (const i of room()?.items.values() ?? []) if (i.kind === 'tool' && i.tool === 'agent' && nodes.has(i.id)) { const old = nodes.get(i.id), el = agent(i); el.classList.add('old'); if (el.textContent === old.textContent) continue; old.replaceChildren(...el.childNodes); old.className = el.className; }
-  fill(waits, [...(m?.queue ?? []).map((t) => ({ who: 'Next', text: t.replace(/^From [^\n]*:\n/, '') })), ...(m?.waits ?? [])].map((w) => h('div.note.item.old', sq('dim'), h('span.cut', `${w.who}  ${w.text}`))));
+  // Your own message goes in after the step the agent is on. You can send it now, or take it back.
+  const mine = !room()?.visit, back = async (at) => { const { text } = await ask('unsay', { room: shown, at }).catch(() => ({})); if (text) tell('take', text); };
+  fill(waits, (m?.queue ?? []).map((q, at) => h('div.wait.item.old', sq('cloud'), h('span.cut', own(q.replace(/^From [^\n]*:\n/, ''))), h('span.dim', 'waits'), mine && !m.stopping && [at ? null : h('button.link', { title: 'Ends the step it is on', onclick: () => ask('hurry', { room: shown }).catch(() => {}) }, 'Send now'), h('button.tool.small', { title: 'Take it back', 'aria-label': 'Take it back', onclick: () => back(at) }, line('close', 12))])),
+    (m?.waits ?? []).map((w) => h('div.wait.item.old', sq('dim'), h('span.dim', own(w.who)), h('span.cut', own(w.text)), h('span.dim', 'waits'))));
   const was = pulse.hidden; pulse.hidden = !m?.busy;
-  if (m?.busy) { const text = m.ask ? 'Waits for you' : m.now || 'Working'; pulse.classList.toggle('asks', !!m.ask); if (pulse.children[1].textContent !== text) pulse.children[1].textContent = text; beat(); }
+  if (m?.busy) { const text = t(asks(m) ? 'Waits for you' : m.now || 'Working'); pulse.classList.toggle('asks', asks(m)); if (pulse.children[1].textContent !== text) pulse.children[1].textContent = text; beat(); }
   if (was !== pulse.hidden) settle();
 }
 export const beat = () => { const m = room()?.meta; if (m?.busy && m.since) pulse.children[2].textContent = clock(Date.now() - m.since); };

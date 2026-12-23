@@ -2,7 +2,7 @@
 
 /** The lines of a git diff, or of text with - and + in front. `n` is the line in the file, for removed lines in the old one. */
 export function parse(text) {
-  // Penguin's own diffs have a space after the sign, git's have none.
+  // Waddle's own diffs have a space after the sign, git's have none.
   const spaced = !/^(@@|diff --git)/m.test(text), out = [];
   let head = true, old = 0, now = 0;
   for (const l of text.split('\n')) {

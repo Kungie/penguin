@@ -1,12 +1,12 @@
-// Penguin in the terminal: pi in this process, with Penguin inside.
+// Waddle in the terminal: pi in this process, with Waddle inside.
 import { agentDir } from './boot.ts';
 import { InteractiveMode, main } from '@earendil-works/pi-coding-agent';
-import penguin from './index.ts';
+import waddle from './index.ts';
 import { enterScreen, leaveScreen, writeTheme } from './ui/theme.ts';
 
 writeTheme(agentDir);
 
-// An empty screen stays empty: Penguin has its own search tools and asks for a sign-in when you send.
+// An empty screen stays empty: Waddle has its own search tools and asks for a sign-in when you send.
 const screen = InteractiveMode.prototype as any, warn = screen.showWarning;
 screen.showManagedToolStatus = () => {};
 screen.showWarning = function (text: string) { if (!text.startsWith('No models available')) warn.call(this, text); };
@@ -17,4 +17,4 @@ if (process.stdin.isTTY && process.stdout.isTTY && !args.some((a) => /^(-p|--pri
   process.once('exit', () => process.stdout.write(leaveScreen));
 }
 // Other extensions run in this process and could call a model on their own, so none are loaded.
-await main(['--no-extensions', ...args], { extensionFactories: [{ name: 'penguin', factory: penguin, hidden: true }] });
+await main(['--no-extensions', ...args], { extensionFactories: [{ name: 'waddle', factory: waddle, hidden: true }] });

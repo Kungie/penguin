@@ -1,15 +1,15 @@
-// `penguin do …`: works the open app from a terminal, a script or an agent. Loads nothing of the harness.
+// `waddle do …`: works the open app from a terminal, a script or an agent. Loads nothing of the harness.
 import { readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { HOME } from './home.ts';
 
-const HELP = `penguin do sessions                     Every session, newest first
-penguin do new "task" [--in folder] [--name title] [--wait]
-penguin do send <session> "words" [--wait]
-penguin do wait <session> [--seconds 600]
-penguin do read <session> [--last 6]
-penguin do open <session>               Show it in the window
-penguin do schedule "task" --at 09:00 [--every day|hour|weekdays|week|once] [--day 1] [--date 2030-01-31] [--in folder]
+const HELP = `waddle do sessions                     Every session, newest first
+waddle do new "task" [--in folder] [--name title] [--wait]
+waddle do send <session> "words" [--wait]
+waddle do wait <session> [--seconds 600]
+waddle do read <session> [--last 6]
+waddle do open <session>               Show it in the window
+waddle do schedule "task" --at 09:00 [--every day|hour|weekdays|week|once] [--day 1] [--date 2030-01-31] [--in folder]
 
 A session is an id, its end, or its title. Add --json for data.
 `;
@@ -20,10 +20,10 @@ export async function run(argv: string[]) {
   const what = words.shift() ?? '', out = (s: string) => void process.stdout.write(`${s}\n`);
   if (flags.help || !what || what === 'help') return out(HELP.trimEnd());
   let door: { url: string; token: string };
-  try { door = JSON.parse(readFileSync(join(process.env.PENGUIN_HOME || join(homedir(), '.penguin'), 'door.json'), 'utf8')); } catch { throw new Error('Penguin is not open'); }
-  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(door.url)) throw new Error('Penguin is not open');
+  try { door = JSON.parse(readFileSync(join(HOME, 'door.json'), 'utf8')); } catch { throw new Error('Waddle is not open'); }
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(door.url)) throw new Error('Waddle is not open');
   const call = async (name: string, body: object): Promise<any> => {
-    let r: Response; try { r = await fetch(`${door.url}/door/${name}`, { method: 'POST', headers: { 'x-penguin-door': door.token }, body: JSON.stringify(body) }); } catch { throw new Error('Penguin is not open'); }
+    let r: Response; try { r = await fetch(`${door.url}/door/${name}`, { method: 'POST', headers: { 'x-waddle-door': door.token }, body: JSON.stringify(body) }); } catch { throw new Error('Waddle is not open'); }
     if (r.status === 404) throw new Error(`No such command: ${name}\n\n${HELP}`); const v: any = await r.json(); if (!r.ok) throw new Error(v.error); return v;
   };
   const cwd = resolve(typeof flags.in === 'string' ? flags.in : '.'), rest = () => words.join(' ');

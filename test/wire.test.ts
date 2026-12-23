@@ -9,7 +9,7 @@ import { PREFERRED } from '../src/family.ts';
 import { COMMON_USERS } from '../src/membrane/detect.ts';
 import { fakeClaude, fakeServer, models } from './fake-server.ts';
 
-const BIN = new URL('../bin/penguin.mjs', import.meta.url).pathname;
+const BIN = new URL('../bin/waddle.mjs', import.meta.url).pathname;
 const IBAN = 'TR33 0006 1005 1978 6457 8413 26', EMAIL = 'alice.kaya@example.com', TCKN = '10000000146', HOST = 'db-prod-2.internal', PASSWORD = 'kestrel-blue-42';
 // A common name such as "runner" on a build machine is sent as it is.
 const ME = userInfo().username;
@@ -19,13 +19,13 @@ const dirs: string[] = [];
 after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
 function setup(port: number, options: { level?: string; host?: string } = {}) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'penguin-test-')));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'waddle-test-')));
   dirs.push(root);
   const home = join(root, 'home'), cwd = join(root, 'project');
   mkdirSync(join(home, 'agent'), { recursive: true }); mkdirSync(cwd);
   writeFileSync(join(home, 'agent', 'models.json'), models(port, options.host));
   if (options.level) writeFileSync(join(home, 'state.json'), JSON.stringify({ level: options.level }));
-  const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, PENGUIN_HOME: home };
+  const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, WADDLE_HOME: home };
   return { home, cwd, env };
 }
 
@@ -85,10 +85,10 @@ test('compact goes through the guard too, and leaves a masked note', async () =>
   assert.match(compact, /"success":true/, out.slice(-600) + err);
   assert.ok(server.seen.length >= 3, `${server.seen.length} requests`);
   clean(server.seen);
-  const dir = join(at.cwd, '.penguin', 'rookery'), note = readFileSync(join(dir, readdirSync(dir)[0]!), 'utf8');
+  const dir = join(at.cwd, '.waddle', 'rookery'), note = readFileSync(join(dir, readdirSync(dir)[0]!), 'utf8');
   assert.match(note, /⟦IBAN·1⟧/);
   for (const value of PRIVATE) assert.ok(!note.includes(value));
-  assert.equal(readFileSync(join(at.cwd, '.penguin', '.gitignore'), 'utf8'), '*\n');
+  assert.equal(readFileSync(join(at.cwd, '.waddle', '.gitignore'), 'utf8'), '*\n');
 });
 
 test('Local sends nothing to a model elsewhere', async () => {

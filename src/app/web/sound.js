@@ -1,4 +1,4 @@
-// Two noots when the work is done, one that goes up when Penguin waits for you. Made here from a few harmonics, no file.
+// Two noots when the work is done, one that goes up when Waddle waits for you. Made here from a few harmonics, no file.
 import { isMac, native } from './kit.js';
 
 const RATE = 22050;
