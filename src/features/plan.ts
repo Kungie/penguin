@@ -4,6 +4,7 @@ import { idOf, keepMode, modeOf, MODES, type HasSession, type Mode } from '../st
 import { ask, canAsk } from '../ask.ts';
 import { PLAN_TOOLS } from './gate.ts';
 import { rightsOf } from './rights.ts';
+import { fit } from './small.ts';
 
 const before = new Map<string, string[]>();
 
@@ -11,7 +12,7 @@ export function setMode(pi: ExtensionAPI, ctx: HasSession, mode: Mode) {
   const id = idOf(ctx), tools = before.get(id);
   if (mode === 'plan' && modeOf(ctx) !== 'plan') { before.set(id, pi.getActiveTools()); pi.setActiveTools(PLAN_TOOLS.filter((t) => pi.getAllTools().some((x) => x.name === t))); }
   if (mode !== 'plan' && tools) { pi.setActiveTools(tools); before.delete(id); }
-  keepMode(ctx, mode);
+  keepMode(ctx, mode); fit(pi, ctx);
 }
 export const nextMode = (pi: ExtensionAPI, ctx: HasSession) => setMode(pi, ctx, MODES[(MODES.indexOf(modeOf(ctx)) + 1) % MODES.length]!);
 

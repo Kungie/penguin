@@ -11,6 +11,7 @@ import { setMode } from '../features/plan.ts';
 import { ownRelay } from '../features/relay.ts';
 import { Checkpoints } from '../features/rewind.ts';
 import { onSteps, stepsOf } from '../features/steps.ts';
+import { onReading } from '../local/speak.ts';
 import { groupOf, signed, speaker, touches, touchesOf } from '../features/together.ts';
 import waddle from '../index.ts';
 import { isLocal } from '../membrane/guard.ts';
@@ -65,13 +66,14 @@ export class Room {
   private constructor(session: AgentSession, cwd: string, emit: Emit) {
     this.session = session; this.cwd = cwd; this.#emit = emit;
     this.#reread();
-    this.#off = session.subscribe((e) => this.#on(e));
+    const off = session.subscribe((e) => this.#on(e)), quiet = onReading((id, doing) => { if (id === this.id && this.#busy) { this.#now = doing ?? 'Thinking'; this.touch(); } });
+    this.#off = () => { off(); quiet(); };
   }
   get id() { return this.session.sessionId; }
   /** pi's own command for its servers. A sign-in ends when the browser comes back. */
   server(does: 'login' | 'reconnect', name: string) { return this.session.prompt(`/mcp ${does} ${name}`); }
   get busy() { return this.#busy || this.session.isCompacting; }
-  get ctx() { return { sessionManager: this.session.sessionManager }; }
+  get ctx() { return { sessionManager: this.session.sessionManager, model: this.session.model }; }
 
   async #bind(fresh: boolean) {
     answerFor(this.id, (rows, q, signal) => new Promise((ok) => {
@@ -210,6 +212,12 @@ export class Room {
     const list = runtime.getAvailableSnapshot().filter((m) => m.provider === provider), model = id ? list.find((m) => m.id === id) : list.find((m) => m.id === PREFERRED[provider]) ?? list[0];
     if (!model) throw new Error('This model is not signed in');
     await this.session.setModel(model); this.touch();
+  }
+
+  /** The same model with what is known of it now, for instance another context. */
+  async renew(runtime: ModelRuntime) {
+    const m = this.session.model, now = m && runtime.getAvailableSnapshot().find((x) => x.provider === m.provider && x.id === m.id);
+    if (now && !this.busy && now.contextWindow !== m.contextWindow) { await this.session.setModel(now); this.touch(); }
   }
 
   async points() {

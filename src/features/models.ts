@@ -1,7 +1,7 @@
 // /model and /login: Claude, ChatGPT, Gemini, or a model on this machine.
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { PREFERRED, PROVIDERS } from '../family.ts';
-import { discover } from '../local.ts';
+import { discover, remember } from '../local/find.ts';
 import { isLocal } from '../membrane/guard.ts';
 import { familyName } from '../settings.ts';
 import { ask } from '../ask.ts';
@@ -19,10 +19,12 @@ export function label(model: Model | undefined) {
   return (model.name ?? model.id).replace(/^Claude /, '').replace(/ \(latest\)$/, '');
 }
 
-/** Finds models on this machine and makes them known to pi. */
+let remembered = false;
+/** Finds models on this machine and makes them known to pi. Those of your servers elsewhere stand under Other. */
 export async function findLocal(pi: ExtensionAPI, ctx: ExtensionContext): Promise<Model[]> {
-  const servers = await discover({ registerProvider: (name: string, config: any) => pi.registerProvider(name, config) } as any);
-  return servers.flatMap((s) => s.models.flatMap((m) => ctx.modelRegistry.find(m.provider, m.id) ?? [])) as Model[];
+  const runtime = { registerProvider: (name: string, config: any) => pi.registerProvider(name, config) } as any;
+  if (!remembered) { remembered = true; remember(runtime); }
+  return (await discover(runtime)).filter((s) => !s.at).flatMap((s) => s.models.flatMap((m) => ctx.modelRegistry.find(m.provider, m.id) ?? [])) as Model[];
 }
 
 async function choose(pi: ExtensionAPI, ctx: ExtensionContext, models: Model[], typed: string) {
@@ -44,6 +46,7 @@ export async function chooseLocal(pi: ExtensionAPI, ctx: ExtensionContext) {
 }
 
 export async function chooseModel(pi: ExtensionAPI, ctx: ExtensionContext, login: Login) {
+  await findLocal(pi, ctx);
   const available = ctx.modelRegistry.getAvailable() as Model[];
   const of = (f: Family) => { for (const p of f.providers) { const list = available.filter((m) => m.provider === p); if (list.length) return list; } return []; };
   const rows: Row<Family | 'local' | 'other'>[] = FAMILIES.map((f) => ({ name: f.name, note: of(f).length ? 'signed in' : 'sign in', value: f }));

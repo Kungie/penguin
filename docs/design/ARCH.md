@@ -153,7 +153,7 @@ Code: comment `dim`, string `local`, number `cloud`, keyword `violet`, type `ros
 
 **Invite code.** On the profile: your code with Copy and New code, a field for the code of a friend, and the friends you have. With a code a friend can call you into a session from People; the invitation waits in your inbox. Both have to be on one network. A message of a friend stands at the right like yours, with their penguin and name.
 
-**Settings.** A page over the middle and right columns: sections on the left, rows on the right. A row is a name, one line of help in `dim`, and the control at the right edge. A switch is a 28 by 16 px square-cornered box with a square in it. App holds what belongs to the program and not to the work: appearance, language, updates, data. A button that removes data asks once more in its own place.
+**Settings.** A page over the middle and right columns: sections on the left, rows on the right. A row is a name, one line of help in `dim`, and the control at the right edge. A switch is a 28 by 16 px square-cornered box with a square in it. App holds what belongs to the program and not to the work: appearance, language, updates, data. A button that removes data asks once more in its own place. Models lists the servers elsewhere as rows too: the name as you gave it, below it how many models it has or why it does not answer.
 
 **Guide.** The first time a screen opens, it is dimmed and its parts are framed in `ink` one after another with one sentence each. `?` shows it again.
 

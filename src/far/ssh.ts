@@ -52,8 +52,8 @@ export function run(host: string, command: string, o: { input?: string | Readabl
 }
 
 /** Keeps a way open until `close`. `over` is called once when it breaks. */
-export function way(host: string, forward: string, over: (e: Refused) => void) {
-  const child = spawn('ssh', [...argsFor(host).slice(0, -1), '-N', '-o', 'ExitOnForwardFailure=yes', '-o', 'StreamLocalBindUnlink=yes', '-L', forward, argsFor(host).at(-1)!], { stdio: ['ignore', 'ignore', 'pipe'] });
+export function way(host: string, forward: string | string[], over: (e: Refused) => void) {
+  const child = spawn('ssh', [...argsFor(host).slice(0, -1), '-N', '-o', 'ExitOnForwardFailure=yes', '-o', 'StreamLocalBindUnlink=yes', ...[forward].flat().flatMap((f) => ['-L', f]), argsFor(host).at(-1)!], { stdio: ['ignore', 'ignore', 'pipe'] });
   let err = '', done = false; const end = () => { if (!done) { done = true; over(why(host, err || 'closed')); } };
   child.stderr.on('data', (d) => { err = (err + d).slice(-20_000); }); child.on('error', end); child.on('close', end);
   const stop = () => child.kill(); process.once('exit', stop);

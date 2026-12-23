@@ -45,12 +45,12 @@ export function fold<T extends { role: string; content?: any }>(messages: readon
   });
 }
 
-/** pi compacts when less than `reserveTokens` are free. A small model must still have something older than what is kept. */
+/** pi compacts when less than `reserveTokens` are free. A small model must still have something older than what is kept, and room to work in. */
 export function compactAt<T extends { reserveTokens: number; keepRecentTokens: number; enabled: boolean }>(usual: T, size: number): T {
   const at = get('huddle.auto'); if (at === 'off') return { ...usual, enabled: false };
   if (!size) return { ...usual, enabled: true };
   const limit = Math.round(size * Number(at) / 100);
-  return { ...usual, enabled: true, reserveTokens: Math.max(usual.reserveTokens, size - limit), keepRecentTokens: Math.min(usual.keepRecentTokens, Math.round(limit / 3)) };
+  return { ...usual, enabled: true, reserveTokens: Math.max(Math.min(usual.reserveTokens, Math.round(size * 0.2)), size - limit), keepRecentTokens: Math.min(usual.keepRecentTokens, Math.round(limit / 3)) };
 }
 
 export type Ring = { id: 'rules' | 'notes' | 'near' | 'far'; name: string; tokens: number; detail: string };
@@ -84,9 +84,10 @@ export function huddle(pi: ExtensionAPI) {
     const id = idOf(ctx), percent = ctx.getContextUsage()?.percent ?? 0, near = get<number>('huddle.near');
     // Once folded, a turn stays folded. The border moves only when that frees enough.
     const was = Math.min(borders.get(id) ?? 0, event.messages.length), all = event.messages as any[], used = ctx.getContextUsage()?.tokens ?? 0;
+    const size = ctx.model?.contextWindow ?? 0, full = size && size <= 65_536 ? size / 2 : FULL;
     let at = was;
-    if (percent >= get<number>('huddle.fold') || used >= FULL) {
-      const turn = all.findLastIndex((m) => m.role === 'user'), to = Math.max(was, border(all, near), used >= FULL ? reach(all, Math.max(0, turn)) : 0);
+    if (percent >= get<number>('huddle.fold') || used >= full) {
+      const turn = all.findLastIndex((m) => m.role === 'user'), to = Math.max(was, border(all, near), used >= full ? reach(all, Math.max(0, turn)) : 0);
       if (to > was && (percent >= get<number>('huddle.fold') || frees(fold(all, was), fold(all, to)) >= WORTH)) at = to;
     }
     borders.set(id, at);

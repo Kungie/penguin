@@ -20,7 +20,8 @@ const OPAQUE = new Set(['signature', 'thoughtSignature', 'thought_signature', 'e
 
 export function isLocal(model: AnyModel): boolean {
   let host: string;
-  try { host = new URL(model.baseUrl).hostname; } catch { return false; }
+  // `ssh:` leads to another machine, whatever that one is called.
+  try { const url = new URL(model.baseUrl); if (!/^https?:$/.test(url.protocol)) return false; host = url.hostname; } catch { return false; }
   // Ollama can pass a request on to its own cloud. Those models are not local.
   return (host === 'localhost' || host === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(host)) && !/[:-]cloud$/i.test(model.id);
 }

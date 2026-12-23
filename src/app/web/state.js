@@ -1,6 +1,6 @@
 // What the window knows. Screens read it and redraw their part when told.
 export const S = {
-  spec: [], settings: {}, level: 'Mask', seen: [], folders: [], last: null, home: '', models: { families: [], local: [], other: [] }, sessions: [], machines: [], limits: [], levels: {}, tasks: [], me: { off: false, code: '', friends: [] }, around: new Map(), marks: new Map(), ends: new Map(),
+  spec: [], settings: {}, level: 'Mask', seen: [], folders: [], last: null, home: '', models: { families: [], local: [], other: [] }, sessions: [], machines: [], servers: [], limits: [], levels: {}, tasks: [], me: { off: false, code: '', friends: [] }, around: new Map(), marks: new Map(), ends: new Map(),
   rooms: new Map(), current: null, panel: 'mine', open: true, page: null, mine: ['steps', 'context', 'limits', 'changes', 'pulls', 'agents', 'local'], width: 340, left: true, near: 248, shut: [], pinned: [], projects: [], tones: {}, pulls: new Map(), inbox: { list: [], new: 0 },
 };
 export const room = () => S.rooms.get(S.current);

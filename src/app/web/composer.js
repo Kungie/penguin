@@ -1,5 +1,5 @@
 // The composer, the list above it, questions, and the status row.
-import { ago, base, call, cap, count, EFFORT, FAMILY, fill, h, later, line, MODE, money, native, isMac, own, SIGNAL, sq, t } from './kit.js';
+import { ago, base, call, cap, count, EFFORT, FAMILY, fill, h, spanOf, later, line, MODE, money, native, isMac, own, SIGNAL, sq, t } from './kit.js';
 import { extreme, loose, meta, modelsOf, ofProject, on, room, S, tell, tidy } from './state.js';
 import { diff } from './text.js';
 import { egg } from './fx.js';
@@ -225,16 +225,21 @@ function drawPics() { const list = room()?.pics ?? [], files = room()?.files ?? 
 // Lists behind the buttons.
 export function models() {
   const set = (m) => () => call('model', { room: S.current, provider: m.provider, id: m.id }).catch(say), now = room()?.visit ? null : meta()?.model;
-  const rowOf = (m, tone) => ({ name: m.name, also: m.provider, sq: now?.id === m.id && now.provider === m.provider ? 'ink' : tone, note: m.local ? here?.host ? own(here.host) : 'This machine' : [m.window && `${count(m.window)} context`, m.in && `${money(m.in)} in, ${money(m.out)} out`].filter(Boolean).join('   '), run: set(m) });
+  const rowOf = (m, tone) => ({ name: m.name, also: m.provider, sq: now?.id === m.id && now.provider === m.provider ? 'ink' : tone, note: m.local || m.at ? [m.at ? own(m.at) : here?.host ? own(here.host) : t('This machine'), t(`${spanOf(m.window)} context`)].join('   ') : [m.window && `${count(m.window)} context`, m.in && `${money(m.in)} in, ${money(m.out)} out`].filter(Boolean).join('   '), run: set(m) });
   const here = room()?.visit ? null : meta(), { families, local, other } = modelsOf(here), rows = [];
   if (S.level !== 'Local') for (const f of families) rows.push(...(f.ready ? (f.allow === 'off' ? [] : f.models.map((m) => rowOf(m, FAMILY[f.id]))) : [{ name: { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini' }[f.id], sq: FAMILY[f.id], note: 'Sign in', run: () => tell('login', { id: f.id, host: here?.host }) }]));
-  rows.push(...local.map((m) => rowOf(m, 'dim')), ...(S.level === 'Local' ? [] : other.map((m) => rowOf(m, 'violet'))));
+  rows.push(...local.map((m) => rowOf(m, 'dim')), ...(S.level === 'Local' ? [] : other.map((m) => rowOf(m, m.at ? 'dim' : 'violet'))));
   openList({ id: 'model', rows, at: Math.max(0, rows.findIndex((r) => r.sq === 'ink')), empty: S.level === 'Local' ? 'No local model runs. Start Ollama, llama.cpp or LM Studio' : 'No model' });
+  // A server may have started since. The list is drawn again when there is something new.
+  if (!here?.host && Date.now() - lookedAt > 5000) { lookedAt = Date.now(); const was = JSON.stringify([S.models.local, S.models.other]); void call('local').then(() => { if (L?.id === 'model' && !L.filter && was !== JSON.stringify([S.models.local, S.models.other])) models(); }).catch(() => {}); }
 }
+let lookedAt = 0;
 const modes = () => openList({ id: 'mode', at: Object.keys(MODES).indexOf(meta()?.mode), rows: Object.entries(MODES).map(([m, note]) => ({ name: cap(m), note, sq: MODE[m], run: () => mode(m) })) });
 const mode = (m) => call('mode', { room: S.current, mode: m }).catch(say);
 export const nextMode = () => { const all = Object.keys(MODES); if (meta() && !room().visit) void mode(all[(all.indexOf(meta().mode) + 1) % all.length]); };
-export function efforts() { const m = meta(); openList({ id: 'effort', at: Math.max(0, m?.efforts.indexOf(m.effort) ?? 0), empty: 'This model has one effort', rows: (m?.efforts ?? []).map((e) => ({ name: cap(e), note: THINKS[e], sq: EFFORT[e], run: () => call('effort', { room: S.current, effort: e }).catch(say) })) }); }
+/** Most local models think or do not. For them the one level in the middle is called On. */
+const effortName = (e, m) => (e === 'medium' && m.efforts.filter((x) => x !== 'agentic').join() === 'off,medium' ? 'On' : cap(e));
+export function efforts() { const m = meta(); openList({ id: 'effort', at: Math.max(0, m?.efforts.indexOf(m.effort) ?? 0), empty: 'This model has one effort', rows: (m?.efforts ?? []).map((e) => ({ name: effortName(e, m), note: THINKS[e], sq: EFFORT[e], run: () => call('effort', { room: S.current, effort: e }).catch(say) })) }); }
 export async function level(l) {
   try { const r = await call('level', { level: l, room: S.current }); notice(NOTE[l], SIGNAL[l]); if (r?.none) { notice('No local model runs. Start Ollama, llama.cpp or LM Studio', 'local'); tell('panel', 'local'); } } catch (e) { say(e); }
 }
@@ -272,7 +277,7 @@ export function buttons() {
   modeBtn.hidden = effortBtn.hidden = !m || !!v; effortBtn.hidden ||= (m?.efforts.length ?? 0) < 2;
   if (m && !v) {
     fill(modeBtn, m.mode !== 'ask' && sq(MODE[m.mode]), cap(m.mode)); modeBtn.classList.toggle('bypass', m.mode === 'bypass');
-    fill(effortBtn, !/^(off|minimal|agentic)$/.test(m.effort) && sq(EFFORT[m.effort]), h(`span.effort${m.effort === 'agentic' && S.settings.effects ? '.agentic' : ''}`, cap(m.effort)));
+    fill(effortBtn, !/^(off|minimal|agentic)$/.test(m.effort) && sq(EFFORT[m.effort]), h(`span.effort${m.effort === 'agentic' && S.settings.effects ? '.agentic' : ''}`, effortName(m.effort, m)));
   }
   box.classList.toggle('aurora', !!m && !v && m.effort === 'agentic' && !!S.settings.effects);
   tell('extreme', !v && extreme(m) && !!S.settings.effects);

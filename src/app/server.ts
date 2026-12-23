@@ -21,7 +21,7 @@ import { onSteps } from '../features/steps.ts';
 import { onTouch } from '../features/together.ts';
 import { clearLedger, recent } from '../ledger.ts';
 import { clearLimits, onLimits, rests, restsUntil, windowsOf } from '../limits.ts';
-import { discover, look, machine } from '../local.ts';
+import { add as addServer, away, answers, discover, machine, remember as lastSeen, remove as removeServer, serverOf } from '../local/find.ts';
 import { tally, Vault } from '../membrane/detect.ts';
 import { isLocal } from '../membrane/guard.ts';
 import { ACCOUNTS, all, get, orderOf, reset, set, SPEC } from '../settings.ts';
@@ -65,9 +65,10 @@ export async function serve(on: number | { sock: string } = 0) {
   const key = process.env.WADDLE_KEY || randomBytes(24).toString('base64url'); delete process.env.WADDLE_KEY; // not for what the agent starts
   const runtime = await ModelRuntime.create({ authPath: join(agentDir, 'auth.json'), modelsPath: join(agentDir, 'models.json') });
   await runtime.refresh({ allowNetwork: false });
-  void discover(runtime).then(() => send({ type: 'models', models: models() })).catch(() => {});
+  const found = () => { send({ type: 'models', models: models() }); send({ type: 'servers-away', servers: away() }); for (const r of rooms.values()) void r.renew(runtime).catch(() => {}); };
 
   const windows = new Set<ServerResponse>(), rooms = new Map<string, Room>(), visits = new Map<string, Guest>();
+  lastSeen(runtime); void discover(runtime, () => found()).then(() => found()).catch(() => {});
   const far = sock ? undefined : new Far((e) => send(e), (url) => openOutside(url));
   const send = (event: any) => {
     // Three lists hold what is here and what is on other machines.
@@ -93,13 +94,13 @@ export async function serve(on: number | { sock: string } = 0) {
 
   // Your own choice of model for new sessions and for visits.
   let chosen: { provider: string; id: string } | undefined;
-  const usable = () => runtime.getAvailableSnapshot().filter((m) => (m.provider as string) !== 'unknown');
+  const usable = () => runtime.getAvailableSnapshot().filter((m) => (m.provider as string) !== 'unknown' && (familyOf(m.provider) !== 'local' || answers(m.provider) || (m.provider === chosen?.provider && m.id === chosen.id)));
   const mine = () => { const list = usable(); return list.find((m) => m.provider === chosen?.provider && m.id === chosen.id) ?? [...rooms.values()].at(-1)?.session.model ?? list.find((m) => PREFERRED[m.provider] === m.id) ?? list[0]; };
 
   function models() {
     // Dated names point at a model that is in the list already.
     const list = usable().filter((m, _i, l) => !(/-\d{8}$/.test(m.id) && l.some((x) => x.provider === m.provider && m.id.startsWith(`${x.id}-`))));
-    const row = (m: (typeof list)[number]) => ({ provider: m.provider, id: m.id, name: (m.name ?? m.id).replace(/ \(latest\)$/, ''), window: m.contextWindow, in: m.cost?.input ?? 0, out: m.cost?.output ?? 0, local: isLocal(m) });
+    const row = (m: (typeof list)[number]) => ({ provider: m.provider, id: m.id, name: (m.name ?? m.id).replace(/ \(latest\)$/, ''), window: m.contextWindow, ...(m.provider.startsWith('away-') && { at: serverOf(m.provider) }), in: m.cost?.input ?? 0, out: m.cost?.output ?? 0, local: isLocal(m) });
     return {
       families: (['claude', 'chatgpt', 'gemini'] as Exclude<Family, 'local'>[]).map((id) => { const on = PROVIDERS[id].find((p) => list.some((m) => m.provider === p)); return { id, provider: on ?? PROVIDERS[id][0]!, ready: !!on, plan: !!on && runtime.isUsingOAuth(on), rests: !!on && rests(on), allow: get(`allow.${id}`), models: on ? list.filter((m) => m.provider === on).map(row) : [] }; }),
       local: list.filter((m) => familyOf(m.provider) === 'local').map(row),
@@ -239,7 +240,7 @@ export async function serve(on: number | { sock: string } = 0) {
   const door = new Door({ rooms, schedule, send, dir, list: sessions, tell: (r) => send({ type: 'room', ...whole(r) }), open: awake, start: (cwd) => { remember(cwd); return openRoom({ cwd }); } });
 
   const calls: Record<string, (a: any) => unknown> = {
-    async boot(a) { if (a?.small) return { spec: SPEC }; const has = tools(); return { machines: far?.list() ?? [], phone: has.iphone || has.android, plugins: plugins(), trees: far ? far.trees(trees()) : trees(), projects: await projects(), tones: kept.tones ?? {}, loose: LOOSE, spec: SPEC, settings: all(), level: state.level, seen: kept.seen, folders: kept.folders.filter(existsSync), last: kept.last && existsSync(kept.last) ? kept.last : null, home: homedir(), models: models(), limits: await limits(), levels: levels(), tasks: far ? far.tasks(schedule.list) : schedule.list, me: me.list(), inbox: inbox.list(), update: updates.now, layout: kept.layout ?? null, pinned: kept.pinned, sessions: await sessions(), rooms: [...rooms.values()].map(whole), visits: [...visits.values()].map((g) => ({ visit: g.visit, items: [...g.items.values()], live: g.live })) }; },
+    async boot(a) { if (a?.small) return { spec: SPEC }; const has = tools(); return { servers: away(), machines: far?.list() ?? [], phone: has.iphone || has.android, plugins: plugins(), trees: far ? far.trees(trees()) : trees(), projects: await projects(), tones: kept.tones ?? {}, loose: LOOSE, spec: SPEC, settings: all(), level: state.level, seen: kept.seen, folders: kept.folders.filter(existsSync), last: kept.last && existsSync(kept.last) ? kept.last : null, home: homedir(), models: models(), limits: await limits(), levels: levels(), tasks: far ? far.tasks(schedule.list) : schedule.list, me: me.list(), inbox: inbox.list(), update: updates.now, layout: kept.layout ?? null, pinned: kept.pinned, sessions: await sessions(), rooms: [...rooms.values()].map(whole), visits: [...visits.values()].map((g) => ({ visit: g.visit, items: [...g.items.values()], live: g.live })) }; },
     sessions,
     // A new search ends the one before it.
     search(a) { const mine = ++hunt; return search(String(a.q ?? '').slice(0, 200), places, () => mine === hunt); },
@@ -321,7 +322,7 @@ export async function serve(on: number | { sock: string } = 0) {
       const r = rooms.get(a.room);
       if (a.level !== 'Local' || !r || (r.session.model && isLocal(r.session.model))) return;
       await discover(runtime);
-      const m = usable().find(isLocal);
+      const m = usable().find((x) => isLocal(x) && (familyOf(x.provider) !== 'local' || answers(x.provider)));
       if (m) { await r.model(runtime, m.provider, m.id); send({ type: 'models', models: models() }); } else return { none: true };
     },
     // What the guard would find in a draft: types and counts, before anything is sent.
@@ -348,7 +349,7 @@ export async function serve(on: number | { sock: string } = 0) {
       else throw new Error('Unknown');
       return sessions();
     },
-    set(a) { set(String(a.key), a.value); far?.setting(String(a.key), a.value); send({ type: 'settings', settings: all() }); send({ type: 'models', models: models() }); tellLimits(); for (const r of rooms.values()) if (share.shared(r)) { r.touch(); share.tellPeople(r); } },
+    set(a) { set(String(a.key), a.value); if (/^local\./.test(String(a.key))) void discover(runtime, found, true).then(found, () => {}); far?.setting(String(a.key), a.value); send({ type: 'settings', settings: all() }); send({ type: 'models', models: models() }); tellLimits(); for (const r of rooms.values()) if (share.shared(r)) { r.touch(); share.tellPeople(r); } },
     updateCheck() { void updates.check(); },
     limits, relay(a) { const r = need(a.room); if (![null, 'ask', 'auto', 'off'].includes(a.how)) throw new Error('No such choice'); setRelay(r.session.sessionManager, a.how ?? undefined); r.touch(); },
     layout(a) { keep({ pulls: true, layout: { mine: [...new Set<string>(a.mine)].filter((w) => WIDGETS.includes(w)), width: Math.round(Math.max(160, Math.min(10_000, Number(a.width) || 340))), left: a.left !== false, near: Math.round(Math.max(200, Math.min(420, Number(a.near) || 248))), shut: (Array.isArray(a.shut) ? a.shut : []).filter((f: unknown) => typeof f === 'string').slice(-60) } }); },
@@ -359,7 +360,8 @@ export async function serve(on: number | { sock: string } = 0) {
     async around(a) { const cwd = where(a), c = await project.changes(cwd).catch(() => null); return { branch: c?.branch ?? '', changed: c?.files.length ?? 0, core: !!readNote(cwd, 'core.md')?.trim() }; },
     seen(a) { keep({ seen: a.reset ? [] : [...new Set([...kept.seen, String(a.id).slice(0, 40)])] }); },
     usage: (a) => summary(a.days === 7 ? 7 : 30, a.room ? String(a.room) : undefined), ledger: () => recent(300),
-    async local() { const found = await discover(runtime); send({ type: 'models', models: models() }); return { servers: found, machine: await machine() }; }, async watch() { return { servers: await look(), machine: await machine() }; },
+    async local() { const list = await discover(runtime, found); found(); return { servers: list, machine: await machine() }; }, async watch() { return { servers: await discover(runtime, found), machine: await machine() }; },
+    async serverAdd(a) { await addServer(runtime, String(a.at ?? ''), found); return away(); }, serverDrop(a) { removeServer(runtime, String(a.at), found); return away(); },
     notes: (a) => notesOf(where(a)), note: (a) => readNote(where(a), String(a.file)) ?? '', saveNote(a) { saveNote(where(a), String(a.title), String(a.text)); return notesOf(where(a)); },
     papers(a) { const cwd = at(a), r = rooms.get(String(a.room)); return { cwd, list: papers(cwd, agentDir), now: r?.session.systemPrompt ?? '' }; },
     paper: (a) => readPaper(at(a), agentDir, String(a.path)),

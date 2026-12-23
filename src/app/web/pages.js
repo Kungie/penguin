@@ -1,7 +1,7 @@
 // Settings: sections on the left, rows on the right, drawn from the table in src/settings.ts.
 import { ago, base, call, cap, FAMILY, fill, h, native, raw, sq, t, until, own, spoken } from './kit.js';
 import { hostOf, on, S, tell, tidy } from './state.js';
-import { addMachine, again, byHand, standing } from './machines.js';
+import { addMachine, addServer, again, byHand, standing } from './machines.js';
 import { asksFirst, chooseFolder, notice, say } from './composer.js';
 import { badge, me, mine, way } from './ranks.js';
 import { icon, SPECIES } from './species.js';
@@ -32,7 +32,9 @@ const draw = {
   profile: () => [rows('profile', (s) => s.key !== 'name'), h('h4', 'Penguin'), birds(), h('h4', 'Your level'), grown(), rows('profile', (s) => s.key !== 'levels.you'), drawFriends(() => { if (S.page === 'profile') fillPage(); })],
   general: () => [rows('general'), h('h4', 'Guide'), setRow('Show every guide again', '? shows the one for the screen you are on', h('button.btn', { async onclick() { await call('seen', { reset: true }); S.seen = []; tell('page', null); tell('guide', true); } }, 'Show again'))],
   app: () => [rows('app'), versionRow(), h('h4', 'Your data, on this Mac'), WIPES.map(([what, name, help, ask, word = 'Delete']) => setRow(name, help, twice(what, word, ask, () => { if (S.page === 'app') fillPage(); }, () => wipe(what))))],
-  models: () => [h('h4', 'Accounts'), accounts(), rows('models')],
+  models: () => [h('h4', 'Accounts'), accounts(), rows('models'),
+    h('h4', 'Servers elsewhere'), S.servers.map((s) => { const n = S.models.other.filter((m) => m.at === s.at).length; return setRow(own(s.at), s.state === 'gone' ? s.text : s.state === 'looks' ? 'Looking for models' : n === 1 ? '1 model' : `${n} models`, h('button.btn', { async onclick() { try { S.servers = await call('serverDrop', { at: s.at }); tell('servers'); } catch (e) { say(e); } } }, 'Remove')); }),
+    h('div.btns', { style: 'margin-top:14px' }, h('button.btn', { onclick: () => addServer().catch(say) }, 'Add a server'))],
   accounts: () => { const [first, ...own] = rows('accounts', (s) => s.key === 'relay.order' || s.key.startsWith('budget.')), order = S.settings['relay.order'].split(',').map((x) => ({ id: x.replace(/^-/, ''), on: !x.startsWith('-') })), of = (id) => S.limits.find((l) => l.id === id);
     return [h('h4', 'Used so far'), limitsView(true), h('h4', 'Switching'), first, own, h('h4', 'Who goes on, from the top'),
       orderList(order.map(({ id, on }) => { const l = of(id), signs = { anthropic: 'claude', 'openai-codex': 'chatgpt', openai: 'chatgpt', 'google-ai-ultra': 'gemini', google: 'gemini' }[id]; return { id, on, name: l?.name ?? id, note: l?.rest ? `Rests for ${until(l.rest)}` : l?.ready ? 'Ready' : id === 'local' ? 'No local model runs' : 'Not signed in', more: !l?.ready && signs && h('button.link', { onclick: () => signIn(signs, /^(openai|google)$/.test(id) ? 'key' : 'oauth') }, 'Sign in') }; }), (list) => save('relay.order', list.map((x) => (x.on ? '' : '-') + x.id).join())),
@@ -108,7 +110,7 @@ on('login-step', (s) => {
   else if (s.kind === 'prompt') step = { ...step, prompt: s.prompt }; else step = { ...step, text: s.message };
   drawAccounts();
 });
-on('models', drawAccounts); on('machines', () => { if (S.page === 'machines' && !el?.contains(document.activeElement?.closest('input'))) fillPage(); });
+on('models', drawAccounts); on('servers', () => { if (S.page === 'models' && !el?.contains(document.activeElement?.closest('input'))) fillPage(); }); on('machines', () => { if (S.page === 'machines' && !el?.contains(document.activeElement?.closest('input'))) fillPage(); });
 on('limits', () => { if ((S.page === 'accounts' || S.page === 'usage') && !el.contains(document.activeElement)) fillPage(); });
 
 // Scheduled tasks: a page of its own, opened from the left.

@@ -28,7 +28,7 @@
 - **Yours.** Dark or light, in ten languages besides English.
 - **Side by side.** A session on its own Git branch, two sessions next to each other, a terminal, files, a browser and your simulator in one window.
 - **Commit to pull request.** Read the changes, comment on lines, commit, push and open the pull request.
-- **Local models.** Ollama, llama.cpp and LM Studio are found on their own.
+- **Local models.** Ollama, LM Studio, llama.cpp and vLLM are found on their own, on your Mac or on a server of yours over SSH.
 
 ![The composer names what stays on the Mac: email, phone, card](brand/01-arch/screens/mask.png)
 
@@ -47,6 +47,16 @@ Email addresses, IBANs, national ID numbers of 23 countries, cards, phone number
 It finds patterns, not meaning. Names, street addresses and free text are sent as written. For those, use Local: nothing goes to a cloud model.
 
 Every model call passes one guard in [`src/membrane/`](src/membrane). If the guard cannot run, the request is blocked. The ledger keeps types and counts, never values.
+
+## Local models
+
+Start Ollama, LM Studio, llama.cpp or vLLM, and its models are in the list. Waddle asks the server what each model can do: tools, pictures, thinking.
+
+- **Context.** Ollama loads a few thousand tokens by default and drops the start of the conversation without a word. Waddle has it load what fits into your memory, up to 64k, and compacts before that is full. Choose another size in Settings, Models.
+- **Small models.** Below about 9 billion parameters a model gets fewer tools and shorter rules, so it starts sooner.
+- **A server of yours.** Add it in Settings, Models, by its name in your SSH settings. It needs no open port. What you write leaves your Mac, so Mask masks it and Local refuses it.
+
+A model needs to be able to call tools. On a computer without a graphics chip the first answer takes minutes; the working line says whether the model loads or reads.
 
 ## From the terminal
 

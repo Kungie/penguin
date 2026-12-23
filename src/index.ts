@@ -12,6 +12,8 @@ import { phone } from './features/phone.ts';
 import { web } from './features/fetch.ts';
 import { websearch } from './features/websearch.ts';
 import { skills } from './features/skills.ts';
+import { small, smallRules } from './features/small.ts';
+import { onReading } from './local/speak.ts';
 import { prompt, WORK } from './features/prompt.ts';
 import { gate } from './features/gate.ts';
 import { runHooks } from './features/hooks.ts';
@@ -29,7 +31,7 @@ import { question } from './features/question.ts';
 import { together } from './features/together.ts';
 import { install } from './membrane/guard.ts';
 import { isLoose } from './loose.ts';
-import { LEVELS, modeOf, state, type Level } from './state.ts';
+import { idOf, LEVELS, modeOf, state, type Level } from './state.ts';
 import { Composer } from './ui/composer.ts';
 import { settings } from './ui/more.ts';
 import { Header } from './ui/header.ts';
@@ -44,7 +46,7 @@ const UPLOADS = /^\/(share|bug)(\s|$)/;
 /** What every session has, an agent's too. */
 function base(pi: ExtensionAPI) {
   install();
-  gate(pi); box(pi); runHooks(pi); checks(pi); rookery(pi); huddle(pi); search(pi); web(pi); websearch(pi); usage(pi); skills(pi); prompt(pi);
+  gate(pi); box(pi); runHooks(pi); checks(pi); rookery(pi); huddle(pi); search(pi); web(pi); websearch(pi); small(pi); usage(pi); skills(pi); prompt(pi);
 
   pi.on('before_agent_start', (event) => {
     const parts = (event.systemPromptOptions.sections ??= {});
@@ -59,7 +61,7 @@ export default function waddle(pi: ExtensionAPI) {
   base(pi);
   pi.on('before_agent_start', (event) => { (event.systemPromptOptions.sections ??= {}).how_you_work = WORK; });
   pi.on('before_agent_start', (event, ctx) => { if (isLoose(ctx.cwd)) (event.systemPromptOptions.sections ??= {}).no_project = 'This session belongs to no project. The working folder is an empty one of its own: use it for files you need on the way. When the user wants to work on their files, ask which folder they mean.'; (event.systemPromptOptions.sections ??= {}).newest_message = 'A message of the user that arrives while you work is their newest wish and wins over what you were doing: before the next call, answer it or say in one line what you change, then act on it.'; });
-  plan(pi); rewind(pi); tasks(pi); privacy(pi); steps(pi); show(pi); question(pi); terminal(pi); browser(pi); together(pi); computer(pi); phone(pi); relay(pi); agents(pi, base);
+  plan(pi); rewind(pi); tasks(pi); privacy(pi); steps(pi); show(pi); question(pi); terminal(pi); browser(pi); together(pi); computer(pi); phone(pi); relay(pi); agents(pi, base); smallRules(pi);
   pi.on('session_start', (_event, ctx) => {
     if (ctx.mode === 'tui') screen(pi, ctx);
   });
@@ -76,6 +78,7 @@ function screen(pi: ExtensionAPI, ctx: ExtensionContext) {
   ui.setTitle('waddle');
   ui.setWorkingIndicator({ frames: [''] });
   ui.setWorkingMessage('Working');
+  onReading((session, doing) => { if (session === idOf(ctx)) ui.setWorkingMessage(doing ?? 'Working'); });
   ui.setHeader(() => new Header(() => !!composer?.listOpen || ctx.sessionManager.getBranch().some((e) => e.type === 'message')));
   ui.setFooter(() => ({
     render(width: number) {

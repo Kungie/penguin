@@ -32,6 +32,8 @@ export const SPEC: Spec[] = [
   { key: 'textSize', page: 'general', label: 'Text size', kind: 'choice', options: c('13:Small', '14:Normal', '16:Large'), def: '14' },
 
   ...FAMILY_IDS.slice(0, 3).map((f): Spec => ({ key: `allow.${f}`, page: 'models', group: 'What each provider may get', label: names[f]!, kind: 'choice', options: c('off:Nothing', 'mask:Masked only', 'cloud:Masked or as written'), def: 'cloud' })),
+  { key: 'local.context', page: 'models', group: 'Models you run yourself', label: 'Context', help: 'What Ollama and LM Studio load. More needs more memory and time', kind: 'choice', options: c('auto:What fits', '8192:8k', '16384:16k', '32768:32k', '65536:64k', '131072:128k', '262144:256k'), def: 'auto' },
+  { key: 'local.tools', page: 'models', group: 'Models you run yourself', label: 'Tools and rules', help: 'Small models work better with few, and start sooner', kind: 'choice', options: c('auto:Few for small models', 'few:Few', 'all:All'), def: 'auto' },
   { key: 'relay', page: 'accounts', label: 'When an account reaches its limit', help: 'The conversation, notes and steps go along', kind: 'choice', options: c('ask:Ask', 'auto:Switch on its own', 'off:Stop'), def: 'ask' },
   { key: 'relay.at', page: 'accounts', label: 'Switch at', help: 'Before the limit, so that no answer is cut off. Needs an account that tells how much is used', kind: 'choice', options: c('100:The limit', '95:95%', '90:90%', '80:80%'), def: '100' },
   { key: 'relay.back', page: 'accounts', label: 'Go back when the limit is over', help: 'Before your next message', kind: 'switch', def: false },

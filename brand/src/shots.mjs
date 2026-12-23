@@ -94,7 +94,7 @@ try {
   // Six models of several providers, as a person with some accounts and Ollama would see them. Names, sizes and prices are those of the catalogue.
   const row = (provider, m) => ({ provider, id: m.id, name: m.name, window: m.contextWindow, in: m.cost.input, out: m.cost.output, local: false });
   const some = { claude: [row('anthropic', ANTHROPIC_MODELS['claude-opus-5-6']), row('anthropic', ANTHROPIC_MODELS['claude-sonnet-5-6'])], chatgpt: [row('openai', OPENAI_MODELS['gpt-6.2-sol'])], gemini: [row('google', GOOGLE_MODELS['gemini-4-argon'])] };
-  await js(`const {S}=await import('/state.js'),some=${JSON.stringify(some)};window.kept=S.models;S.models={families:S.models.families.map((f)=>({...f,models:some[f.id]})),local:[{provider:'local-11434',id:'qwen3:8b',name:'qwen3:8b',local:true}],other:[${JSON.stringify(row('deepseek', DEEPSEEK_MODELS['deepseek-v4-pro']))}]};$('.pickbtn[title^=Model]').click()`);
+  await js(`const {S}=await import('/state.js'),some=${JSON.stringify(some)},f=window.fetch;window.fetch=(u,...a)=>String(u).endsWith('/api/local')?new Promise(()=>{}):f(u,...a);window.kept=S.models;S.models={families:S.models.families.map((f)=>({...f,models:some[f.id]})),local:[{provider:'local-11434',id:'qwen3:8b',name:'qwen3:8b',window:32768,local:true}],other:[${JSON.stringify(row('deepseek', DEEPSEEK_MODELS['deepseek-v4-pro']))}]};$('.pickbtn[title^=Model]').click()`);
   await shot('models'); await press('Escape', 27); await js(`(await import('/state.js')).S.models=window.kept`);
   await panel('people'); await shot('agents');
   await js(`$('.search').click()`); await send('Input.insertText', { text: 'cache' }); await pause(600);

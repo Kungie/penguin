@@ -342,6 +342,7 @@ function hear(e) {
     case 'visit': { const v = S.rooms.get(e.visit.id); if (!v) keep({ visit: e.visit, items: [], live: [] }); else { v.visit = e.visit; } drawRooms(); if (S.current === e.visit.id) { tell('meta'); drawBar(); } return; }
     case 'notice': if (!e.room || here) notice(e.text, { error: 'rose', warning: 'cloud' }[e.tone], e.page); return;
     case 'servers': tell('servers'); return;
+    case 'servers-away': S.servers = e.servers; tell('servers'); return;
     case 'machines': S.machines = e.machines; tell('machines'); return;
     // A machine is back: its lists, and the sessions that are open there, as they are now.
     case 'far': {

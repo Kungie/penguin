@@ -108,6 +108,8 @@ export const isMac = !!mac;
 export const native = (what, more = {}) => (mac ? mac.postMessage({ ...more, what }) : Promise.resolve(null));
 
 // Words for numbers.
+/** Context as the people who load models name it: 32k is 32,768. */
+export const spanOf = (n) => (n % 1024 === 0 ? `${n / 1024}k` : count(n));
 export const count = (n) => (n < 1000 ? `${Math.round(n)}` : n < 1e6 ? `${+(n / 1000).toFixed(n < 1e4 ? 1 : 0)}k` : `${+(n / 1e6).toFixed(1)}M`);
 export const money = (n) => (n === 0 ? '$0' : n < 0.01 ? '<$0.01' : `$${n.toFixed(2)}`);
 export const bytes = (n) => (n < 1000 ? `${n} B` : n < 1e6 ? `${Math.round(n / 1000)} KB` : n < 1e9 ? `${(n / 1e6).toFixed(1)} MB` : `${(n / 1e9).toFixed(1)} GB`);

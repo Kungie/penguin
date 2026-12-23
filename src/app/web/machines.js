@@ -37,6 +37,17 @@ export async function addMachine() {
   field.focus();
 }
 
+/** A model server of yours that is not on this Mac. What goes there leaves this Mac, so it says how. */
+export async function addServer() {
+  const { known } = await call('machines'); let wrong = h('p'), busy = false;
+  const field = h('input.field', { placeholder: 'ada@10.0.0.4', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', 'aria-label': 'Add a server', style: 'width:100%;margin-top:14px', onkeydown(e) { e.stopPropagation(); if (e.key === 'Enter') void add(field.value); if (e.key === 'Escape') c.close(); } });
+  const add = async (at) => { at = at.trim(); if (!at) return field.focus(); if (busy) return; busy = true; fill(wrong, h('span.dim', 'Looking for models')); try { S.servers = await call('serverAdd', { at }); c.close(); tell('servers'); } catch (e) { fill(wrong, sq('rose'), ' ', e.message); } busy = false; };
+  const c = card(h('h1', 'Add a server'), h('p.dim', 'A machine from your SSH settings, where Ollama, LM Studio, llama.cpp or vLLM runs. Waddle reaches it over SSH, and nothing there has to be open to the network. An address such as http://10.0.0.4:11434 works too.'), field, known.length > 0 && h('div.list', rowsOf(known, (x) => x, add)), wrong,
+    h('p.dim', 'What you write leaves this Mac: with Mask it goes masked, with Local not at all.'),
+    h('div.btns', h('button.btn.go', { onclick: () => add(field.value) }, 'Add'), h('button.btn', { onclick: () => c.close() }, 'Cancel')));
+  field.focus();
+}
+
 /** Walks the folders of another machine, because no window of that machine can be opened here. */
 export function chooseFar(host) {
   return new Promise((done) => {

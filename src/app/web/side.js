@@ -3,7 +3,7 @@ import { drawFiles } from './files.js';
 import { drawTerminal } from './term.js';
 import { drawPhone } from './phone.js';
 import { drawPlugins, plugged } from './plug.js';
-import { ago, base, bytes, call, cap, clock, count, familyTone, fill, h, isMac, line, money, native, raw, sq, until, own, spoken, steady, t } from './kit.js';
+import { ago, base, bytes, call, cap, clock, count, familyTone, fill, h, isMac, line, money, native, raw, spanOf, sq, until, own, spoken, steady, t } from './kit.js';
 import { meta, ofProject, on, room, S, tell } from './state.js';
 import { addPic, focus, notice, rewind, say, setDraft } from './composer.js';
 import { callFriends } from './friends.js';
@@ -219,12 +219,12 @@ const draw = {
   async local(put, live) {
     const show = async (first) => {
       const { servers, machine: x } = await call(first ? 'local' : 'watch'); if (!live()) return;
-      const models = servers.flatMap((s) => s.models), used = x.free === null ? null : x.total - x.free, held = models.reduce((n, m) => n + (m.memory ?? 0), 0);
+      const used = x.free === null ? null : x.total - x.free, held = servers.filter((s) => !s.at).flatMap((s) => s.models).reduce((n, m) => n + (m.memory ?? 0), 0);
       put(h('h2', 'This machine'), h('p.dim', x.chip),
         used !== null && [h('div.kv', h('span', 'Memory'), h('span', `${bytes(used)} of ${bytes(x.total)}`)), h('div.meter', { role: 'img', 'aria-label': `${Math.round(used / x.total * 100)} percent of memory in use` }, h('i', { c: 'local', style: `width:${held / x.total * 100}%` }), h('i', { c: used / x.total > 0.9 ? 'rose' : 'dim', style: `width:${(used - held) / x.total * 100}%` })), held > 0 && h('div.keys', h('span', sq('local'), 'Models'), h('span', sq('dim'), 'Everything else'))],
         h('div.gap'), h('div.kv', h('span', 'Processor'), h('span', `${Math.round(x.load * 100)}%`)), h('div.meter', h('i', { c: x.load > 0.9 ? 'rose' : 'dim', style: `width:${x.load * 100}%` })),
         h('div.gap'), h('div.kv', h('span', 'Waddle itself'), h('span', bytes(x.own))), h('div.thin'), h('h2', 'Models'),
-        servers.length ? servers.map((s) => [h('p.dim', `${s.name}  :${s.port}`), s.models.map((m) => h('button.kv.click', { style: 'width:100%', onclick: () => call('model', { room: S.current, provider: m.provider, id: m.id }).then(() => notice(`${m.id} answers now`, 'local'), say) }, sq(m.loaded ? 'local' : 'line'), h('span.cut', own(m.id)), h('span.dim', m.memory ? bytes(m.memory) : m.size ? bytes(m.size) : m.loaded ? 'ready' : ''))), h('div.gap')]) : h('p.dim', 'None. Waddle finds Ollama, llama.cpp and LM Studio as soon as they run.'));
+        servers.length ? servers.map((s) => [h('p.dim', own(`${s.at ? `${s.at}  ` : ''}${s.name}  :${s.port}`)), s.models.map((m) => h('button.kv.click', { style: 'width:100%', onclick: () => call('model', { room: S.current, provider: m.provider, id: m.id }).then(() => notice(`${m.id} answers now`, 'local'), say) }, sq(m.loaded ? 'local' : 'line'), h('span.cut', own(m.id)), h('span.dim', own([spanOf(m.window), m.memory ? bytes(m.memory) : m.size ? bytes(m.size) : ''].filter(Boolean).join('   '))))), h('div.gap')]) : h('p.dim', 'None. Waddle finds Ollama, LM Studio, llama.cpp and vLLM as soon as they run.'), h('button.link', { onclick: () => tell('page', 'models') }, 'Servers elsewhere'));
     };
     await show(true); clearInterval(poll);
     if (live()) poll = setInterval(() => { if (!live()) clearInterval(poll); else if (!document.hidden && S.open) void show().catch(() => {}); }, 3000);
