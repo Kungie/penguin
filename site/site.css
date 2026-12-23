@@ -80,13 +80,6 @@ figcaption { margin-top: 12px; color: var(--dim); font-size: 15px; }
 section { margin-top: var(--gap); }
 dt { color: var(--ink); }
 
-/* Part of a screen: from x, y, so much of the 1440 by 900 px of the app */
-.cut { position: relative; aspect-ratio: var(--w) / var(--h); overflow: hidden; border: 1px solid var(--line); }
-.cut img, .screen .cut img { position: absolute; left: calc(var(--x) / var(--w) * -100%); top: calc(var(--y) / var(--h) * -100%); width: calc(1440 / var(--w) * 100%); max-width: none; height: auto; border: 0; }
-.cut.answer { --x: 248; --y: 0; --w: 1192; --h: 656; }
-.cut.files { --x: 248; --y: 50; --w: 720; --h: 450; }
-.cut.found { --x: 410; --y: 101; --w: 620; --h: 387; }
-
 /* Lists */
 .list { margin-top: 40px; }
 .row { display: grid; align-items: center; width: calc(100% + 32px); min-height: 52px; margin-inline: -16px; padding: 8px 16px; transition: background-color .14s var(--ease); }
@@ -109,7 +102,6 @@ h3 { margin: 0; font-size: 20px; font-weight: 500; line-height: 1.2; letter-spac
 .colony h3::before { content: ""; position: absolute; top: -22px; left: -100vw; right: -100vw; border-top: 1px solid var(--line); }
 .colony p { margin-top: 6px; font-size: 16px; line-height: 1.35; text-wrap: balance; }
 .facts { display: grid; gap: 16px; max-width: calc(620px + 2 * var(--side)); margin-top: 40px; }
-.agents .screen { margin-top: var(--between); }
 
 /* Two halves, the heading over both */
 .halves { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 64px; }
@@ -134,8 +126,6 @@ h3 { margin: 0; font-size: 20px; font-weight: 500; line-height: 1.2; letter-spac
 .rings dt { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; }
 .rings dd { max-width: 28em; line-height: 1.4; }
 .context .beside > p { margin-top: 20px; }
-.pair { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: var(--between); }
-.pair figure { margin: 0; }
 
 /* Features: twelve boxes that share their lines. In each one a small piece of the app, in its own words and tones */
 #features h2 { margin-bottom: 36px; }
@@ -234,9 +224,6 @@ td + td { color: var(--dim); padding-right: 0; }
   .halves, .split { display: block; }
   .halves > h2 { margin-bottom: 28px; }
   .context .beside { margin-top: 32px; }
-  .cut.answer { --x: 267; --y: 65; --w: 648; --h: 560; }
-  .cut.files { --x: 260; --w: 520; --h: 380; }
-  .cut.found { --x: 436; --y: 140; --w: 440; --h: 310; }
   .boxes li[data-box] { padding: 0 18px 22px; }
   .cols { grid-template-columns: 1fr 1fr; } .last { grid-column: 1 / -1; }
   .colony { display: block; }
@@ -246,7 +233,6 @@ td + td { color: var(--dim); padding-right: 0; }
   .colony h3::before { display: none; }
   .colony p { margin-top: 4px; }
   .colony p:last-child { margin-bottom: 14px; }
-  .pair { grid-template-columns: 1fr; gap: 32px; }
   .split > * + * { margin-top: 18px; }
   .split .list { margin-top: 12px; }
   tr { display: grid; grid-template-columns: 5.5em 1fr; padding: 8px 0; }
