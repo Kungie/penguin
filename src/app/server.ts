@@ -4,7 +4,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
-import { basename, extname, join } from 'node:path';
+import { basename, extname, isAbsolute, join } from 'node:path';
 import { ModelRuntime, SessionManager } from '@earendil-works/pi-coding-agent';
 import { list as notesOf, readNote, saveNote } from '../context/rookery.ts';
 import { familyOf, PREFERRED, PROVIDERS, type Family } from '../family.ts';
@@ -112,7 +112,7 @@ export async function serve(port = 0) {
 
   const need = (id: unknown): Room => { const r = rooms.get(String(id)); if (!r) throw new Error('That session is not open'); r.used = Date.now(); return r; };
   const whole = (r: Room) => ({ meta: { ...r.meta(), people: share.people(r), waits: share.waits(r) }, items: [...r.items.values()], live: r.live });
-  const dir = (cwd: unknown) => { const d = String(cwd ?? ''); if (!d.startsWith('/') || !existsSync(d) || !statSync(d).isDirectory()) throw new Error('That folder is not there'); return d; };
+  const dir = (cwd: unknown) => { const d = String(cwd ?? ''); if (!isAbsolute(d) || !existsSync(d) || !statSync(d).isDirectory()) throw new Error('That folder is not there'); return d; };
   /** A session without a project gets its folder back if an empty one was swept away. */
   const home = (cwd: string) => (isLoose(cwd) ? looseFolder(cwd) : dir(cwd));
   const at = (a: any) => rooms.get(String(a.room))?.cwd ?? dir(a.cwd);
