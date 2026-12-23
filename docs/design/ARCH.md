@@ -174,7 +174,7 @@ Code: comment `dim`, string `local`, number `cloud`, keyword `violet`, type `ros
 
 **Disk image.** The window that opens after the download, 680 by 400, black to the edges (`#000`, not `bg`). “Drag Waddle to Applications” and one `dim` note at the top left. Below, on one level, Waddle at the left and the Applications folder inside the arch of the logo, drawn as in the greeting; a 1 px line with the beak as its tip leads from one to the other. The names under the icons are part of the picture, in `ink`: Finder can only write them in black, and on `#000` its own are not seen. `mac/disk.mjs` holds the places, `brand/src/disk.mjs` draws the picture.
 
-**Features (site).** Nine equal boxes, three in a row, that share their 1 px lines. In each a small piece of the app in its own words and tones, 168 px high, then the name and one sentence. Under the pointer the box turns a little lighter and its piece moves once. Only here: the app has lists, not boxes.
+**Features (site).** Twelve equal boxes, three in a row, that share their 1 px lines. In each a small piece of the app in its own words and tones, 168 px high, then the name and one sentence. Under the pointer the box turns a little lighter and its piece moves once. Only here: the app has lists, not boxes.
 
 **Footer (site).** A 1 px line, one sentence at the left and two short columns of links at the right. Under it the wordmark across the full width of the text, the last thing on the page, with the five agents standing on its letters, Little on the l. They land when you reach them.
 

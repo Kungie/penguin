@@ -137,7 +137,7 @@ h3 { margin: 0; font-size: 20px; font-weight: 500; line-height: 1.2; letter-spac
 .pair { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: var(--between); }
 .pair figure { margin: 0; }
 
-/* Features: nine boxes that share their lines. In each one a small piece of the app, in its own words and tones */
+/* Features: twelve boxes that share their lines. In each one a small piece of the app, in its own words and tones */
 #features h2 { margin-bottom: 36px; }
 .boxes { display: grid; grid-template-columns: repeat(3, 1fr); border: solid var(--line); border-width: 1px 0 0 1px; }
 .boxes li[data-box] { display: flex; flex-direction: column; padding: 0 24px 26px; border: solid var(--line); border-width: 0 1px 1px 0; transition: background-color .14s var(--ease); }
@@ -173,6 +173,14 @@ h3 { margin: 0; font-size: 20px; font-weight: 500; line-height: 1.2; letter-spac
 [data-box=more] li span, [data-box=time] li { font-family: var(--text); font-size: 14px; } [data-box=more] li b { padding: 0 9px; border: 1px solid var(--line); color: var(--ink); font-size: 12px; transition: background-color .14s var(--ease), color .14s var(--ease); }
 [data-box=more]:hover li:first-child b { background: var(--ink); color: var(--bg); }
 [data-box=time] li { justify-content: flex-start; } [data-box=time]:hover li:first-child { color: var(--ink); } [data-box=time] li span::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 12px 2px 0; background: var(--line); transition: background-color .14s var(--ease); } [data-box=time]:hover li:first-child span::before { background: var(--mask); }
+[data-box=pays] dl { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 9px 18px; font: 400 14px/1.4 var(--text); }
+[data-box=pays] dt { color: var(--ink); } [data-box=pays] dd { height: 6px; background: var(--line); } [data-box=pays] i { display: block; height: 100%; width: 58%; background: var(--mask); transition: width .8s var(--ease); } [data-box=pays] dd:last-child i { width: 34%; background: var(--local); }
+[data-box=pays]:hover i { width: 92%; } [data-box=pays]:hover dd:last-child i { width: 0; }
+.who { display: flex; gap: 16px; margin-top: 16px; font: 400 14px/1.4 var(--text); } .who span { transition: color .3s var(--ease); } .who span:first-child, [data-box=pays]:hover .who span + span { color: var(--ink); } [data-box=pays]:hover .who span:first-child { color: var(--dim); }
+[data-box=levels] use { fill: var(--bird); transform-box: fill-box; transform-origin: 50% 100%; } [data-box=levels] text { fill: var(--bird); font: 400 9px var(--text); text-anchor: middle; } [data-box=levels] g:first-child text { fill: var(--dim); }
+[data-box=levels] path { fill: none; stroke: var(--bird); } [data-box=levels] .r0, [data-box=levels] .way { stroke: var(--line); } [data-box=levels] .r1 { stroke-dasharray: 5 13 10 7 10 13 10 7 5; } [data-box=levels] .r3 { stroke-width: 2; }
+[data-box=levels] .way, [data-box=levels] .done { stroke-width: 2; } [data-box=levels] .done { stroke-dasharray: 24; stroke-dashoffset: 10; transition: stroke-dashoffset .9s var(--ease); } [data-box=levels]:hover .done { stroke-dashoffset: 0; } [data-box=levels]:hover use { animation: sway 1.1s ease-in-out infinite; }
+[data-box=open] p { color: var(--ink); } [data-box=open] b { color: var(--dim); } [data-box=open]:hover .art p { animation: through .4s var(--ease) backwards; } [data-box=open]:hover .art p:nth-child(2) { animation-delay: .15s; } [data-box=open]:hover .art p:nth-child(3) { animation-delay: .3s; }
 @keyframes draw { from { transform: scaleX(0); } }
 @keyframes through { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes grow { from { stroke-dashoffset: 260; } }
