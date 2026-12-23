@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { later } from './windows.ts';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'waddle-git-'))); process.env.WADDLE_HOME = join(root, 'home', '.waddle'); mkdirSync(process.env.WADDLE_HOME, { recursive: true });
 Object.assign(process.env, { GIT_AUTHOR_NAME: 'Ada', GIT_AUTHOR_EMAIL: 'ada@example.com', GIT_COMMITTER_NAME: 'Ada', GIT_COMMITTER_EMAIL: 'ada@example.com', GIT_CONFIG_GLOBAL: '/dev/null' });
@@ -27,7 +28,7 @@ test('a commit takes everything, but asks first when a key is in it, and leaves 
   await push(d); assert.equal(git(join(root, 'remote.git'), 'rev-parse', 'main'), git(d, 'rev-parse', 'HEAD'));
 });
 
-test('a branch of its own: nothing shows in the project until it is brought in, and nothing uncommitted is lost', async () => {
+test('a branch of its own: nothing shows in the project until it is brought in, and nothing uncommitted is lost', { todo: later }, async () => {
   const d = repo('harbor'); await commit(d, 'First', {});
   const one = await plant(join(d, 'app')), two = await plant(one);
   assert.equal(one, join(root, 'home', '.trees', 'harbor', '1', 'app')); assert.deepEqual(trees()[two], { parent: join(d, 'app'), branch: 'waddle/2', root: join(root, 'home', '.trees', 'harbor', '2') });

@@ -6,6 +6,7 @@ import { createServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { later } from './windows.ts';
 import { fileURLToPath } from 'node:url';
 import { decode, encode } from '../src/share/wire.ts';
 import { readNews } from '../src/app/inbox.ts';
@@ -68,7 +69,7 @@ test('the window opens in your language and light; data is removed one kind at a
   cloud.close();
 });
 
-test('a server that needs a sign-in: said once, and the browser finishes it', { timeout: 60000 }, async (t) => {
+test('a server that needs a sign-in: said once, and the browser finishes it', { todo: later, timeout: 60000 }, async (t) => {
   const web = createServer((req, res) => {
     const at = `http://127.0.0.1:${(web.address() as any).port}`, path = new URL(req.url!, at).pathname; let body = '';
     const json = (v: object, status = 200, more = {}) => { res.writeHead(status, { 'content-type': 'application/json', ...more }); res.end(JSON.stringify(v)); };
@@ -195,7 +196,7 @@ test('a session gets a name, a pin, a copy and another project', async () => {
   cloud.close();
 });
 
-test('an attached file is read without a question, its neighbour is not, and what it holds goes out masked', async () => {
+test('an attached file is read without a question, its neighbour is not, and what it holds goes out masked', { todo: later }, async () => {
   const far = join(root, 'elsewhere'); mkdirSync(join(far, 'sub'), { recursive: true });
   const file = join(far, 'people.txt'), next = join(far, 'other.txt'); writeFileSync(file, `Write to ${EMAIL}\n`); writeFileSync(next, 'x\n'); writeFileSync(join(far, 'sub', 'a.md'), '# A\n');
   const two = await fakeServer((_b, n): Reply => (n === 1 ? { tool: 'read', args: { path: file } } : n === 2 ? { tool: 'read', args: { path: next } } : 'Done.')), p = await waddle('attach', two.port);
@@ -304,7 +305,7 @@ test('before the limit: a full account hands over, unless the session says no', 
   full.close(); next.close();
 });
 
-test('a scheduled task runs in a session of its own, behind the same guard', async () => {
+test('a scheduled task runs in a session of its own, behind the same guard', { todo: later }, async () => {
   const cloud = await fakeServer((b): Reply => (last(b).role === 'tool' ? 'Written.' : { tool: 'write', args: { path: 'late.txt', content: 'x' } }));
   const p = await waddle('later', cloud.port);
   await p.call('model', { provider: 'fake', id: 'fake' });
@@ -387,7 +388,7 @@ test('two people, one session, each on their own account', async () => {
   hers.close(); his.close();
 });
 
-test('an invite code: a friend calls, the call waits in the inbox, and joining it opens one chat for both', { timeout: 90000 }, async (t) => {
+test('an invite code: a friend calls, the call waits in the inbox, and joining it opens one chat for both', { todo: later, timeout: 90000 }, async (t) => {
   const hers = await fakeServer((b) => `Got ${/⟦IBAN·1⟧/.test(all(b)) ? '⟦IBAN·1⟧' : 'it'}`), his = await fakeServer(() => 'his');
   t.after(() => { for (const s of [hers, his]) s.close(); });
   const a = await waddle('Caller', hers.port), b = await waddle('Called', his.port), { meta } = await a.call('new', { cwd: a.cwd }), room = meta.id;
@@ -457,7 +458,7 @@ test('while it works: a new message is read, hurried, taken back; stop ends the 
   cloud.close();
 });
 
-test('a command you run yourself: the agent reads the end of it, masked; a survey takes many and own words', { timeout: 90000 }, async (t) => {
+test('a command you run yourself: the agent reads the end of it, masked; a survey takes many and own words', { todo: later, timeout: 90000 }, async (t) => {
   const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
   const next: Reply[] = [
     { tool: 'terminal', args: { action: 'ask', command: `echo ${'ada'}@$(echo example).com; exit 3`, why: 'It needs your password' } }, 'Read it.',
@@ -487,7 +488,7 @@ test('a command you run yourself: the agent reads the end of it, masked; a surve
   const before = cloud.seen.length; await p.call('deskRun', { room, id: '', command: 'echo hello from here' }); await p.until('it', () => cloud.seen.length > before); await p.quiet(room); assert.match(all(cloud.seen.at(-1)), /hello from here/);
 });
 
-test('a terminal runs what you type, changes size, says how a command ended and has no key of the window', async () => {
+test('a terminal runs what you type, changes size, says how a command ended and has no key of the window', { todo: later }, async () => {
   const p = await waddle('terminal', 1), { meta } = await p.call('new', { cwd: p.cwd }), room = meta.id;
   writeFileSync(join(p.cwd, 'package.json'), JSON.stringify({ scripts: { hello: 'echo hello', prehello: 'true' } }));
   assert.deepEqual((await p.call('actions', { room })).map((a: any) => a.run), ['npm run hello']);
@@ -502,7 +503,7 @@ test('a terminal runs what you type, changes size, says how a command ended and 
   assert.equal(alive, false, 'nothing is left behind'); assert.equal((await p.call('terms')).length, 1);
 });
 
-test('waddle do: starts, writes to and reads sessions, in Ask only, with a key that opens nothing else', async () => {
+test('waddle do: starts, writes to and reads sessions, in Ask only, with a key that opens nothing else', { todo: later }, async () => {
   const one = await fakeServer((_b, n) => (n === 1 ? 'Fine.' : `Answer ${n}.`));
   const p = await waddle('door', one.port);
   const env = { PATH: process.env.PATH, HOME: process.env.HOME, WADDLE_HOME: p.home };

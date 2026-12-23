@@ -24,7 +24,9 @@ Work on a branch of your fork and open the pull request against `main`. These ch
 |---|---|---|
 | Linux | types and all tests | must pass |
 | Mac | types, all tests with the Mac-only ones, builds Waddle.app | must pass |
-| Windows | types and all tests | shows how far the port is |
+| Windows | types and all tests; what is not ported yet is shown as `todo` | must pass |
+
+When GitHub has no Mac free, the Mac check is dropped after a quarter of an hour and starts again by itself, up to three times.
 
 A change that fixes something brings a test that fails without it. Do not switch off, loosen or skip a test to get a pass. If a test is wrong, say why in the pull request.
 
@@ -70,7 +72,7 @@ The app is two parts. A Node server, `src/app/`, does the work and serves the wi
 - Files that hold keys or sessions are written for their owner only (`mode: 0o600`). Windows ignores that, so the port needs its own way to do it.
 - Go in steps: first the tests that fail on Windows, then the shell, then the installer. One pull request each.
 
-The Windows check does not block yet. Once it is green it becomes one that must pass.
+A test that Windows does not pass yet has `todo: later` from `test/windows.ts`. It runs and says what is missing, without failing the check. Take the mark away when the test passes, and do not put it on one that passes today. The port is done when no mark is left.
 
 ## Security
 

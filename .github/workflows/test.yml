@@ -1,5 +1,5 @@
 # A push to main runs on Linux only, because a free Mac can take a quarter of an hour. A pull request runs everywhere.
-# Linux and Mac must pass, see CONTRIBUTING.md. Code from a pull request gets no secrets and may only read.
+# All three must pass, see CONTRIBUTING.md. Code from a pull request gets no secrets and may only read.
 name: Test
 on:
   push:
@@ -35,13 +35,12 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: node mac/build.mjs --release
-  # Shows how far the port is. It does not hold a pull request back yet.
+  # What Windows cannot do yet is marked `todo: later` in the tests. It is shown, and does not fail.
   windows:
     name: Windows
     if: github.event_name == 'pull_request'
     runs-on: windows-latest
     timeout-minutes: 15
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }

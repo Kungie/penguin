@@ -4,9 +4,10 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, u
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { later } from './windows.ts';
 import { papers, readPaper, removePaper, writePaper } from '../src/app/papers.ts';
 
-test('the files that go along are listed, saved and guarded', async (t) => {
+test('the files that go along are listed, saved and guarded', { todo: later }, async (t) => {
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'waddle-papers-'))), cwd = join(home, 'work', 'harbor'), agent = join(home, 'agent');
   t.after(() => rmSync(home, { recursive: true, force: true }));
   mkdirSync(cwd, { recursive: true }); mkdirSync(agent); writeFileSync(join(home, 'work', 'CLAUDE.md'), 'Above\n'); writeFileSync(join(cwd, 'AGENTS.md'), 'Here\n'); writeFileSync(join(cwd, 'secret.txt'), 'x');

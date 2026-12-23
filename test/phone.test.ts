@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { after, test } from 'node:test';
+import { later } from './windows.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'waddle-phone-')), bin = join(root, 'bin'), log = join(root, 'log');
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -18,7 +19,7 @@ const { act, look, phone, phones, read } = await import('../src/features/phones.
 const { judge } = await import('../src/features/gate.ts');
 const lastRun = () => JSON.parse(readFileSync(log, 'utf8').trim().split('\n').at(-1)!);
 
-test('phones are found, seen, read and used', async () => {
+test('phones are found, seen, read and used', { todo: later }, async () => {
   assert.deepEqual((await phones()).map((p) => [p.id, p.on]), [['AAAA', true], ['emulator-5554', true], ['BBBB', false]]);
   const ios = await phone('AAAA'), droid = await phone('Pixel 9');
   assert.equal((await look(ios)).data, Buffer.from('jpeg').toString('base64')); assert.equal((await look(droid)).data, Buffer.from('png').toString('base64'));
