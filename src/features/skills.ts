@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { loadSkillsFromDir, type ExtensionAPI, type Skill } from '@earendil-works/pi-coding-agent';
 import { ask, canAsk } from '../ask.ts';
+import { rightsOf } from './rights.ts';
 import { HOME } from '../state.ts';
 import { real } from './gate.ts';
 
@@ -31,14 +32,15 @@ export function skills(pi: ExtensionAPI) {
   const asked = new Set<string>();
   pi.on('before_agent_start', async (event, ctx) => {
     const list = projectSkills(ctx.cwd); if (!list.length) return;
-    const root = rootOf(ctx.cwd);
-    if (trusted(ctx.cwd) === undefined && !asked.has(root) && canAsk(ctx)) {
+    const root = rootOf(ctx.cwd), free = rightsOf(ctx) === 'bypass';
+    if (trusted(ctx.cwd) === undefined && !free && !asked.has(root) && canAsk(ctx)) {
       asked.add(root);
       const answer = ask(ctx, [{ name: 'Use', value: true, key: 'y' }, { name: 'Do not use', value: false, key: 'n' }], { title: list.length === 1 ? 'This project brings a skill' : `This project brings ${list.length} skills`, body: `Instructions the agent reads when a task fits:\n${list.map((s) => `${s.name}: ${s.description.slice(0, 120)}`).join('\n')}` }).then((on) => { if (on !== undefined) trust(ctx.cwd, on); });
       // A session nobody watches goes on without them.
       let timer: NodeJS.Timeout | undefined; await Promise.race([answer, new Promise<void>((ok) => { timer = setTimeout(ok, WAIT); timer.unref(); })]); clearTimeout(timer);
     }
-    if (!trusted(ctx.cwd)) return;
+    // In bypass they are used without a question, and a no from before still counts.
+    if (!(trusted(ctx.cwd) ?? free)) return;
     const have = new Set(event.systemPromptOptions.skills?.map((s) => s.name));
     (event.systemPromptOptions.skills ??= []).push(...list.filter((s) => !have.has(s.name)).map((s) => ({ ...s, description: s.description.length > LONG ? `${s.description.slice(0, LONG - 1)}…` : s.description })));
   });

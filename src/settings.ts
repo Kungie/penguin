@@ -25,7 +25,7 @@ export const SPEC: Spec[] = [
   { key: 'language', page: 'app', label: 'Language', help: 'Of the window. Agents answer in the language you write in', kind: 'choice', options: c('en:English', 'zh:中文', 'es:Español', 'pt:Português', 'fr:Français', 'de:Deutsch', 'ru:Русский', 'ja:日本語', 'ko:한국어', 'it:Italiano', 'tr:Türkçe'), def: 'en' },
   { key: 'update', page: 'app', group: 'Updates', label: 'Automatic updates', help: 'Asks GitHub once a day, never in Local. A new version is put in place when you quit', kind: 'switch', def: true },
 
-  { key: 'startMode', page: 'general', label: 'New sessions start in', kind: 'choice', options: c('ask:Ask', 'auto:Auto', 'plan:Plan'), def: 'ask' },
+  { key: 'startMode', page: 'general', label: 'New sessions start in', kind: 'choice', options: c('plan:Plan', 'ask:Ask', 'auto:Auto', 'bypass:Bypass'), def: 'ask' },
   { key: 'sound', page: 'general', label: 'Sound', help: 'Two noots when it is done, one when it waits for you', kind: 'choice', options: c('on:Always', 'back:In the background', 'off:Never'), def: 'on' },
   { key: 'motion', page: 'general', label: 'Reduce motion', kind: 'switch', def: false },
   { key: 'effects', page: 'general', label: 'Effects at the extremes', help: 'Aurora at agentic effort, snow when everything is at its limit', kind: 'switch', def: true },

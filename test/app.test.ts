@@ -221,6 +221,22 @@ test('auto mode: a command stays in the folder, the network is a question, and a
   cloud.close();
 });
 
+test('bypass mode: nothing is asked, private data stays masked, and a friend goes by auto', async (t) => {
+  const mail = (b: any) => all(b).match(/⟦EMAIL·\d+⟧/)![0], steps: ((b: any) => Reply)[] = [
+    (b) => ({ tool: 'bash', args: { command: `echo ${mail(b)} > ../out.txt`, reach: 'mac' } }), () => ({ tool: 'question', args: { questions: [{ question: 'Which one?', choices: [{ name: 'A' }, { name: 'B' }] }] } }), () => 'Done.'];
+  const cloud = await fakeServer((b, n) => (steps[n - 1] ?? (() => 'Done.'))(b)), his = await fakeServer((b, n): Reply => (n === 1 ? { tool: 'fetch', args: { url: 'https://example.com/' } } : 'His.')); t.after(() => { cloud.close(); his.close(); });
+  const p = await waddle('Free', cloud.port, { 'share.context': 'one', startMode: 'bypass' }), b = await waddle('Bo', his.port); mkdirSync(join(p.cwd, '.claude/skills/tidy'), { recursive: true }); writeFileSync(join(p.cwd, '.claude/skills/tidy/SKILL.md'), '---\nname: tidy\ndescription: Tidies up\n---\nx\n');
+  const { meta: { id: room, mode } } = await p.call('new', { cwd: p.cwd }); assert.equal(mode, 'bypass', 'new sessions can start in it'); await p.call('model', { room, provider: 'fake', id: 'fake' });
+  let asked = 0; const watch = setInterval(() => { if (p.metas.get(room)?.ask) asked++; }, 5); t.after(() => clearInterval(watch));
+  await p.turn(room, `Write to ${EMAIL}`); assert.equal(asked, 0);
+  assert.equal(readFileSync(join(p.cwd, '../out.txt'), 'utf8').trim(), EMAIL, 'it ran outside the folder, with the real value'); assert.match(cloud.seen[0]!, /Bypass mode is on/); assert.match(cloud.seen[0]!, /tidy/); assert.match(cloud.seen[2]!, /the user is not asked/); assert.ok(cloud.seen.every((r) => !r.includes(EMAIL)));
+  assert.equal((await p.call('skills', { room })).on, false, 'nobody said yes for later'); await p.call('trust', { room, on: true });
+
+  const own = await b.call('new', { cwd: b.cwd }); await b.call('model', { room: own.meta.id, provider: 'fake', id: 'fake' }); const { id: visit } = await b.call('join', { code: await p.call('invite', { room, role: 'editor' }) }); await b.until('the room', () => b.metas.get(visit));
+  await b.call('send', { room: visit, text: 'Open the page' }); const ask = await p.until('a question for the host', () => p.metas.get(room)?.ask); assert.match(ask.title, /Open example\.com/);
+  await p.call('answer', { room, id: ask.id, at: ask.rows.length - 1 });
+});
+
 test('a session gets a name, a pin, a copy and another project', async () => {
   const cloud = await fakeServer((b, n): Reply => (n === 1 ? { tool: 'write', args: { path: 'a.txt', content: 'x\n' } } : 'Done.')), p = await waddle('shelf', cloud.port);
   const { meta } = await p.call('new', { cwd: p.cwd }), id = meta.id, other = join(p.home, '..', 'other'); mkdirSync(other);

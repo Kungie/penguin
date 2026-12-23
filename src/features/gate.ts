@@ -7,8 +7,9 @@ import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-a
 import { ask, canAsk } from '../ask.ts';
 import { vault } from '../membrane/guard.ts';
 import { get } from '../settings.ts';
-import { HOME, idOf, modeOf, state, type Mode } from '../state.ts';
+import { HOME, idOf, state, type Mode } from '../state.ts';
 import { boxed, reachOf } from './box.ts';
+import { rightsOf } from './rights.ts';
 
 const READS = new Set(['read', 'grep', 'find', 'ls']);
 const WRITES = new Set(['edit', 'write']);
@@ -68,8 +69,18 @@ const no = (why: string): Verdict => ({ do: 'block', why });
 /** Files and folders you attached to a session: those may be read there. */
 export const given = new Map<string, Set<string>>();
 
-/** Decides without asking, so that it can be tested on its own. */
-export function judge(tool: string, input: Record<string, any>, cwd: string, mode: Mode, allowed: ReadonlySet<string> = new Set(), theirs: ReadonlySet<string> = new Set()): Verdict {
+/** Waddle's own folder, as a command names it. The command `waddle do` in it is for everyone. */
+const ours = (command: string) => { const c = flat(command).replace(/\.(?:waddle|penguin)\/bin\/waddle(?![\w./-])/g, ''); return c.includes(flat(HOME)) || /(?:~|\$home|\$\{home\})"?\/\.(?:waddle|penguin)\b/.test(c) || /\.(?:waddle|penguin)\b.*\bauth\.json/.test(c); };
+
+/** Decides without asking, so that it can be tested on its own. In bypass every question is a yes. What is closed or off stays so. */
+export function judge(tool: string, input: Record<string, any>, cwd: string, mode: Mode, allowed?: ReadonlySet<string>, theirs?: ReadonlySet<string>): Verdict {
+  const verdict = weigh(tool, input, cwd, mode, allowed, theirs);
+  if (mode !== 'bypass' || verdict.do !== 'ask') return verdict;
+  // In the sandbox the system keeps a command out of there. Outside it, only this does.
+  const command = tool === 'terminal' ? input.command ?? input.text : tool === 'bash' || tool === 'task' ? input.command : '', free = tool === 'terminal' || !boxed() || reachOf(input) === 'mac';
+  return free && ours(String(command ?? '')) ? no("Waddle's own folder holds sign-ins and is closed to tools") : yes;
+}
+function weigh(tool: string, input: Record<string, any>, cwd: string, mode: Mode, allowed: ReadonlySet<string> = new Set(), theirs: ReadonlySet<string> = new Set()): Verdict {
   if (OWN.has(tool)) return yes;
 
   if (READS.has(tool)) {
@@ -197,7 +208,7 @@ export function gate(pi: ExtensionAPI) {
   const allowed = new Set<string>();
   pi.on('tool_call', async (event, ctx: ExtensionContext) => {
     try {
-      const verdict = judge(event.toolName, event.input as Record<string, any>, ctx.cwd, modeOf(ctx), allowed, given.get(idOf(ctx)));
+      const verdict = judge(event.toolName, event.input as Record<string, any>, ctx.cwd, rightsOf(ctx), allowed, given.get(idOf(ctx)));
       if (verdict.do === 'allow') return;
       if (verdict.do === 'block') return { block: true, reason: verdict.why };
       if (!canAsk(ctx)) return { block: true, reason: 'This needs a yes from the user, and there is no screen to ask on' };

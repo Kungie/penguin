@@ -5,7 +5,8 @@ import { HOME } from './home.ts';
 
 export const LEVELS = ['Cloud', 'Mask', 'Local'] as const;
 export type Level = (typeof LEVELS)[number];
-export const MODES = ['ask', 'auto', 'plan'] as const;
+/** From the one that changes nothing to the one that asks nothing. */
+export const MODES = ['plan', 'ask', 'auto', 'bypass'] as const;
 export type Mode = (typeof MODES)[number];
 
 export { HOME };

@@ -119,7 +119,7 @@ export const base = (path) => path.split('/').filter(Boolean).at(-1) ?? '/';
 export const SIGNAL = { Cloud: 'cloud', Mask: 'mask', Local: 'local' };
 export const FAMILY = { claude: 'cloud', gemini: 'mask', chatgpt: 'local' };
 export const familyTone = (f) => FAMILY[f] ?? (f === 'local' ? 'dim' : 'violet');
-export const MODE = { ask: 'ink', auto: 'cloud', plan: 'violet' };
+export const MODE = { plan: 'violet', ask: 'ink', auto: 'cloud', bypass: 'rose' };
 export const EFFORT = { off: 'dim', minimal: 'dim', low: 'local', medium: 'mask', high: 'violet', xhigh: 'cloud', max: 'rose', agentic: 'agentic' };
 export const cap = (s) => s && s[0].toUpperCase() + s.slice(1);
 export const later = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };

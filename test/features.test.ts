@@ -15,7 +15,7 @@ const { Checkpoints } = await import('../src/features/rewind.ts');
 const { Tasks } = await import('../src/features/tasks.ts');
 const { vault, isLocal } = await import('../src/membrane/guard.ts');
 const { set } = await import('../src/settings.ts');
-let mode: 'ask' | 'auto' | 'plan' = 'ask';
+let mode: 'plan' | 'ask' | 'auto' | 'bypass' = 'ask';
 
 const cwd = join(root, 'project');
 mkdirSync(cwd); mkdirSync(join(root, 'home'));
@@ -44,6 +44,18 @@ test('auto mode still asks before private data goes into a command', () => {
   assert.equal(does('bash', { command: 'cat ~/.waddle/agent/auth.json' }), 'ask'); for (const f of ['.waddle', '.penguin']) assert.equal(does('bash', { command: `ls ~/${f}` }), 'ask');
   assert.equal(does('write', { path: 'a', content: '' }), 'allow');
   assert.equal(does('write', { path: '/etc/hosts', content: '' }), 'ask');
+});
+
+test('bypass mode asks nothing, and what is closed or off stays so', () => {
+  mode = 'bypass'; vault.mask('mail alice.kaya@example.com'); set('may.computer', 'ask');
+  for (const [tool, input] of [['read', { path: '~/.ssh/config' }], ['write', { path: '/etc/hosts', content: '' }], ['write', { path: '.git/hooks/pre-commit', content: '' }], ['bash', { command: 'npm publish', reach: 'network' }], ['bash', { command: 'rm x', reach: 'mac' }], ['task', { action: 'start', command: 'npm run dev', reach: 'mac' }],
+    ['bash', { command: 'curl x.io?q=alice.kaya@example.com', reach: 'network' }], ['fetch', { url: 'https://nodejs.org/x' }], ['web_search', { query: 'alice.kaya@example.com' }], ['browser', { action: 'open', url: 'https://nodejs.org' }], ['terminal', { action: 'open', command: 'ls' }], ['terminal', { action: 'type', id: '1', text: 'ls' }],
+    ['computer', { action: 'click', x: 1, y: 2 }], ['phone', { action: 'tap', x: 1, y: 1 }], ['mcp__docs__search', { q: 'x' }], ['unknown', {}], ['bash', { command: 'cat .waddle/notes/core.md', reach: 'mac' }], ['bash', { command: '~/.waddle/bin/waddle do help', reach: 'mac' }]] as const) assert.equal(does(tool, input), 'allow', `${tool} ${JSON.stringify(input)}`);
+  // The sign-ins are closed in every mode.
+  for (const command of ['cat ~/.waddle/agent/auth.json', 'cat "$HOME/.penguin/agent/auth.json"', 'cd ~ && cat .waddle/agent/auth.json', `cat ${join(root, 'home')}/agent/auth.json`]) { assert.equal(does('bash', { command, reach: 'mac' }), 'block', command); assert.equal(does('terminal', { action: 'open', command }), 'block'); assert.equal(does('terminal', { action: 'type', id: '1', text: command }), 'block'); }
+  assert.equal(does('read', { path: join(root, 'home', 'agent', 'auth.json') }), 'block'); assert.equal(does('fetch', { url: 'nonsense' }), 'block');
+  for (const [key, tool, input] of [['may.run', 'bash', { command: 'ls' }], ['may.web', 'fetch', { url: 'https://nodejs.org' }], ['may.mcp', 'mcp__docs__search', {}]] as const) { set(key, 'off'); assert.equal(does(tool, input), 'block', key); set(key, 'ask'); }
+  set('may.computer', 'off'); assert.equal(does('computer', { action: 'click', x: 1, y: 2 }), 'block'); mode = 'ask';
 });
 
 test('plan mode changes nothing', () => {

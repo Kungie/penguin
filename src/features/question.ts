@@ -1,6 +1,7 @@
 // The agent asks you: one to four questions, each with its choices. Your own words are always an answer too.
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { canAsk, choose, type Choice } from '../ask.ts';
+import { rightsOf } from './rights.ts';
 
 const one = (v: unknown, n: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 export function question(pi: ExtensionAPI) {
@@ -11,6 +12,7 @@ export function question(pi: ExtensionAPI) {
     promptGuidelines: ['When you need a decision, use question and do not end your turn with options as text.'],
     parameters: { type: 'object', properties: { questions: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'object', properties: { question: { type: 'string', description: 'In the language of the user' }, choices: { type: 'array', minItems: 2, maxItems: 4, items: { type: 'object', properties: { name: { type: 'string', description: 'One to five words' }, note: { type: 'string', description: 'What it leads to' } }, required: ['name'] } }, many: { type: 'boolean', description: 'More than one choice can be right' } }, required: ['question', 'choices'] } } }, required: ['questions'] } as any,
     async execute(_id, p: any, _signal, _update, ctx) {
+      if (rightsOf(ctx) === 'bypass') throw new Error('Bypass mode: the user is not asked. Decide yourself and say what you decided');
       if (!canAsk(ctx)) throw new Error('Nobody is here to answer. Decide yourself and say what you decided');
       const list = (Array.isArray(p.questions) ? p.questions : []).slice(0, 4).map((q: any) => ({ question: one(q?.question, 400), many: !!q?.many, rows: (Array.isArray(q?.choices) ? q.choices : []).slice(0, 6).map((c: any) => ({ name: one(c?.name ?? c, 80), note: one(c?.note, 160) || undefined })).filter((c: any) => c.name) }));
       if (!list.length || list.some((q: any) => !q.question || q.rows.length < 2)) throw new Error('Each question needs its words and at least two choices');

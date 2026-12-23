@@ -48,7 +48,7 @@ export class Door {
   async #tell(r: Room, text: unknown) {
     const words = String(text ?? '').trim(); if (!words) throw new Error('Say what it should do');
     // Words from outside never reach a session that acts without asking.
-    if (r.meta().mode === 'auto') throw new Error('That session acts without asking, so only the window can write to it');
+    if (r.meta().mode === 'auto' || r.meta().mode === 'bypass') throw new Error('That session acts without asking, so only the window can write to it');
     let first = true; const sent = r.send(words, { who: 'Command line' });
     sent.catch((e) => { if (!first) this.#in.send({ type: 'notice', room: r.id, text: e.message, tone: 'error' }); });
     await Promise.race([sent, new Promise((ok) => setTimeout(ok, 250))]); first = false;

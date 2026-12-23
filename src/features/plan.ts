@@ -1,8 +1,9 @@
-// Modes: ask, auto and plan. /plan, or Shift+Tab to go round.
+// Modes: plan, ask, auto and bypass. /plan, or Shift+Tab to go round.
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { idOf, keepMode, modeOf, MODES, type HasSession, type Mode } from '../state.ts';
 import { ask, canAsk } from '../ask.ts';
 import { PLAN_TOOLS } from './gate.ts';
+import { rightsOf } from './rights.ts';
 
 const before = new Map<string, string[]>();
 
@@ -18,6 +19,7 @@ export function plan(pi: ExtensionAPI) {
   let answered = false;
   pi.on('before_agent_start', (event, ctx) => {
     answered = false;
+    if (rightsOf(ctx) === 'bypass') (event.systemPromptOptions.sections ??= {}).bypass_mode = 'Bypass mode is on: the user is asked nothing, also not for reach "network" or "mac". Do not wait for an answer. Decide yourself and say what you decided. Look twice before what cannot be undone.';
     if (modeOf(ctx) !== 'plan') return;
     (event.systemPromptOptions.sections ??= {}).plan_mode = 'Plan mode is on. Look at the project, then answer with a short plan: the steps, the files they touch and how you will check the result. Change nothing and run no commands. The user decides when to start.';
   });

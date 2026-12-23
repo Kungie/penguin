@@ -4,7 +4,8 @@ import { answerFor, ask } from '../ask.ts';
 import { familyOf, PREFERRED, PROVIDERS, type Family } from '../family.ts';
 import { payerFor, paidBy } from '../membrane/guard.ts';
 import { BIRDS, familyName, get, type Bird } from '../settings.ts';
-import { agentic, idOf, keepMode, modeOf } from '../state.ts';
+import { agentic, idOf, keepMode } from '../state.ts';
+import { rightsOf } from './rights.ts';
 import { CRAFT, CURRENT, JOB } from './jobs.ts';
 import { earn, shown, worth } from '../levels.ts';
 
@@ -66,7 +67,7 @@ export function agents(pi: ExtensionAPI, parts: (pi: ExtensionAPI) => void) {
       await loader.reload();
       const { session } = await createAgentSession({ cwd: ctx.cwd, agentDir: getAgentDir(), modelRuntime: (ctx.modelRegistry as any).runtime, model, thinkingLevel: (effort === 'same' ? pi.getThinkingLevel() : effort) as any, resourceLoader: loader, settingsManager, sessionManager: SessionManager.inMemory(ctx.cwd) });
       const own = { sessionManager: session.sessionManager }, id = idOf(own);
-      keepMode(own, modeOf(ctx));
+      keepMode(own, rightsOf(ctx));
       paidBy(id, wanted === 'same' ? payerFor(parent) : undefined);
       answerFor(id, (rows, question) => ask(ctx, rows.map((r, value) => ({ ...r, value })), { ...question, title: `${name}: ${question.title ?? ''}` }));
       const stop = () => void session.abort();

@@ -8,7 +8,7 @@ const NOTE = { Cloud: 'Sent as written', Mask: 'Personal data stays here', Local
 const THINKS = { off: 'No thinking', minimal: 'A glance', low: 'Quick', medium: 'Balanced', high: 'Careful', xhigh: 'Very careful', max: 'Everything it has', agentic: 'Works through agents' };
 /** What the mode Ask means with your permissions: some things you may have allowed for good. */
 export function asksFirst(all = 'Asks before it changes anything') { const edit = S.settings['may.edit'] === 'allow', run = S.settings['may.run'] === 'allow'; return edit && run ? 'Edits and runs, as you allowed' : edit ? 'Edits, asks before commands' : run ? 'Runs commands, asks before edits' : all; }
-const MODES = { get ask() { return asksFirst(); }, auto: 'Works without asking', plan: 'Plans first, changes nothing' };
+const MODES = { plan: 'Plans first, changes nothing', get ask() { return asksFirst(); }, auto: 'Works without asking', bypass: 'Asks nothing at all' };
 
 const over = h('div'), notices = h('div');
 const text = h('textarea', { rows: 1, spellcheck: 'false', 'aria-label': 'Message' });
@@ -231,9 +231,9 @@ export function models() {
   rows.push(...local.map((m) => rowOf(m, 'dim')), ...(S.level === 'Local' ? [] : other.map((m) => rowOf(m, 'violet'))));
   openList({ id: 'model', rows, at: Math.max(0, rows.findIndex((r) => r.sq === 'ink')), empty: S.level === 'Local' ? 'No local model runs. Start Ollama, llama.cpp or LM Studio' : 'No model' });
 }
-const modes = () => openList({ id: 'mode', at: ['ask', 'auto', 'plan'].indexOf(meta()?.mode), rows: Object.entries(MODES).map(([m, note]) => ({ name: cap(m), note, sq: MODE[m], run: () => mode(m) })) });
+const modes = () => openList({ id: 'mode', at: Object.keys(MODES).indexOf(meta()?.mode), rows: Object.entries(MODES).map(([m, note]) => ({ name: cap(m), note, sq: MODE[m], run: () => mode(m) })) });
 const mode = (m) => call('mode', { room: S.current, mode: m }).catch(say);
-export const nextMode = () => { const all = ['ask', 'auto', 'plan']; if (meta() && !room().visit) void mode(all[(all.indexOf(meta().mode) + 1) % 3]); };
+export const nextMode = () => { const all = Object.keys(MODES); if (meta() && !room().visit) void mode(all[(all.indexOf(meta().mode) + 1) % all.length]); };
 export function efforts() { const m = meta(); openList({ id: 'effort', at: Math.max(0, m?.efforts.indexOf(m.effort) ?? 0), empty: 'This model has one effort', rows: (m?.efforts ?? []).map((e) => ({ name: cap(e), note: THINKS[e], sq: EFFORT[e], run: () => call('effort', { room: S.current, effort: e }).catch(say) })) }); }
 export async function level(l) {
   try { const r = await call('level', { level: l, room: S.current }); notice(NOTE[l], SIGNAL[l]); if (r?.none) { notice('No local model runs. Start Ollama, llama.cpp or LM Studio', 'local'); tell('panel', 'local'); } } catch (e) { say(e); }
@@ -271,7 +271,7 @@ export function buttons() {
   fill(modelBtn, v ? v.pays || 'Your model' : m?.model?.label ?? 'Choose a model');
   modeBtn.hidden = effortBtn.hidden = !m || !!v; effortBtn.hidden ||= (m?.efforts.length ?? 0) < 2;
   if (m && !v) {
-    fill(modeBtn, m.mode !== 'ask' && sq(MODE[m.mode]), cap(m.mode));
+    fill(modeBtn, m.mode !== 'ask' && sq(MODE[m.mode]), cap(m.mode)); modeBtn.classList.toggle('bypass', m.mode === 'bypass');
     fill(effortBtn, !/^(off|minimal|agentic)$/.test(m.effort) && sq(EFFORT[m.effort]), h(`span.effort${m.effort === 'agentic' && S.settings.effects ? '.agentic' : ''}`, cap(m.effort)));
   }
   box.classList.toggle('aurora', !!m && !v && m.effort === 'agentic' && !!S.settings.effects);

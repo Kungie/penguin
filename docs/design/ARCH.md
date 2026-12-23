@@ -37,13 +37,13 @@ Color answers one question at a glance: where does my data go, how full is it, w
 | `mask` | `#4a8fe0` | `#2266b8` | Mask: personal data stays here |
 | `local` | `#2f9e78` | `#1a7355` | Local: stays on this machine |
 | `violet` | `#a06be0` | `#7a48bd` | plan mode, high effort |
-| `rose` | `#e0607e` | `#bd3a5b` | almost full, limit reached, failed |
+| `rose` | `#e0607e` | `#bd3a5b` | almost full, limit reached, failed, bypass mode |
 
 The first four, in this order, were checked for color blindness on `bg`. Charts use them in this order and never add a fifth.
 
 - Context rings, from the core outward: rules `cloud`, notes `mask`, recent turns `local`, older turns `violet`, free space `line`.
 - Effort: off and minimal `dim`, low `local`, medium `mask`, high `violet`, xhigh `cloud`, max `rose`, agentic is all of them moving (the aurora).
-- Mode: ask `ink`, auto `cloud`, plan `violet`.
+- Mode, in this order everywhere: plan `violet`, ask `ink`, auto `cloud`, bypass `rose`. In the composer the word Bypass is `rose` too, also in the terminal, because it has to be seen without looking for it.
 - Usage: each provider keeps one tone in every chart: Claude `cloud`, Gemini `mask`, ChatGPT `local`, anything else `violet`. This machine costs nothing and is not in the price chart.
 - Pull requests: open `local`, merged `violet`, closed `rose`, draft `dim`. Added lines `local`, removed ones `rose`.
 - Agents: Emperor `cloud`, Little `mask`, Gentoo `local`, Macaroni `violet`, Rockhopper `rose`. Only the drawing and the name take the tone, what the agent says stays `ink`. A person's penguin is white until they choose one of the five.
@@ -161,7 +161,7 @@ Code: comment `dim`, string `local`, number `cloud`, keyword `violet`, type `ros
 
 **Draft check.** While you type, the bar under the text names what the guard finds, with the square of the level: "email, IBAN stay here".
 
-**Effects.** A 1 px line runs over the composer when the mode, the level or agentic effort changes. At agentic the border of the composer turns through all signals (the aurora). Agentic, auto and Cloud together let it snow. All of it can be switched off.
+**Effects.** A 1 px line runs over the composer when the mode, the level or agentic effort changes. At agentic the border of the composer turns through all signals (the aurora). Agentic, Cloud and auto or bypass together let it snow. All of it can be switched off.
 
 **Things a penguin hides.** Three, never explained in the interface: `noot noot` slides one over the composer, seven clicks on the wordmark hatch an egg, `/march` (or the old cheat code) sends all five along the bottom of the window. They use the species drawings, last under ten seconds, block nothing and reach no model.
 

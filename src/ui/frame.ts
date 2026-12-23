@@ -1,7 +1,7 @@
 // The composer's frame: square corners, text on top, the bar below it.
 import { truncateToWidth, visibleWidth } from '@earendil-works/pi-tui';
 import { LEVELS, type Level, type Mode } from '../state.ts';
-import { dim, ink, line, solid } from './theme.ts';
+import { dim, ink, line, rose, solid } from './theme.ts';
 
 export type Bar = { model: string; mode: Mode; level: Level; ready?: boolean };
 export type Zone = { from: number; to: number; id: 'model' | 'mode' | 'send' | Level };
@@ -19,7 +19,7 @@ export function frame(width: number, text: string[], bar: Bar, tall = (process.s
   let left = '', x = INSET;
   const put = (id: Zone['id'], label: string, paint: (s: string) => string) => { zones.push({ from: x, to: x + visibleWidth(label), id }); x += visibleWidth(label); return paint(label); };
   const model = truncateToWidth(bar.model, Math.max(6, room - 34), '…');
-  left = put('model', model, dim); x += 3; left += '   ' + put('mode', bar.mode, dim);
+  left = put('model', model, dim); x += 3; left += '   ' + put('mode', bar.mode, bar.mode === 'bypass' ? rose : dim);
   const leftEnd = x;
   // Right part. On a narrow screen only the active level stays.
   const button = 5, all = LEVELS.join('   ').length + 3 + button;

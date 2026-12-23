@@ -9,6 +9,8 @@ const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 
 const fg = (hex: string) => (text: string) => `\x1b[38;2;${rgb(hex)}m${text}\x1b[39m`;
 
 export const ink = fg(TONE.ink), dim = fg(TONE.dim), line = fg(TONE.line);
+/** The signal of bypass mode: nothing is asked. */
+export const rose = fg('#e0607e');
 export const onPanel = (text: string) => `\x1b[48;2;${rgb(TONE.panel)}m${text}\x1b[49m`;
 export const solid = (text: string) => `\x1b[48;2;${rgb(TONE.ink)}m\x1b[38;2;${rgb(TONE.bg)}m${text}\x1b[39m\x1b[49m`;
 

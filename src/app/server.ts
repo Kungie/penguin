@@ -86,7 +86,7 @@ export async function serve(on: number | { sock: string } = 0) {
     send(event);
     if (room && event.type !== 'notice') share.pass(room, event);
   };
-  share.setLane(async (room, name) => { const lane = await openRoom({ cwd: room.cwd }), m = room.session.model; if (m) await lane.model(runtime, m.provider, m.id).catch(() => {}); lane.mode(room.meta().mode); lane.session.setSessionName(name); send({ type: 'room', ...whole(lane) }); return lane; });
+  share.setLane(async (room, name) => { const lane = await openRoom({ cwd: room.cwd }), m = room.session.model; if (m) await lane.model(runtime, m.provider, m.id).catch(() => {}); lane.mode(room.meta().mode === 'bypass' ? 'auto' : room.meta().mode); lane.session.setSessionName(name); send({ type: 'room', ...whole(lane) }); return lane; });
   share.onPeople((room) => { room.touch(); share.tellPeople(room); });
   onLevel.add((bird, up, you) => send({ type: 'levels', levels: levels(), bird, up, you }));
   for (const on of [onSteps, onAgents, onTouch]) on.add((id) => rooms.get(id)?.touch());

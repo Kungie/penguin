@@ -30,4 +30,4 @@ export const modelsOf = (m) => machineOf(m)?.models ?? S.models;
 /** A folder as it is said to you. */
 export const tidy = (cwd) => { const host = hostOf(cwd); if (!host) return cwd.replace(S.home, '~'); const home = S.machines.find((m) => m.host === host)?.home, at = cwd.slice(6 + host.length); return `${host}  ${home && at.startsWith(home) ? `~${at.slice(home.length)}` : at}`; };
 export const ofProject = (cwd) => S.trees[cwd]?.parent ?? cwd;
-export const extreme = (m) => !!m && m.effort === 'agentic' && m.mode === 'auto' && S.level === 'Cloud';
+export const extreme = (m) => !!m && m.effort === 'agentic' && (m.mode === 'auto' || m.mode === 'bypass') && S.level === 'Cloud';

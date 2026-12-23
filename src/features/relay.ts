@@ -1,6 +1,7 @@
 // When a model reaches its limit, the next one takes over. Nothing in the conversation, the notes or the prompt belongs to one provider.
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { ask, canAsk } from '../ask.ts';
+import { rightsOf } from './rights.ts';
 import { familyOf, PREFERRED } from '../family.ts';
 import { rest, rests, windowsOf } from '../limits.ts';
 import { isLocal, paidBy, payerFor } from '../membrane/guard.ts';
@@ -62,6 +63,9 @@ export function relay(pi: ExtensionAPI) {
   }
   const nameOf = (model: any) => (isLocal(model) ? model.id : ACCOUNTS[model.provider] ?? label(model));
 
+  /** In bypass nobody is asked, so the next account takes over. */
+  const howOf = (ctx: ExtensionContext) => { const how = relayOf(idOf(ctx)); return how === 'ask' && rightsOf(ctx) === 'bypass' ? 'auto' : how; };
+
   pi.on('agent_settled', async (_event, ctx) => {
     const last: any = ctx.sessionManager.getBranch().findLast((e: any) => e.type === 'message');
     const m = last?.message;
@@ -70,7 +74,7 @@ export function relay(pi: ExtensionAPI) {
 
     if (m.stopReason !== 'error' || !LIMIT.test(m.errorMessage ?? '')) {
       // The answer is whole, but the account is nearly used up. The next message goes to another one.
-      const at = Number(get('relay.at')), how = relayOf(id), used = how === 'off' || payerFor(id) || !ctx.model || isLocal(ctx.model) ? 0 : at < 100 ? await share(ctx.model.provider) : (await budget(familyOf(ctx.model.provider)))?.used ?? 0;
+      const at = Number(get('relay.at')), how = howOf(ctx), used = how === 'off' || payerFor(id) || !ctx.model || isLocal(ctx.model) ? 0 : at < 100 ? await share(ctx.model.provider) : (await budget(familyOf(ctx.model.provider)))?.used ?? 0;
       if (!ctx.model || !used || used < at / 100) return;
       const here = ctx.model, key = `${here.provider} ${Math.max(0, ...windowsOf(here.provider).map((w) => w.reset))}`;
       if (refused.get(id) === key) return;
@@ -92,7 +96,7 @@ export function relay(pi: ExtensionAPI) {
     }
 
     rest(m.provider);
-    const how = relayOf(id), here = ctx.model;
+    const how = howOf(ctx), here = ctx.model;
     if (how === 'off') return;
     const model = await next(ctx, accountOf(m.provider));
     if (!model) { if (ctx.hasUI || canAsk(ctx)) ctx.ui.notify('The limit is reached and no other account is ready. Sign in to one with /login', 'warning'); return; }
