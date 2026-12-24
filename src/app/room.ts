@@ -32,6 +32,9 @@ export type Emit = (event: { type: 'meta'; room: string; meta: Meta } | { type: 
 
 const VERB: Record<string, string> = { read: 'Reading', grep: 'Searching', find: 'Searching', ls: 'Looking around', edit: 'Editing', write: 'Writing', bash: 'Running', phone: 'Using the phone', task: 'Running', fetch: 'Opening', web_search: 'Searching the web for', agent: 'Working with', recall: 'Remembering', note: 'Taking a note', show: 'Explaining', computer: 'Using the screen', terminal: 'Using the terminal', browser: 'Using the browser', question: 'Asking you' };
 
+/** A question shows all of what it asks for, or says how much it leaves out and shows the end as well. */
+const whole = (s: string) => (s.length > 20_000 ? `${s.slice(0, 14_000)}\n\n… ${s.length - 20_000} more characters are not shown here …\n\n${s.slice(-6000)}` : s);
+
 export class Room {
   readonly session: AgentSession;
   readonly cwd: string;
@@ -77,7 +80,7 @@ export class Room {
 
   async #bind(fresh: boolean) {
     answerFor(this.id, (rows, q, signal) => new Promise((ok) => {
-      const ask: Ask = { id: this.#nextAsk++, title: q.title ?? '', body: (q.body ?? '').slice(0, 20_000), diff: !!q.diff, rows, ...(q.many && { many: true }), ...(q.words && { words: true }), ...(q.step && { step: q.step }) };
+      const ask: Ask = { id: this.#nextAsk++, title: q.title ?? '', body: whole(q.body ?? ''), diff: !!q.diff, rows, ...(q.many && { many: true }), ...(q.words && { words: true }), ...(q.step && { step: q.step }) };
       const entry = { ask, done: (at?: number | Choice) => { this.#ask = this.#ask.filter((x) => x !== entry); ok(at); this.touch(); } };
       if (signal?.aborted) return ok(undefined);
       signal?.addEventListener('abort', () => entry.done(undefined), { once: true });

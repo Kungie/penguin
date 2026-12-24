@@ -1008,5 +1008,8 @@
 "Nothing answers there": "Orada yanıt veren yok",
 "No model server runs there": "Orada model sunucusu çalışmıyor",
 "The server of this model does not run": "Bu modelin sunucusu çalışmıyor",
-"Use a machine from your SSH settings, or an address such as http://10.0.0.4:11434": "SSH ayarlarındaki bir makineyi ya da http://10.0.0.4:11434 gibi bir adres kullan"
+"Use a machine from your SSH settings, or an address such as http://10.0.0.4:11434": "SSH ayarlarındaki bir makineyi ya da http://10.0.0.4:11434 gibi bir adres kullan",
+"Read where other programs keep sign-ins": "Başka programların giriş bilgilerini tuttuğu yeri oku",
+"Open {0} on your own network": "Kendi ağındaki {0} adresini aç",
+"Five messages of yours wait already": "Zaten beş mesajın bekliyor"
 }

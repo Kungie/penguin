@@ -1008,5 +1008,8 @@
 "Nothing answers there": "那边没有响应",
 "No model server runs there": "那边没有运行模型服务器",
 "The server of this model does not run": "此模型的服务器未运行",
-"Use a machine from your SSH settings, or an address such as http://10.0.0.4:11434": "请使用 SSH 设置中的机器，或 http://10.0.0.4:11434 这样的地址"
+"Use a machine from your SSH settings, or an address such as http://10.0.0.4:11434": "请使用 SSH 设置中的机器，或 http://10.0.0.4:11434 这样的地址",
+"Read where other programs keep sign-ins": "读取其他程序保存登录信息的位置",
+"Open {0} on your own network": "打开你自己网络中的 {0}",
+"Five messages of yours wait already": "你已有五条消息在等待"
 }

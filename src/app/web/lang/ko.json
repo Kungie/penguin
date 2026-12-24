@@ -1008,5 +1008,8 @@
 "Nothing answers there": "응답이 없습니다",
 "No model server runs there": "실행 중인 모델 서버가 없습니다",
 "The server of this model does not run": "이 모델의 서버가 실행되고 있지 않습니다",
-"Use a machine from your SSH settings, or an address such as http://10.0.0.4:11434": "SSH 설정에 있는 기기나 http://10.0.0.4:11434 같은 주소를 쓰세요"
+"Use a machine from your SSH settings, or an address such as http://10.0.0.4:11434": "SSH 설정에 있는 기기나 http://10.0.0.4:11434 같은 주소를 쓰세요",
+"Read where other programs keep sign-ins": "다른 프로그램이 로그인 정보를 보관하는 곳 읽기",
+"Open {0} on your own network": "내 네트워크의 {0} 열기",
+"Five messages of yours wait already": "이미 메시지 다섯 개가 기다리고 있어요"
 }

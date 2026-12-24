@@ -7,6 +7,7 @@ import { walk } from '../membrane/guard.ts';
 import { shownYours } from '../levels.ts';
 import { get } from '../settings.ts';
 import { proofOf, type Person } from './host.ts';
+import { fromHost, peopleFrom, plainName } from './tidy.ts';
 import { CIPHERS, decode, line, type Invite, type Role } from './wire.ts';
 
 type Model = Parameters<ModelRuntime['streamSimple']>[0];
@@ -46,7 +47,7 @@ export class Guest {
       socket.on('close', () => { clearTimeout(timer); if (!welcomed) return no(new Error('No answer')); if (this.#socket === socket) this.#lost(); });
       socket.on('secureConnect', () => {
         const send = line(socket, (m) => {
-          if (m.t === 'welcome' && !welcomed) { welcomed = true; clearTimeout(timer); this.#socket = socket; this.#send = send; this.#tries = 0; this.visit = { ...this.visit, role: m.role, you: m.you, here: true }; this.#show(); ok(); return; }
+          if (m.t === 'welcome' && !welcomed) { welcomed = true; clearTimeout(timer); this.#socket = socket; this.#send = send; this.#tries = 0; this.visit = { ...this.visit, role: m.role === 'editor' ? 'editor' : 'viewer', you: plainName(m.you), here: true }; this.#show(); ok(); return; }
           if (welcomed) this.#hear(m);
         });
         const model = this.#model();
@@ -63,14 +64,15 @@ export class Guest {
   #hear(m: any) {
     switch (m.t) {
       case 'event': {
-        const e = { ...m.event, room: this.id };
+        // Only the conversation and its state. Everything else a window listens to belongs to this Waddle.
+        const said = fromHost(m.event); if (!said) return; const e = { ...said, room: this.id };
         if (e.type === 'items') { if (e.all) this.items = new Map(e.all.map((i: any) => [i.id, i])); for (const i of e.add ?? []) this.items.set(i.id, i); if (e.live) this.live = e.live; }
         if (e.type === 'meta') { if (this.visit.meta?.busy && !e.meta.busy) this.#asks = 0; e.meta = { ...e.meta, id: this.id }; this.visit.meta = e.meta; }
         return this.#tell(e);
       }
-      case 'people': this.visit.people = m.people; this.visit.own = m.own === true; return this.#show();
-      case 'role': this.visit.role = m.role; return this.#show();
-      case 'notice': return this.#tell({ type: 'notice', room: this.id, text: String(m.text).slice(0, 500), tone: m.tone });
+      case 'people': this.visit.people = peopleFrom(m.people) as Person[]; this.visit.own = m.own === true; return this.#show();
+      case 'role': this.visit.role = m.role === 'editor' ? 'editor' : 'viewer'; return this.#show();
+      case 'notice': return this.#tell({ type: 'notice', room: this.id, text: String(m.text).slice(0, 500), tone: m.tone === 'error' ? 'error' : undefined });
       case 'bye': this.#over = true; this.#tell({ type: 'notice', room: this.id, text: String(m.why).slice(0, 200) }); return;
       case 'forget': this.#running.get(m.request)?.abort(); return;
       case 'ask': return void this.#answer(m);

@@ -1008,5 +1008,8 @@
 "Nothing answers there": "Там никто не отвечает",
 "No model server runs there": "Там не работает сервер моделей",
 "The server of this model does not run": "Сервер этой модели не работает",
-"Use a machine from your SSH settings, or an address such as http://10.0.0.4:11434": "Укажите машину из настроек SSH или адрес вида http://10.0.0.4:11434"
+"Use a machine from your SSH settings, or an address such as http://10.0.0.4:11434": "Укажите машину из настроек SSH или адрес вида http://10.0.0.4:11434",
+"Read where other programs keep sign-ins": "Прочитать место, где другие программы хранят данные для входа",
+"Open {0} on your own network": "Открыть {0} в твоей собственной сети",
+"Five messages of yours wait already": "Пять твоих сообщений уже ждут"
 }

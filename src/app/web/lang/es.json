@@ -1008,5 +1008,8 @@
 "Nothing answers there": "Allí no responde nada",
 "No model server runs there": "Allí no funciona ningún servidor de modelos",
 "The server of this model does not run": "El servidor de este modelo no funciona",
-"Use a machine from your SSH settings, or an address such as http://10.0.0.4:11434": "Usa una máquina de tus ajustes de SSH o una dirección como http://10.0.0.4:11434"
+"Use a machine from your SSH settings, or an address such as http://10.0.0.4:11434": "Usa una máquina de tus ajustes de SSH o una dirección como http://10.0.0.4:11434",
+"Read where other programs keep sign-ins": "Leer donde otros programas guardan sus inicios de sesión",
+"Open {0} on your own network": "Abrir {0} en tu propia red",
+"Five messages of yours wait already": "Ya hay cinco mensajes tuyos en espera"
 }

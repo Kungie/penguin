@@ -58,7 +58,9 @@ function arches(rings, size) {
   const W = 299, H = 190, all = Math.max(size, 1), arch = (k) => { const w = Math.max(6, W * k) - 1, hi = Math.max(6, H * k), x = (W - w) / 2, r = Math.min(w / 2, hi); return `M${x} ${H}V${H - hi + r}A${w / 2} ${r} 0 0 1 ${x + w} ${H - hi + r}V${H}Z`; };
   let sum = 0;
   const parts = RINGS.map(([id, c]) => { const r = rings.find((x) => x.id === id); sum += r?.tokens ?? 0; return { c, r, k: Math.min(0.985, Math.sqrt(sum / all)) }; }).filter((p) => p.r?.tokens);
-  return raw(`<svg class="arches" viewBox="0 0 ${W} ${H + 1}" height="${H}">${parts.reverse().map((p) => `<path d="${arch(p.k)}" fill="var(--${p.c})" stroke="var(--bg)" stroke-width="2"><title>${p.r.name}  ${count(p.r.tokens)}</title></path>`).join('')}<path d="${arch(0.998)}" fill="none" stroke="var(--line)" pointer-events="none"/></svg>`);
+  // The names can come from a friend's Waddle, and here they stand between markup.
+  const safe = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  return raw(`<svg class="arches" viewBox="0 0 ${W} ${H + 1}" height="${H}">${parts.reverse().map((p) => `<path d="${arch(p.k)}" fill="var(--${p.c})" stroke="var(--bg)" stroke-width="2"><title>${safe(p.r.name)}  ${safe(count(+p.r.tokens))}</title></path>`).join('')}<path d="${arch(0.998)}" fill="none" stroke="var(--line)" pointer-events="none"/></svg>`);
 }
 
 /** The rows of the overview and of other things you put in your own order. Drag them, or use the arrows. */

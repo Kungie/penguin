@@ -15,6 +15,7 @@ import { skills } from './features/skills.ts';
 import { small, smallRules } from './features/small.ts';
 import { onReading } from './local/speak.ts';
 import { prompt, WORK } from './features/prompt.ts';
+import { files } from './features/files.ts';
 import { gate } from './features/gate.ts';
 import { runHooks } from './features/hooks.ts';
 import { chooseLogin, chooseModel, label } from './features/models.ts';
@@ -46,7 +47,7 @@ const UPLOADS = /^\/(share|bug)(\s|$)/;
 /** What every session has, an agent's too. */
 function base(pi: ExtensionAPI) {
   install();
-  gate(pi); box(pi); runHooks(pi); checks(pi); rookery(pi); huddle(pi); search(pi); web(pi); websearch(pi); small(pi); usage(pi); skills(pi); prompt(pi);
+  gate(pi); files(pi); box(pi); runHooks(pi); checks(pi); rookery(pi); huddle(pi); search(pi); web(pi); websearch(pi); small(pi); usage(pi); skills(pi); prompt(pi);
 
   pi.on('before_agent_start', (event) => {
     const parts = (event.systemPromptOptions.sections ??= {});

@@ -4,6 +4,7 @@ import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-c
 import { ask } from '../ask.ts';
 import { canBox, hint, REACH, reachOf, shellFor, type Reach } from './box.ts';
 import { ago } from './rewind.ts';
+import { forFriend } from './rights.ts';
 
 type Task = { id: number; command: string; child: ChildProcess; output: string; started: number; code?: number | string };
 const KEEP = 48 * 1024;
@@ -17,8 +18,8 @@ export class Tasks {
   #next = 1;
   constructor() { every.add(this); }
 
-  start(command: string, cwd: string, reach: Reach = 'folder'): Task {
-    const { bin, args, env } = shellFor(command, cwd, reach);
+  start(command: string, cwd: string, reach: Reach = 'folder', friend = false): Task {
+    const { bin, args, env } = shellFor(command, cwd, reach, undefined, friend);
     const child = spawn(bin, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     const task: Task = { id: this.#next++, command, child, output: '', started: Date.now() };
     const add = (data: Buffer) => { task.output = (task.output + data.toString('utf8')).slice(-KEEP); };
@@ -58,7 +59,7 @@ export function tasks(pi: ExtensionAPI) {
     async execute(_id, params: any, _signal, _update, ctx) {
       if (params.action === 'start') {
         if (!params.command) throw new Error('start needs a command');
-        const task = all.start(params.command, ctx.cwd, reachOf(params));
+        const task = all.start(params.command, ctx.cwd, reachOf(params), forFriend(ctx));
         await new Promise((r) => setTimeout(r, 800));
         return text(`Task ${task.id}: ${status(task)}\n${task.output}${hint(task.output, reachOf(params))}`);
       }

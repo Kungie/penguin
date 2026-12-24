@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { getShellConfig } from '@earendil-works/pi-coding-agent';
 import { HOME } from '../state.ts';
+import { shellFor } from './box.ts';
 
 export const WHEN = ['start', 'before', 'after', 'done'] as const;
 export type Hook = { name: string; when: (typeof WHEN)[number]; tools: string; run: string; on: boolean; ready?: boolean };
@@ -37,8 +38,9 @@ export function saveHooks(list: unknown) {
 
 function run(hook: Hook, cwd: string, env: Record<string, string>, input: object, signal?: AbortSignal) {
   return new Promise<{ code: number; text: string }>((ok) => {
-    const { shell, args } = getShellConfig();
-    const child = spawn(shell, [...args, hook.run], { cwd, env: { ...process.env, ...env }, detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    // The ready ones start programs that lie in the project, where an agent can change them. So they stay in the sandbox, like its commands. Your own run as you wrote them.
+    let s; try { s = hook.ready ? shellFor(hook.run, cwd, 'folder', { ...process.env, ...env }) : { bin: getShellConfig().shell, args: [...getShellConfig().args, hook.run], env: { ...process.env, ...env } }; } catch (e) { return ok({ code: 1, text: (e as Error).message }); }
+    const child = spawn(s.bin, s.args, { cwd, env: s.env, detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
     let text = '';
     const add = (d: Buffer) => { text = (text + d).slice(-8000); };
     child.stdout.on('data', add); child.stderr.on('data', add);

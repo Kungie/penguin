@@ -1008,5 +1008,8 @@
 "Nothing answers there": "応答がありません",
 "No model server runs there": "モデルサーバーが動いていません",
 "The server of this model does not run": "このモデルのサーバーは動いていません",
-"Use a machine from your SSH settings, or an address such as http://10.0.0.4:11434": "SSH 設定のマシンか、http://10.0.0.4:11434 のようなアドレスを使ってください"
+"Use a machine from your SSH settings, or an address such as http://10.0.0.4:11434": "SSH 設定のマシンか、http://10.0.0.4:11434 のようなアドレスを使ってください",
+"Read where other programs keep sign-ins": "ほかのプログラムがサインイン情報を保存する場所を読む",
+"Open {0} on your own network": "自分のネットワーク内の {0} を開く",
+"Five messages of yours wait already": "すでに 5 件のメッセージが待っています"
 }

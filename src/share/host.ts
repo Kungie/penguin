@@ -11,9 +11,10 @@ import { paidBy, vault, walk } from '../membrane/guard.ts';
 import { goodLevel, shownYours } from '../levels.ts';
 import { get } from '../settings.ts';
 import { payerName } from '../usage.ts';
-import { addresses, CIPHERS, encode, line, newKey, type Role } from './wire.ts';
+import { messageFrom, partFrom, plainName, tone } from './tidy.ts';
+import { addresses, DOOR, encode, line, newKey, type Role } from './wire.ts';
 
-type Guest = { id: string; key: Buffer; role: Role; room: Room; name: string; bird: string; tone: string; level: number; at: number; pays?: { provider: string; label: string }; send?: (m: object) => void; socket?: TLSSocket; typing: boolean; code: string; /** A session of their own, from their first message on, and what they saw before it. */ lane?: Room; before?: Item[]; opening?: Promise<Room> };
+type Guest = { id: string; key: Buffer; role: Role; room: Room; name: string; bird: string; tone: string; level: number; at: number; pays?: { provider: string; label: string }; send?: (m: object) => void; socket?: TLSSocket; typing: boolean; lately: number[]; code: string; /** A session of their own, from their first message on, and what they saw before it. */ lane?: Room; before?: Item[]; opening?: Promise<Room> };
 export type Person = { id: string; name: string; bird: string; tone: string; level: number; role: Role | 'host'; here: boolean; typing: boolean; pays: string; code?: string; /** What their agent does now. */ doing?: string; lane?: string };
 type Waiting = { guest?: Guest; text: string; images?: { data: string; mimeType: string }[] };
 
@@ -26,8 +27,8 @@ export const onPeople = (f: typeof changed) => { changed = f; };
 
 async function listen() {
   if (server) return;
-  const s = createServer({ ...CIPHERS, pskCallback: (_socket: unknown, identity: string) => guests.get(identity)?.key ?? null } as any, (socket) => { socket.on('error', () => {}); });
-  s.on('tlsClientError', () => {});
+  const s = createServer({ ...DOOR, pskCallback: (_socket: unknown, identity: string) => guests.get(identity)?.key ?? null } as any, (socket) => { socket.on('error', () => {}); });
+  s.on('tlsClientError', () => {}); s.maxConnections = 60;
   s.on('secureConnection', (socket: any) => greet(socket));
   await new Promise<void>((ok, no) => { s.once('error', no); s.listen(Number(process.env.WADDLE_PORT) || 0, '0.0.0.0', ok); });
   port = (s.address() as any).port; server = s;
@@ -87,7 +88,7 @@ export async function invite(room: Room, role: Role, name = '') {
   await listen();
   const { id, key } = newKey(), hosts = addresses();
   if (!hosts.length) hosts.push('127.0.0.1');
-  const guest: Guest = { id, key, role, room, name, bird: 'little', tone: 'ink', level: 0, at: Date.now(), typing: false, code: encode({ id, key, port, hosts }) };
+  const guest: Guest = { id, key, role, room, name, bird: 'little', tone: 'ink', level: 0, at: Date.now(), typing: false, lately: [], code: encode({ id, key, port, hosts }) };
   guests.set(id, guest); changed(room);
   return guest.code;
 }
@@ -116,7 +117,8 @@ export function pass(room: Room, event: any) {
   const own = ownerOf(room), list = (own ? [own] : inRoom(room).filter((g) => !g.lane)).filter((g) => g.send);
   if (!list.length) return;
   if (own && event.type === 'items' && event.all) event = { ...event, all: [...(own.before ?? []), ...event.all] };
-  if (event.type === 'meta') event = { ...event, meta: { ...event.meta, ask: event.meta.ask ? { title: event.meta.ask.title } : null } };
+  // The list of people goes to them on its own, without the invites: whoever has the invite of an editor is that editor.
+  if (event.type === 'meta') { const { people: _, ...meta } = event.meta; event = { ...event, meta: { ...meta, ask: meta.ask ? { title: meta.ask.title } : null } }; }
   const out = veil(event);
   for (const g of list) g.send!({ t: 'event', event: out });
 }
@@ -135,7 +137,7 @@ function greet(socket: TLSSocket) {
       clearTimeout(timer);
       g.socket?.destroy();
       guest = g; g.socket = socket; g.send = send;
-      g.name = unique(g, clean(m.name, 40).replace(/[\n:]/g, ' ').trim() || 'Guest'); g.bird = clean(m.bird, 20); g.level = goodLevel(m.level); g.tone = /^(?:cloud|mask|local|violet|rose)$/.test(m.tone) ? m.tone : 'ink'; g.pays = pays(m.pays);
+      g.name = unique(g, plainName(m.name) || 'Guest'); g.bird = clean(m.bird, 20); g.level = goodLevel(m.level); g.tone = tone(m.tone); g.pays = pays(m.pays);
       send({ t: 'welcome', role: g.role, you: g.name });
       show(g);
       return changed(g.room);
@@ -152,7 +154,10 @@ function unique(g: Guest, name: string) { const taken = new Set([get('name'), ..
 /** Ties the first line to this very connection and to the invite's key. */
 export const proofOf = (socket: TLSSocket, key: Buffer) => createHmac('sha256', key).update(socket.exportKeyingMaterial(32, 'EXPERIMENTAL penguin', Buffer.alloc(0))).digest('base64url');
 
+/** More than a person can say. The parts of an answer come faster and do not count. */
+const FLOOD = 120, AHEAD = 5;
 function hear(g: Guest, m: any) {
+  if (!/^(?:part|end|fail)$/.test(m.t)) { const now = Date.now(); g.lately = [...g.lately.filter((t) => now - t < 10_000), now]; if (g.lately.length > FLOOD) return void g.socket?.destroy(); }
   switch (m.t) {
     case 'typing': g.typing = m.on === true && g.role === 'editor'; return changed(g.room);
     case 'pays': g.pays = pays(m.pays); return changed(g.room);
@@ -168,9 +173,9 @@ function hear(g: Guest, m: any) {
     case 'part': case 'end': case 'fail': {
       const r = asked.get(m.request);
       if (!r || r.guest !== g) return;
-      if (m.t === 'part') { if (m.event?.type) r.stream.push(m.event); return; }
+      if (m.t === 'part') { const part = partFrom(m.event); if (part) r.stream.push(part); return; }
       asked.delete(m.request);
-      if (m.t === 'end') return r.stream.end(m.message);
+      const message = m.t === 'end' ? messageFrom(m.message) : undefined; if (message) return r.stream.end(message);
       return fail(r, clean(m.text, 2000) || 'The friend\'s Waddle could not ask its model');
     }
   }
@@ -209,7 +214,7 @@ export async function say(room: Room, text: string, from: { guest?: Guest; image
   }
   // In a group every session has one writer, so nobody waits for anybody.
   if (groupOf.has(room.id)) { if (!room.busy) { paidBy(room.id, undefined); payerName.delete(room.id); speaker.set(room.id, who); } return room.send(text, { images: from.images }); }
-  if (room.busy && speaker.get(room.id) !== who) { waiting.set(room.id, [...(waiting.get(room.id) ?? []), { guest: from.guest, text, images: from.images }]); from.guest?.send?.({ t: 'notice', text: 'Your message is next' }); return; }
+  if (room.busy && speaker.get(room.id) !== who) { if (from.guest && (waiting.get(room.id) ?? []).filter((w) => w.guest === from.guest).length >= AHEAD) throw new Error('Five messages of yours wait already'); waiting.set(room.id, [...(waiting.get(room.id) ?? []), { guest: from.guest, text, images: from.images }]); from.guest?.send?.({ t: 'notice', text: 'Your message is next' }); return; }
   const g = from.guest;
   if (!room.busy) {
     const theirs = g && get('share.pays') === 'sender';

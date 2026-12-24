@@ -9,6 +9,8 @@ import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { createBashToolDefinition, getShellConfig } from '@earendil-works/pi-coding-agent';
 import { get } from '../settings.ts';
 import { HOME } from '../state.ts';
+import { programs, signIns } from './signins.ts';
+import { forFriend } from './rights.ts';
 import { canBox, LINUX_BOX, MAC_BOX } from './canbox.ts';
 import { inside, real } from './gate.ts';
 
@@ -46,19 +48,22 @@ export function gitOf(cwd: string): string | undefined {
 
 /** Temporary files and caches, apart for each folder, so that one project cannot leave something for another. macOS clears it. */
 function scratch(cwd: string) {
-  const dir = join(tmpdir(), MAC ? 'waddle-box' : `waddle-box-${process.getuid?.()}`, createHash('sha256').update(cwd).digest('hex').slice(0, 16));
+  const all = join(tmpdir(), MAC ? 'waddle-box' : `waddle-box-${process.getuid?.()}`), dir = join(all, createHash('sha256').update(cwd).digest('hex').slice(0, 16));
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const s = lstatSync(dir); if (!s.isDirectory() || s.uid !== process.getuid?.()) throw new Error('The sandbox has no folder for temporary files');
+  // Others can write in `/tmp` too: neither folder may be theirs, or open to them.
+  for (const d of [all, dir]) { const s = lstatSync(d); if (!s.isDirectory() || s.uid !== process.getuid?.() || s.mode & 0o022) throw new Error('The sandbox has no folder for temporary files'); }
   return real(dir);
 }
 
 type Kind = 'folder' | 'network' | 'look';
 /** `look` is for programs Waddle starts by itself, see check.ts: they write nothing, reach nothing and read nothing of yours but the project. */
-export function profile(cwd: string, kind: Kind, tmp: string, reads: string[] = []) {
-  const at = q(real(cwd)), own = q(real(HOME)), t = q(tmp), git = gitOf(real(cwd)), agent = process.env.SSH_AUTH_SOCK;
-  const writes = kind === 'look' ? [] : [
+export function profile(cwd: string, kind: Kind, tmp: string, reads: string[] = [], friend = false) {
+  const home = real(homedir()), wide = inside(home, cwd), at = q(real(cwd)), own = q(real(HOME)), t = q(tmp), git = gitOf(real(cwd)), agent = process.env.SSH_AUTH_SOCK;
+  // Above the home folder nothing is a project. In the home folder itself the files that start programs stay as they are.
+  const writes = kind === 'look' || (wide && real(cwd) !== home) ? [] : [
     `(allow file-write* (subpath ${at})${git ? ` (subpath ${q(git)})` : ''})`,
     // Hooks, settings and what leads to other settings run code outside the box, the next time you or Waddle use git.
+    ...(wide ? [`(deny file-write* (subpath ${q(join(home, 'Library'))}) (regex #"^${home.replace(/[^\w/]/g, '.')}/[.]"))`] : []),
     '(deny file-write* (regex #"/\\.git/(.*/)?(hooks|config|config\\.worktree|commondir)(/|$)" #"/\\.git/modules(/|$)"))',
     '(deny file-write-create file-write-unlink (regex #"/\\.git$" #"/\\.git/worktrees(/[^/]+)?$"))',
     // A branch may be called hooks.
@@ -70,16 +75,21 @@ export function profile(cwd: string, kind: Kind, tmp: string, reads: string[] = 
     ...(kind === 'network' ? ['(allow network-bind network-inbound (local ip "*:*"))', '(allow network-outbound (remote ip "*:*") (literal "/private/var/run/mDNSResponder"))', ...(agent ? [`(allow network-outbound (remote unix-socket (path-literal ${q(real(agent))})))`] : [])] : []),
   ];
   const see = kind === 'look' ? [`(deny file-read-data (subpath ${q(real(homedir()))}) (subpath "/Volumes"))`, `(allow file-read-data (subpath ${at}) ${reads.map((r) => real(r)).filter((r) => !inside(real(homedir()), r)).map((r) => `(subpath ${q(r)})`).join(' ')})`] : [];
+  // Sign-ins of other programs are for no command here, and for one on the network only where it needs them. A friend sees the project and programs, nothing else of yours.
+  const only = (p: string) => !inside(real(cwd), p), hide = kind === 'look' ? [] : [
+    ...(friend ? [`(deny file-read-data (subpath ${q(home)}) (subpath "/Volumes"))`, `(allow file-read-data (subpath ${at}) (subpath ${t}) ${[...(git ? [git] : []), ...programs()].map((p) => `(subpath ${q(real(p))})`).join(' ')})`] : []),
+    `(deny file-read-data ${signIns(kind === 'network' && !friend).map((p) => real(p)).filter(only).map((p) => `(subpath ${q(p)})`).join(' ')})`,
+  ];
   return [
     '(version 1)', '(allow default)',
     '(deny file-write*)', ...writes, `(allow file-write* (subpath ${t}) (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (literal "/dev/ptmx") (literal "/dev/dtracehelper") (regex #"^/dev/fd/"))`,
-    '(deny network*)', ...net, ...see,
+    '(deny network*)', ...net, ...see, ...hide,
     // Other terminals, other programs, apps and jobs: each would act for the command outside the box.
     '(deny file-read-data file-ioctl file-write* (regex #"^/dev/ttys"))', '(allow file-read-data file-ioctl file-write* (require-all (regex #"^/dev/ttys") (extension "com.apple.sandbox.pty")))',
     '(deny lsopen appleevent-send job-creation)', '(deny signal)', '(allow signal (target same-sandbox))', '(deny mach-lookup mach-register mach-priv-task-port)',
     `(allow mach-lookup ${names(kind === 'network' ? [...SERVICES, ...ONLINE] : SERVICES)})`,
     // Waddle's own folder holds the sign-ins. Only the command `waddle do` and the way to the open app stay readable.
-    `(deny file-read* file-write* (subpath ${own}))`, `(allow file-read-metadata (literal ${own}))`, `(allow file-read* (subpath ${q(join(real(HOME), 'bin'))}) (literal ${q(join(real(HOME), 'door.json'))}))`,
+    `(deny file-read* file-write* (subpath ${own}))`, `(allow file-read-metadata (literal ${own}))`, ...(friend ? [] : [`(allow file-read* (subpath ${q(join(real(HOME), 'bin'))}) (literal ${q(join(real(HOME), 'door.json'))}))`]),
   ].join('\n');
 }
 
@@ -88,11 +98,15 @@ export function profile(cwd: string, kind: Kind, tmp: string, reads: string[] = 
  * empty, because the sockets of other programs in them would act for the command. A command has a `localhost` of its own unless it has the network.
  * Bubblewrap cannot forbid a name that is not there yet, so in a folder without git a command can make a `.git`; it cannot change one that is there.
  */
-export function wrap(cwd: string, kind: Exclude<Kind, 'look'>, tmp: string): string[] {
+export function wrap(cwd: string, kind: Exclude<Kind, 'look'>, tmp: string, friend = false): string[] {
   const at = real(cwd), own = real(HOME), git = gitOf(at), agent = process.env.SSH_AUTH_SOCK, fixed = git ? ['hooks', 'config', 'config.worktree', 'commondir', 'modules'].map((n) => join(git, n)).filter(existsSync) : [];
   const read = (p: string) => ['--ro-bind-try', p, p], write = (p: string) => ['--bind', p, p];
-  return ['--die-with-parent', '--new-session', '--unshare-pid', '--unshare-ipc', '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp', '--tmpfs', '/run', ...(existsSync(own) ? ['--tmpfs', own, ...read(join(own, 'bin')), ...read(join(own, 'door.json'))] : []),
-    ...write(at), ...write(tmp), ...(git ? write(git) : []), ...fixed.flatMap(read),
+  const home = real(homedir()), wide = inside(home, at), seen = (friend ? programs() : []).flatMap(read);
+  // A folder of sign-ins is empty in there, and so is a file.
+  const hide = signIns(kind === 'network' && !friend).map((p) => real(p)).filter((p) => !inside(at, p) && existsSync(p)).flatMap((p) => (statSync(p).isDirectory() ? ['--tmpfs', p] : ['--ro-bind', '/dev/null', p]));
+  return ['--die-with-parent', '--new-session', '--unshare-pid', '--unshare-ipc', '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp', '--tmpfs', '/run', ...(friend ? ['--tmpfs', home, ...seen] : hide), ...(existsSync(own) ? ['--tmpfs', own, ...(friend ? [] : [...read(join(own, 'bin')), ...read(join(own, 'door.json'))])] : []),
+    // The home folder, or one above it, is no project: there a command only reads.
+    ...(wide ? [] : write(at)), ...write(tmp), ...(git ? write(git) : []), ...fixed.flatMap(read),
     ...(kind === 'network' ? [...read('/run/systemd/resolve'), ...read('/run/resolvconf'), ...(agent ? ['--bind-try', agent, agent] : [])] : ['--unshare-net']), '--chdir', at];
 }
 
@@ -100,20 +114,22 @@ export function wrap(cwd: string, kind: Exclude<Kind, 'look'>, tmp: string): str
 const OURS = fileURLToPath(new URL('./bin', import.meta.url));
 
 export type Start = { bin: string; args: string[]; env: NodeJS.ProcessEnv };
+/** Without what looks like a key, for what a friend starts. */
+const nameless = (env: NodeJS.ProcessEnv) => Object.fromEntries(Object.entries(env).filter(([k]) => !/TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|_KEY$|_KEY_ID$|^SSH_AUTH_SOCK$/i.test(k)));
 /** The same program, started inside the box. */
-export function inBox(cwd: string, kind: Kind, bin: string, args: string[], env: NodeJS.ProcessEnv = process.env, reads?: string[]): Start {
+export function inBox(cwd: string, kind: Kind, bin: string, args: string[], env: NodeJS.ProcessEnv = process.env, reads?: string[], friend = false): Start {
   if (!canBox) throw new Error('There is no sandbox on this system');
   if (!statSync(cwd).isDirectory()) throw new Error('The folder is gone');
   const tmp = scratch(real(cwd)), cache = (name: string) => join(tmp, 'cache', name);
   if (!MAC && kind === 'look') throw new Error('There is no such sandbox on this system');
-  return { ...(MAC ? { bin: MAC_BOX, args: ['-p', profile(cwd, kind, tmp, reads), bin, ...args] } : { bin: LINUX_BOX, args: [...wrap(cwd, kind as 'folder' | 'network', tmp), bin, ...args] }), env: { ...env, ...(MAC && { PATH: `${OURS}:${env.PATH ?? ''}` }), TMPDIR: `${tmp}/`, npm_config_cache: cache('npm'), PIP_CACHE_DIR: cache('pip'), UV_CACHE_DIR: cache('uv'), GOCACHE: cache('go'), CLANG_MODULE_CACHE_PATH: cache('clang'),
+  return { ...(MAC ? { bin: MAC_BOX, args: ['-p', profile(cwd, kind, tmp, reads, friend), bin, ...args] } : { bin: LINUX_BOX, args: [...wrap(cwd, kind as 'folder' | 'network', tmp, friend), bin, ...args] }), env: { ...(friend ? nameless(env) : env), ...(MAC && { PATH: `${OURS}:${env.PATH ?? ''}` }), TMPDIR: `${tmp}/`, npm_config_cache: cache('npm'), PIP_CACHE_DIR: cache('pip'), UV_CACHE_DIR: cache('uv'), GOCACHE: cache('go'), CLANG_MODULE_CACHE_PATH: cache('clang'),
     // Without a network npm would try again for most of a minute.
     ...(kind !== 'network' && { npm_config_fetch_retries: '0' }) } };
 }
 /** A shell command as it is started, boxed when the setting says so. */
-export function shellFor(command: string, cwd: string, reach: Reach, env?: NodeJS.ProcessEnv): Start {
+export function shellFor(command: string, cwd: string, reach: Reach, env?: NodeJS.ProcessEnv, friend = false): Start {
   const { shell, args } = getShellConfig();
-  return boxed() && reach !== 'mac' ? inBox(cwd, reach, shell, [...args, command], env) : { bin: shell, args: [...args, command], env: env ?? process.env };
+  return boxed() && reach !== 'mac' ? inBox(cwd, reach, shell, [...args, command], env, undefined, friend) : { bin: shell, args: [...args, command], env: env ?? process.env };
 }
 
 const STOPPED = /operation not permitted|\bEPERM\b|sandbox_apply|could not resolve host|\bENOTFOUND\b|\bEAI_AGAIN\b|nodename nor servname|name resolution|network is unreachable|failed to connect to|dial tcp|connection error|read-only file system/i;
@@ -128,8 +144,8 @@ export function box(pi: ExtensionAPI) {
     ...plain,
     parameters: { ...plain.parameters, properties: { ...plain.parameters.properties, ...REACH } } as any,
     async execute(id: string, params: any, signal: any, update: any, ctx: any) {
-      const reach = reachOf(params);
-      const tool = createBashToolDefinition(ctx.cwd, { spawnHook: (s) => { if (!boxed() || reach === 'mac') return s; const b = shellFor(s.command, s.cwd, reach, s.env); return { cwd: s.cwd, env: b.env, command: `exec ${[b.bin, ...b.args].map(sh).join(' ')}` }; } });
+      const reach = reachOf(params), friend = forFriend(ctx);
+      const tool = createBashToolDefinition(ctx.cwd, { spawnHook: (s) => { if (!boxed() || reach === 'mac') return s; const b = shellFor(s.command, s.cwd, reach, s.env, friend); return { cwd: s.cwd, env: b.env, command: `exec ${[b.bin, ...b.args].map(sh).join(' ')}` }; } });
       const { reach: _, ...rest } = params;
       try {
         // A command that failed is a result that says so, not an exception.

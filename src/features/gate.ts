@@ -6,10 +6,12 @@ import { fileURLToPath } from 'node:url';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { ask, canAsk } from '../ask.ts';
 import { vault } from '../membrane/guard.ts';
-import { get } from '../settings.ts';
+import { near } from '../near.ts';
+import { get as setting } from '../settings.ts';
 import { HOME, idOf, state, type Mode } from '../state.ts';
 import { boxed, reachOf } from './box.ts';
-import { rightsOf } from './rights.ts';
+import { forFriend, rightsOf } from './rights.ts';
+import { signIns } from './signins.ts';
 
 const READS = new Set(['read', 'grep', 'find', 'ls']);
 const WRITES = new Set(['edit', 'write']);
@@ -62,6 +64,17 @@ export function target(cwd: string, path: unknown) {
 /** For finding a path in a command, however its letters and slashes are written. */
 const flat = (s: string) => s.toLowerCase().replaceAll('\\', '/');
 
+/** The places that the gate let a writing call through to, see files.ts. */
+export const cleared = new Map<string, string[]>();
+
+/** In the home folder these files decide what runs later: when a shell, an app or the Mac starts. */
+function startsLater(path: string, cwd: string) {
+  const home = real(homedir()); if (!inside(home, cwd)) return false;
+  return real(cwd) !== home || /^(?:\.|Library(?:[\\/]|$))/.test(relative(home, path));
+}
+/** Where sign-ins of other programs are, unless that is the folder you opened. */
+const signInAt = (all: string[], cwd: string, below = false) => { const places = signIns().map((p) => real(p)).filter((p) => !inside(real(cwd), p)); return all.find((x) => places.some((p) => inside(x, p) || (below && inside(p, x)))); };
+
 export type Verdict = { do: 'allow' } | { do: 'block'; why: string } | { do: 'ask'; title: string; body: string; always?: string; note?: string; diff?: boolean };
 const yes: Verdict = { do: 'allow' };
 const no = (why: string): Verdict => ({ do: 'block', why });
@@ -73,25 +86,28 @@ export const given = new Map<string, Set<string>>();
 const ours = (command: string) => { const c = flat(command).replace(/\.(?:waddle|penguin)\/bin\/waddle(?![\w./-])/g, ''); return c.includes(flat(HOME)) || /(?:~|\$home|\$\{home\})"?\/\.(?:waddle|penguin)\b/.test(c) || /\.(?:waddle|penguin)\b.*\bauth\.json/.test(c); };
 
 /** Decides without asking, so that it can be tested on its own. In bypass every question is a yes. What is closed or off stays so. */
-export function judge(tool: string, input: Record<string, any>, cwd: string, mode: Mode, allowed?: ReadonlySet<string>, theirs?: ReadonlySet<string>): Verdict {
-  const verdict = weigh(tool, input, cwd, mode, allowed, theirs);
+export function judge(tool: string, input: Record<string, any>, cwd: string, mode: Mode, allowed?: ReadonlySet<string>, theirs?: ReadonlySet<string>, friend = false): Verdict {
+  const verdict = weigh(tool, input, cwd, mode, allowed, theirs, friend);
   if (mode !== 'bypass' || verdict.do !== 'ask') return verdict;
   // In the sandbox the system keeps a command out of there. Outside it, only this does.
   const command = tool === 'terminal' ? input.command ?? input.text : tool === 'bash' || tool === 'task' ? input.command : '', free = tool === 'terminal' || !boxed() || reachOf(input) === 'mac';
   return free && ours(String(command ?? '')) ? no("Waddle's own folder holds sign-ins and is closed to tools") : yes;
 }
-function weigh(tool: string, input: Record<string, any>, cwd: string, mode: Mode, allowed: ReadonlySet<string> = new Set(), theirs: ReadonlySet<string> = new Set()): Verdict {
+function weigh(tool: string, input: Record<string, any>, cwd: string, mode: Mode, allowed: ReadonlySet<string> = new Set(), theirs: ReadonlySet<string> = new Set(), friend = false): Verdict {
   if (OWN.has(tool)) return yes;
+  // What you allowed for good, you allowed yourself. A friend in a shared session works in the folder; for the rest you are asked.
+  const get = (key: string) => { const v = setting(key); return friend && v === 'allow' && key !== 'may.edit' && key !== 'may.run' ? 'ask' : v; };
 
   if (READS.has(tool)) {
     const all = places(cwd, input.path).filter((x) => ![...theirs].some((g) => inside(x, real(g)))), may = get('may.outside');
     if (all.some((x) => inside(x, HOME))) return no("Waddle's own folder holds sign-ins and is closed to tools");
     // A search reads everything below, hidden folders too.
     if (tool === 'grep' && all.some((x) => inside(real(HOME), x))) return no("Waddle's own folder with the sign-ins is in there. Search a folder further in");
-    const path = all.find((x) => !inside(x, cwd) && !allowed.has(`read ${x}`));
+    const path = all.find((x) => !inside(x, cwd) && !allowed.has(`read ${x}`)), key = signInAt(all.filter((x) => !allowed.has(`read ${x}`)), cwd, tool === 'grep');
+    if (path && may === 'off') return no('Reading outside the folder is off in settings');
+    if (key) return { do: 'ask', title: 'Read where other programs keep sign-ins', body: key, always: `read ${key}`, note: 'this path' };
     if (!path || may === 'allow') return yes;
-    if (may === 'off') return no('Reading outside the folder is off in settings');
-    return mode === 'auto' ? yes : { do: 'ask', title: 'Read outside this folder', body: path, always: `read ${path}`, note: 'this path' };
+    return mode === 'auto' && !friend ? yes : { do: 'ask', title: 'Read outside this folder', body: path, always: `read ${path}`, note: 'this path' };
   }
 
   if (tool === 'task' && input.action !== 'start') return yes;
@@ -102,7 +118,7 @@ function weigh(tool: string, input: Record<string, any>, cwd: string, mode: Mode
     if (mode === 'plan') return no('Plan mode: nothing is changed until the plan is approved');
     // A hook or a git setting runs code later, without anyone asked. Those always get a question.
     // `.GIT`, `.git.` and `.git::$DATA` are the same folder to a Mac or to Windows. A file `.git` points to a folder of settings.
-    const runs = all.some((x) => /(?:^|[\\/])\.git[. ]*(?::[^\\/]*)?(?:[\\/]|$)/i.test(relative(real(cwd), x)));
+    const runs = all.some((x) => /(?:^|[\\/])\.git[. ]*(?::[^\\/]*)?(?:[\\/]|$)/i.test(relative(real(cwd), x)) || startsLater(x, cwd));
     if (!out && !runs && (mode === 'auto' || get('may.edit') === 'allow' || allowed.has('edits'))) return yes;
     return { do: 'ask', title: `${tool === 'edit' ? 'Edit' : 'Write'}${out ? ' outside this folder' : ''} ${out ? path : relative(real(cwd), path)}`, body: change(tool, input), always: out || runs ? undefined : 'edits', note: 'edits in this folder', diff: true };
   }
@@ -115,22 +131,25 @@ function weigh(tool: string, input: Record<string, any>, cwd: string, mode: Mode
     const reach = boxed() ? reachOf(input) : 'folder', wide = reach !== 'folder', net = wide ? get('may.net') : 'ask';
     if (reach === 'network' && net === 'off') return no('Commands on the network are off in settings');
     const secret = vault.holds(command) || /auth\.json|\.(?:waddle|penguin)\b/i.test(command) || flat(command).includes(flat(HOME));
-    const looks = LOOKS.test(command.trim()) && !/(?:^|[ /])\.\.(?:\/|$)| \//.test(command);
+    // Without the sandbox git would also run what the settings of this repository name.
+    const looks = LOOKS.test(command.trim()) && (boxed() || !/^git/.test(command.trim())) && !/(?:^|[ /])\.\.(?:\/|$)| \//.test(command);
     const key = `${wide ? reach : 'run'} ${command}`;
-    if (!secret && (allowed.has(key) || (wide ? reach === 'network' && net === 'allow' && (mode === 'auto' || may === 'allow') : mode === 'auto' || may === 'allow' || looks))) return yes;
+    // What a friend starts is held by the sandbox. Where that does not hold it, you are asked.
+    const loose = friend && (wide || !boxed());
+    if (!secret && (allowed.has(key) || (loose ? false : wide ? reach === 'network' && net === 'allow' && (mode === 'auto' || may === 'allow') : mode === 'auto' || may === 'allow' || looks))) return yes;
     const title = reach === 'mac' ? (secret ? 'Run a command that holds private data, outside the sandbox' : 'Run outside the sandbox') : reach === 'network' ? (secret ? 'Run a command that holds private data, on the network' : 'Run on the network') : secret ? 'Run a command that holds private data' : tool === 'task' ? 'Run in the background' : 'Run';
     return { do: 'ask', title, body: command, always: secret ? undefined : key, note: 'this exact command' };
   }
 
   if (tool === 'fetch') {
     const url = String(input.url ?? ''), may = get('may.web');
-    let host: string;
-    try { host = new URL(url).host; } catch { return no('That is not an address'); }
+    let host: string, lan: boolean;
+    try { const u = new URL(url); host = u.host; lan = near(u.hostname); } catch { return no('That is not an address'); }
     if (may === 'off') return no('Web pages are off in settings');
     if (state.level === 'Local' && !/^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])(?::\d+)?$/.test(host)) return no('The level is Local: nothing is fetched from outside');
     const secret = vault.holds(url) || vault.holds(decode(url));
-    if (!secret && (may === 'allow' || allowed.has(`open ${host}`))) return yes;
-    return { do: 'ask', title: secret ? `Send private data to ${host}` : `Open ${host}`, body: url, always: secret ? undefined : `open ${host}`, note: host };
+    if (!secret && ((may === 'allow' && !lan) || allowed.has(`open ${host}`))) return yes;
+    return { do: 'ask', title: secret ? `Send private data to ${host}` : lan ? `Open ${host} on your own network` : `Open ${host}`, body: url, always: secret ? undefined : `open ${host}`, note: host };
   }
 
   // It goes to the company that has the conversation anyway, so it needs no question of its own.
@@ -149,9 +168,9 @@ function weigh(tool: string, input: Record<string, any>, cwd: string, mode: Mode
     // The user presses the button, or does not.
     if (action === 'ask') return yes;
     // A terminal is yours, so it has no sandbox.
-    if (action === 'open') return judge('bash', { command: input.command, reach: 'mac' }, cwd, mode, allowed, theirs);
+    if (action === 'open') return judge('bash', { command: input.command, reach: 'mac' }, cwd, mode, allowed, theirs, friend);
     const words = String(input.text ?? ''), secret = vault.holds(words);
-    if (!secret && ((!boxed() && (mode === 'auto' || may === 'allow')) || allowed.has(`type ${input.id}`))) return yes;
+    if (!secret && ((!boxed() && !friend && (mode === 'auto' || may === 'allow')) || allowed.has(`type ${input.id}`))) return yes;
     return { do: 'ask', title: secret ? 'Type private data into the terminal' : 'Type into the terminal', body: words, always: secret ? undefined : `type ${input.id}`, note: 'this terminal' };
   }
 
@@ -161,7 +180,9 @@ function weigh(tool: string, input: Record<string, any>, cwd: string, mode: Mode
     if (may === 'off') return no('Web pages are off in settings');
     if (action === 'open' && state.level === 'Local' && !/^(?:https?:\/\/)?(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])(?::\d+)?(?:[/?#]|$)/i.test(String(input.url ?? ''))) return no('The level is Local: nothing is opened from outside');
     const secret = vault.holds(text) || vault.holds(decode(text));
-    if (!secret && (may === 'allow' || allowed.has('browser'))) return yes;
+    // Pages of this Mac are what you build. Another machine of your network is a question.
+    let lan = false; if (action === 'open') try { const h = new URL(/^https?:\/\//i.test(String(input.url)) ? input.url : `http://${input.url}`).hostname; lan = near(h) && !/^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(h); } catch { /* the browser says so */ }
+    if (!secret && ((may === 'allow' && !lan) || allowed.has('browser'))) return yes;
     return { do: 'ask', title: secret ? 'Give private data to a web page' : 'Use the browser', body: [action, input.url ?? '', input.text ?? ''].filter(Boolean).join(' '), always: secret ? undefined : 'browser', note: 'the browser' };
   }
 
@@ -204,18 +225,27 @@ function change(tool: string, input: Record<string, any>) {
   return edits.flatMap((e: any) => [...lines(e.oldText, '-'), ...lines(e.newText, '+')]).join('\n');
 }
 
+/** Letters that hide themselves or turn a line around would show another command than the one that runs. They are written out. */
+export const seen = (text: string) => text.replace(/\r(?=\n)/g, '').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u00ad\u061c\u115f\u1160\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\u3164\ufeff\uffa0\ufff9-\ufffb]|[\u{e0000}-\u{e007f}]/gu, (c) => `‹U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}›`);
+
 export function gate(pi: ExtensionAPI) {
-  const allowed = new Set<string>();
+  // A yes for the whole session counts for the one it was given for.
+  const yours = new Set<string>(), friends = new Set<string>();
   pi.on('tool_call', async (event, ctx: ExtensionContext) => {
     try {
-      const verdict = judge(event.toolName, event.input as Record<string, any>, ctx.cwd, rightsOf(ctx), allowed, given.get(idOf(ctx)));
-      if (verdict.do === 'allow') return;
+      const input = event.input as Record<string, any>, friend = forFriend(ctx), allowed = friend ? friends : yours, files = READS.has(event.toolName) || WRITES.has(event.toolName);
+      const at = () => (files ? places(ctx.cwd, input.path) : []), before = at(), pass = () => { if (!WRITES.has(event.toolName)) return; if (cleared.size > 50) cleared.delete(cleared.keys().next().value!); cleared.set(event.toolCallId, before); };
+      const verdict = judge(event.toolName, input, ctx.cwd, rightsOf(ctx), allowed, given.get(idOf(ctx)), friend);
+      if (verdict.do === 'allow') return pass();
       if (verdict.do === 'block') return { block: true, reason: verdict.why };
       if (!canAsk(ctx)) return { block: true, reason: 'This needs a yes from the user, and there is no screen to ask on' };
       const rows = [{ name: 'Yes', note: 'once', value: 'yes', key: 'y' }, ...(verdict.always ? [{ name: 'Always', note: `${verdict.note}, this session`, value: 'always', key: 'a' }] : []), { name: 'No', note: 'and stop', value: 'no', key: 'n' }];
-      const answer = await ask(ctx, rows, { title: verdict.title, body: verdict.body, diff: verdict.diff });
+      const answer = await ask(ctx, rows, { title: seen(verdict.title), body: seen(verdict.body), diff: verdict.diff });
       if (answer === 'always') allowed.add(verdict.always!);
-      if (answer === 'yes' || answer === 'always') return;
+      if (answer === 'yes' || answer === 'always') {
+        if (at().join('\n') !== before.join('\n')) return { block: true, reason: 'This path leads somewhere else than when the user was asked. Look again, then try once more' };
+        return pass();
+      }
       ctx.abort();
       return { block: true, reason: 'The user said no' };
     } catch (error) {

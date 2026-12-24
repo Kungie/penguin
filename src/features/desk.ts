@@ -2,6 +2,7 @@
 // and the browser of the Mac app. What they give back is a tool result like any other, so the guard reads it first.
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { idOf, state } from '../state.ts';
+import { seen } from './gate.ts';
 
 export type Ran = { code?: number; text: string };
 export type Desk = {
@@ -44,6 +45,8 @@ export function terminal(pi: ExtensionAPI) {
       if (!command) throw new Error('Say which command');
       if (p.action === 'open') { const id = d.open(ctx.cwd, command); const r = await d.read(ctx.cwd, id, wait, signal), out = told(r, `Still runs in terminal ${id}`); return out; }
       if (p.action !== 'ask') throw new Error('No such action');
+      // The user presses a button for what is shown, so it must be what runs.
+      if (seen(command) !== command) throw new Error('This command holds characters that cannot be seen. Write it without them');
       const r = await d.hand(idOf(ctx), call, command, signal);
       if (!r) return { content: [{ type: 'text', text: 'The user did not run it. Go on without it, or say what depends on it' }], details: { skipped: true } };
       return told(r, 'The user closed the terminal before it ended');

@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { LoadedMcpConfig } from '@earendil-works/pi-coding-agent';
 import { HOME } from '../state.ts';
+import { near } from '../near.ts';
 import { MARKET } from './market.ts';
 
 const FILE = join(HOME, 'agent', 'mcp.json');
@@ -52,7 +53,9 @@ export function saveServer(s: { name: string; on?: boolean; url?: string; comman
   if (s.remove) delete own[s.name];
   else if (old) own[s.name] = { ...old, enabled: s.on !== false };
   else if (preset) own[s.name] = { ...(preset.url ? { url: preset.url } : { command: preset.command, args: preset.args }), description: preset.about, enabled: s.on !== false };
-  else if (s.url) { if (!/^https?:\/\//.test(s.url)) throw new Error('An address starts with https://'); own[s.name] = { url: s.url, enabled: true }; }
+  else if (s.url) { if (!/^https?:\/\//.test(s.url)) throw new Error('An address starts with https://');
+    // Without encryption anyone on the way could read along and answer for it.
+    if (/^http:/i.test(s.url) && !near(new URL(s.url).hostname)) throw new Error('A server on the internet needs https://'); own[s.name] = { url: s.url, enabled: true }; }
   else if (s.command && s.args) own[s.name] = { command: s.command, args: s.args, enabled: true };
   else if (s.command) { const [command, ...args] = s.command.trim().split(/\s+/); own[s.name] = { command, args, enabled: true }; }
   else throw new Error('A server needs an address or a command');

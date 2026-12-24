@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, realpathSync, unlinkSync, writeFileSync } from '
 import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent';
+import { CALM } from '../safegit.ts';
 import { HOME } from '../state.ts';
 import { ask } from '../ask.ts';
 
@@ -26,7 +27,7 @@ export class Checkpoints {
     const env: NodeJS.ProcessEnv = { ...process.env, GIT_DIR: this.#dir, GIT_WORK_TREE: this.#cwd, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_OPTIONAL_LOCKS: '0' };
     for (const k of ['GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_COMMON_DIR', 'GIT_NAMESPACE']) delete env[k];
     return new Promise((ok, no) => {
-      const child = execFile('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'core.autocrlf=false', '-c', 'gc.auto=0', ...args], { cwd: this.#cwd, env, timeout: 20_000, maxBuffer: 64 << 20 }, (error, out, err) => (error ? no(new Error(err.trim() || error.message)) : ok(out)));
+      const child = execFile('git', [...CALM.slice(0, 2), '-c', 'core.hooksPath=/dev/null', '-c', 'core.autocrlf=false', '-c', 'gc.auto=0', ...args], { cwd: this.#cwd, env, timeout: 20_000, maxBuffer: 64 << 20 }, (error, out, err) => (error ? no(new Error(err.trim() || error.message)) : ok(out)));
       child.stdin?.on('error', () => {});
       child.stdin?.end(input);
     });

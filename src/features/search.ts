@@ -4,6 +4,7 @@ import { glob } from 'node:fs/promises';
 import { delimiter, join, relative } from 'node:path';
 import { existsSync } from 'node:fs';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { CALM } from '../safegit.ts';
 import { target } from './gate.ts';
 
 const has = (bin: string) => (process.env.PATH ?? '').split(delimiter).some((dir) => dir && existsSync(join(dir, bin)));
@@ -16,7 +17,7 @@ export function search(pi: ExtensionAPI) {
     parameters: { type: 'object', properties: { pattern: { type: 'string', description: 'Extended regular expression' }, path: { type: 'string' }, glob: { type: 'string', description: 'For example *.ts' }, ignoreCase: { type: 'boolean' }, literal: { type: 'boolean' }, limit: { type: 'integer' } }, required: ['pattern'] } as any,
     async execute(_id, p: any, signal, _update, ctx) {
       const path = target(ctx.cwd, p.path), limit = Math.min(p.limit ?? LIMIT, 500);
-      const args = ['grep', '--no-index', '--exclude-standard', '-nI', p.literal ? '-F' : '-E', ...(p.ignoreCase ? ['-i'] : []), '-e', p.pattern, '--', path, ...(p.glob ? [`:(glob)**/${p.glob.replace(/^\*\*\//, '')}`] : []), ':(exclude,glob)**/node_modules/**'];
+      const args = [...CALM, 'grep', '--no-index', '--no-textconv', '--exclude-standard', '-nI', p.literal ? '-F' : '-E', ...(p.ignoreCase ? ['-i'] : []), '-e', p.pattern, '--', path, ...(p.glob ? [`:(glob)**/${p.glob.replace(/^\*\*\//, '')}`] : []), ':(exclude,glob)**/node_modules/**'];
       if (p.glob) args.splice(args.indexOf(path), 1);
       const at = p.glob && existsSync(path) ? path : ctx.cwd;
       const out = await new Promise<string>((ok, no) => execFile('git', args, { cwd: at, signal, maxBuffer: 32 << 20, timeout: 30_000 }, (e: any, stdout, stderr) => (e && e.code !== 1 ? no(new Error(stderr.trim() || e.message)) : ok(stdout))));

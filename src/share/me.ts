@@ -9,7 +9,8 @@ import { goodLevel, shownYours } from '../levels.ts';
 import { get } from '../settings.ts';
 import { HOME, state } from '../state.ts';
 import { clean, proofOf, same, veil } from './host.ts';
-import { addresses, CIPHERS, decode, encode, goodHosts, goodPort, line, newKey, type Invite } from './wire.ts';
+import { plainName, tone } from './tidy.ts';
+import { addresses, CIPHERS, DOOR, decode, encode, goodHosts, goodPort, line, newKey, type Invite } from './wire.ts';
 
 export type Face = { name: string; bird: string; tone: string; level: number };
 export type Call = Face & { title: string; code: string };
@@ -20,7 +21,7 @@ const FILE = join(HOME, 'me.json'), SIGN = 'waddle-me:', MOST = 40;
 /** Where a Waddle asks its network who has a code. Only the code's number is said, never the key. */
 export const ASK = Number(process.env.WADDLE_FIND) || 47231;
 const NOT = 'Not at Local: nothing leaves this machine', FAR = 'Could not reach your friend. Waddle has to be open there, and you both need the same network or VPN.';
-const face = (m: any): Face => ({ name: clean(m.name, 40).replace(/[\n:]/g, ' ').trim() || 'A friend', bird: clean(m.bird, 20) || 'little', tone: /^(?:cloud|mask|local|violet|rose)$/.test(m.tone) ? m.tone : 'ink', level: goodLevel(m.level) });
+const face = (m: any): Face => ({ name: plainName(m.name) || 'A friend', bird: clean(m.bird, 20) || 'little', tone: tone(m.tone), level: goodLevel(m.level) });
 const mine = (): Face => ({ name: get('name'), bird: get('bird'), tone: get('tone'), level: shownYours() });
 
 export class Me {
@@ -58,7 +59,7 @@ export class Me {
   close() { this.#closed = true; this.#stop(); }
   async #start() {
     const at = (port: number) => new Promise<Server>((ok, no) => {
-      const s = createServer({ ...CIPHERS, pskCallback: (_s: unknown, id: string) => (this.#on && id === this.#me!.id ? Buffer.from(this.#me!.key, 'base64url') : null) } as any, (socket) => { socket.on('error', () => {}); });
+      const s = createServer({ ...DOOR, pskCallback: (_s: unknown, id: string) => (this.#on && id === this.#me!.id ? Buffer.from(this.#me!.key, 'base64url') : null) } as any, (socket) => { socket.on('error', () => {}); });
       s.on('tlsClientError', () => {}); s.on('secureConnection', (socket: any) => this.#greet(socket)); s.maxConnections = 20;
       s.once('error', no); s.listen(port, '0.0.0.0', () => ok(s));
     });

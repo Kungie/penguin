@@ -3,7 +3,9 @@ import { get } from '../settings.ts';
 import { idOf, modeOf, type HasSession, type Mode } from '../state.ts';
 import { speaker } from './together.ts';
 
+/** The run goes on for somebody else in a shared session. */
+export const forFriend = (ctx: HasSession) => { const who = speaker.get(idOf(ctx)); return !!who && who !== get('name'); };
 export function rightsOf(ctx: HasSession): Mode {
-  const mode = modeOf(ctx), who = speaker.get(idOf(ctx));
-  return mode === 'bypass' && who && who !== get('name') ? 'auto' : mode;
+  const mode = modeOf(ctx);
+  return mode === 'bypass' && forFriend(ctx) ? 'auto' : mode;
 }

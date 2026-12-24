@@ -22,9 +22,12 @@ export function decode(code: string): Invite {
 /** Addresses a friend could reach: the local network, and a VPN such as Tailscale. */
 export const addresses = () => Object.values(networkInterfaces()).flat().filter((a) => a && !a.internal && a.family === 'IPv4' && !a.address.startsWith('169.254.')).map((a) => a!.address).slice(0, 8);
 
-const MAX = 24 << 20;
-/** Sends and reads one JSON object per line. */
+const MAX = 24 << 20, FIRST = 1 << 16;
+/** Nobody without the key gets further than the handshake, and not for long. */
+export const DOOR = { ...CIPHERS, handshakeTimeout: 8000 } as const;
+/** Sends and reads one JSON object per line. The first one, which says who it is, has to be short. A line that cannot be used ends the connection, never Waddle. */
 export function line(socket: TLSSocket, on: (message: any) => void) {
+  let most = FIRST;
   let parts: Buffer[] = [], size = 0;
   socket.setNoDelay(true); socket.setKeepAlive(true, 15_000);
   socket.on('data', (data: Buffer) => {
@@ -34,10 +37,11 @@ export function line(socket: TLSSocket, on: (message: any) => void) {
       parts = []; size = 0; from = at + 1;
       let message: any;
       try { message = JSON.parse(text); } catch { return void socket.destroy(); }
-      if (message && typeof message.t === 'string') on(message);
+      if (message && typeof message.t === 'string') try { on(message); } catch { return void socket.destroy(); }
+      most = MAX;
       if (socket.destroyed) return;
     }
-    if (from < data.length) { parts.push(data.subarray(from)); size += data.length - from; if (size > MAX) socket.destroy(); }
+    if (from < data.length) { parts.push(data.subarray(from)); size += data.length - from; if (size > most) socket.destroy(); }
   });
   return (message: object) => { if (!socket.destroyed && socket.writable) socket.write(JSON.stringify(message) + '\n'); };
 }

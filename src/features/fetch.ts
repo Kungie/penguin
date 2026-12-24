@@ -1,5 +1,6 @@
 // Opens a web page and gives the model its text.
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { leadsHome, near } from '../near.ts';
 
 const MAX = 2e6, KEEP = 40_000;
 const entity: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -20,6 +21,8 @@ export function web(pi: ExtensionAPI) {
     async execute(_id, p: any, signal) {
       const url = new URL(p.url);
       if (!/^https?:$/.test(url.protocol)) throw new Error('Only http and https');
+      // Asked for as a page of the internet, so it has to be one.
+      if (!near(url.hostname) && await leadsHome(url.hostname)) throw new Error(`${url.hostname} leads into your own network. If that is meant, open it by its address there`);
       const res = await fetch(url, { redirect: 'manual', headers: { accept: 'text/html,text/plain,application/json;q=0.9', 'user-agent': 'waddle' }, signal: AbortSignal.any([AbortSignal.timeout(20_000), ...(signal ? [signal] : [])]) });
       const next = res.headers.get('location');
       // The user said yes to one host. Another host is another question.

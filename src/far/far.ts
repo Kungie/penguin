@@ -56,6 +56,8 @@ export class Far {
   #term = (m: Machine) => (t: any) => ({ ...t, cwd: farPath(m.host, t.cwd), host: m.host });
   #trees(m: Machine, trees: Record<string, any>) { m.seen.trees = Object.fromEntries(Object.entries(trees).map(([k, t]) => [farPath(m.host, k), { ...t, parent: farPath(m.host, t.parent) }])); }
   #hear(m: Machine, e: any) {
+    // It speaks for its own sessions, not for those of this Mac.
+    if (/^(?:meta|items|closed)$/.test(e.type) && !m.rooms.has(String(e.room))) return;
     switch (e.type) {
       case 'boot': {
         const b = e.boot; this.#trees(m, b.trees); m.seen.tasks = b.tasks.map(this.#task(m)); m.seen.models = b.models; m.seen.limits = b.limits; m.seen.loose = farPath(m.host, b.loose); m.seen.home = b.home; this.#sessions(m, b.sessions);
@@ -79,6 +81,7 @@ export class Far {
   /** The page of a provider sends you back to `localhost`. That is this Mac, so for the time of the sign-in the port leads there. */
   #signing = '';
   #login(m: Machine, step: any) {
+    if (this.#signing !== m.host) return; // no questions for keys that you did not ask for
     if (step.kind === 'auth_url') try {
       const back = new URL(new URL(step.url).searchParams.get('redirect_uri') ?? ''), port = Number(back.port);
       if (/^(?:localhost|127\.0\.0\.1)$/.test(back.hostname) && port > 1023) { this.#news.get(m.host)?.close(); this.#news.set(m.host, way(m.host, `127.0.0.1:${port}:localhost:${port}`, () => this.#news.delete(m.host))); }

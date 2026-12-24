@@ -423,6 +423,8 @@ test('two people, one session, each on their own account', async () => {
   await b.until('the room', () => b.texts(visit).length >= 2 && b.metas.get(visit));
   assert.match(b.texts(visit)[0].text, /Pay ⟦IBAN·1⟧/, 'a friend sees stand-ins');
   assert.ok(!JSON.stringify([b.texts(visit), b.metas.get(visit)]).includes('TR33'));
+  await a.call('invite', { room, role: 'editor' }); await pause(400);
+  assert.ok(!/waddle:|"code"/.test(JSON.stringify([b.metas.get(visit), b.visit])), 'nobody gets the invite of somebody else');
   await b.call('send', { room: visit, text: 'let me in' });
   await b.until('a no', () => b.notices.some((n) => /viewer/.test(n)));
   assert.equal(hers.seen.length, 1);

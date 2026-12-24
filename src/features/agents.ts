@@ -6,6 +6,7 @@ import { payerFor, paidBy } from '../membrane/guard.ts';
 import { BIRDS, familyName, get, type Bird } from '../settings.ts';
 import { agentic, idOf, keepMode } from '../state.ts';
 import { rightsOf } from './rights.ts';
+import { speaker } from './together.ts';
 import { CRAFT, CURRENT, JOB } from './jobs.ts';
 import { earn, shown, worth } from '../levels.ts';
 
@@ -68,6 +69,8 @@ export function agents(pi: ExtensionAPI, parts: (pi: ExtensionAPI) => void) {
       const { session } = await createAgentSession({ cwd: ctx.cwd, agentDir: getAgentDir(), modelRuntime: (ctx.modelRegistry as any).runtime, model, thinkingLevel: (effort === 'same' ? pi.getThinkingLevel() : effort) as any, resourceLoader: loader, settingsManager, sessionManager: SessionManager.inMemory(ctx.cwd) });
       const own = { sessionManager: session.sessionManager }, id = idOf(own);
       keepMode(own, rightsOf(ctx));
+      // Whom the run is for counts for the agent as well.
+      const who = speaker.get(parent); if (who) speaker.set(id, who);
       paidBy(id, wanted === 'same' ? payerFor(parent) : undefined);
       answerFor(id, (rows, question) => ask(ctx, rows.map((r, value) => ({ ...r, value })), { ...question, title: `${name}: ${question.title ?? ''}` }));
       const stop = () => void session.abort();
@@ -91,7 +94,7 @@ export function agents(pi: ExtensionAPI, parts: (pi: ExtensionAPI) => void) {
         throw error;
       } finally {
         tell(); off(); working.delete(session); signal?.removeEventListener('abort', stop);
-        answerFor(id, undefined); paidBy(id, undefined); session.dispose();
+        answerFor(id, undefined); paidBy(id, undefined); speaker.delete(id); session.dispose();
       }
     },
   });

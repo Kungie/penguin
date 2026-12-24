@@ -2,13 +2,15 @@
 import { execFile } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { CALM, calmEnv, still } from '../safegit.ts';
 
-export const run = (bin: string, args: string[], cwd: string, ms = 15_000, env: object = {}) => new Promise<string>((ok, no) => execFile(bin, args, { cwd, timeout: ms, maxBuffer: 16 << 20, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GH_PROMPT_DISABLED: '1', NO_COLOR: '1', ...env } }, (e: any, out, err) => (e && !(bin === 'git' && args.includes('--no-index') && e.code === 1) ? no(new Error(e.code === 'ENOENT' ? `${bin} is not installed` : /^(?:fatal|error): .+/m.exec(err)?.[0].replace(/^\w+: /, '') || err.trim().split('\n')[0] || e.message)) : ok(out))));
+export const run = (bin: string, args: string[], cwd: string, ms = 15_000, env: object = {}) => new Promise<string>((ok, no) => execFile(bin, bin === 'git' ? [...CALM, ...args] : args, { cwd, timeout: ms, maxBuffer: 16 << 20, env: { ...process.env, ...(bin !== 'git' && calmEnv()), GIT_OPTIONAL_LOCKS: '0', GH_PROMPT_DISABLED: '1', NO_COLOR: '1', ...env } }, (e: any, out, err) => (e && !(bin === 'git' && args.includes('--no-index') && e.code === 1) ? no(new Error(e.code === 'ENOENT' ? `${bin} is not installed` : /^(?:fatal|error): .+/m.exec(err)?.[0].replace(/^\w+: /, '') || err.trim().split('\n')[0] || e.message)) : ok(out))));
 
 export type Changed = { file: string; state: 'new' | 'changed' | 'deleted' | 'renamed'; plus: number; minus: number };
 export async function changes(cwd: string): Promise<{ branch: string; files: Changed[] } | null> {
   try { await run('git', ['rev-parse', '--is-inside-work-tree'], cwd); } catch { return null; }
-  const status = (await run('git', ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--branch'], cwd)).split('\0');
+  const off = await still(cwd);
+  const status = (await run('git', [...off, 'status', '--ignore-submodules=dirty', '--porcelain=v1', '-z', '--untracked-files=all', '--branch'], cwd)).split('\0');
   const branch = (status.shift() ?? '').replace(/^## (?:No commits yet on )?/, '').split('...')[0]!;
   const files: Changed[] = [];
   for (let i = 0; i < status.length && files.length < 300; i++) {
@@ -18,7 +20,7 @@ export async function changes(cwd: string): Promise<{ branch: string; files: Cha
     if (/[RC]/.test(code)) i++;
     files.push({ file: line.slice(3), state: code === '??' || code.includes('A') ? 'new' : code.includes('D') ? 'deleted' : code.includes('R') ? 'renamed' : 'changed', plus: 0, minus: 0 });
   }
-  const counts = await run('git', ['diff', '--numstat', '-z', '--no-renames', '--relative', 'HEAD'], cwd).catch(() => '');
+  const counts = await run('git', [...off, 'diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=dirty', '--numstat', '-z', '--no-renames', '--relative', 'HEAD'], cwd).catch(() => '');
   for (const l of counts.split('\0')) { const [a, b, f] = l.split('\t'); const hit = files.find((x) => x.file === f || x.file.endsWith(`/${f}`)); if (hit) { hit.plus = +a! || 0; hit.minus = +b! || 0; } }
   const top = (await run('git', ['rev-parse', '--show-toplevel'], cwd)).trim();
   for (const f of files) if (f.state === 'new' && !f.plus) try { const p = join(top, f.file); if (statSync(p).size < 1e6) f.plus = readFileSync(p, 'utf8').split('\n').length - 1; } catch { /* gone, or a folder */ }
@@ -27,7 +29,7 @@ export async function changes(cwd: string): Promise<{ branch: string; files: Cha
 export async function diff(cwd: string, file: string) {
   const top = (await run('git', ['rev-parse', '--show-toplevel'], cwd)).trim(), known = (await changes(cwd))?.files.find((f) => f.file === file);
   if (!known) throw new Error('That file has no changes');
-  const out = known.state === 'new' ? await run('git', ['diff', '--no-ext-diff', '--no-color', '--no-index', '--', '/dev/null', file], top) : await run('git', ['diff', '--no-ext-diff', '--no-color', 'HEAD', '--', file], top);
+  const look = [...(await still(top)), 'diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=dirty', '--no-color'], out = await run('git', known.state === 'new' ? [...look, '--no-index', '--', '/dev/null', file] : [...look, 'HEAD', '--', file], top);
   return out.split('\n').slice(0, 3000).join('\n');
 }
 

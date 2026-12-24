@@ -424,7 +424,7 @@ export async function serve(on: number | { sock: string } = 0) {
     const url = new URL(req.url ?? '/', origin);
     // Another website in a browser on this Mac must not be able to talk to us: the host, the origin and the key all have to fit.
     if (req.headers.host !== new URL(origin).host || (req.headers.origin && req.headers.origin !== origin)) return void res.writeHead(403).end();
-    const head = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src http: https: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'" };
+    const head = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src ${process.env.WADDLE_APP ? "'self' blob:" : 'http: https: blob:'}; base-uri 'none'; form-action 'none'; frame-ancestors 'self'` };
     const outside = url.pathname.startsWith('/door/'); // `waddle do …`, with a key of its own
     if (outside || url.pathname.startsWith('/api/')) {
       if (!(outside ? door.allowed(req.headers['x-waddle-door']) : allowed(req.headers['x-waddle']))) return void res.writeHead(401, head).end();
