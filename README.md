@@ -87,22 +87,11 @@ A plugin is a folder with a `plugin.json`. It can bring commands, panels, hooks 
 }
 ```
 
-## Build
-
-Needs Node 22.19 or newer and the Xcode command line tools.
-
-```bash
-npm install --ignore-scripts
-npm test
-npm run mac      # builds Waddle.app into ~/Applications
-npm start        # or in the terminal, with /sessions, /settings, /extensions and /machine
-```
-
-Waddle runs inside [pi](https://github.com/earendil-works/pi), it is not a fork. Everything a user sees follows [`docs/design/ARCH.md`](docs/design/ARCH.md).
-
 ## Contributing
 
 Pull requests are welcome, and a Windows port is under way. [CONTRIBUTING.md](CONTRIBUTING.md) says how to start, which checks must pass and what has to stay true.
+
+Waddle runs inside [pi](https://github.com/earendil-works/pi), it is not a fork. Everything a user sees follows [`docs/design/ARCH.md`](docs/design/ARCH.md).
 
 ## License
 
